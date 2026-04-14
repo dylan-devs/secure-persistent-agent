@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
 [project]
 name = "secure-persistent-agent"
 version = "0.1.0"
@@ -12,3 +16,7 @@ dependencies = [
 
 [project.scripts]
 abstract-tools = "cli.abstract_tools:main"
+plan-with-abstract-tools = "cli.planner:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent", "cli"]
