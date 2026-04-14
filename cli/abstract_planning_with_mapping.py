@@ -30,12 +30,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--model",
-        default="local-planner",
+        default="gpt-5.4-nano",
         help="Model name (e.g. gpt-4o-mini, claude-3-5-sonnet, local-planner)",
     )
     parser.add_argument(
         "--provider",
-        default=None,
+        default="openai",
         help="Model provider override: openai | anthropic | local",
     )
     parser.add_argument(
