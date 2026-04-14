@@ -44,8 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pretty",
-        action="store_true",
-        help="Pretty-print JSON output",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Pretty-print JSON output (default: enabled). Use --no-pretty to disable.",
     )
     parser.add_argument(
         "--interactive",
