@@ -9,3 +9,6 @@ dependencies = [
     "openai>=2.31.0",
     "python-dotenv>=1.2.2",
 ]
+
+[project.scripts]
+abstract-tools = "cli.abstract_tools:main"
