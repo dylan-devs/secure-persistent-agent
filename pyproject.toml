@@ -16,7 +16,8 @@ dependencies = [
 
 [project.scripts]
 abstract-tools = "cli.abstract_tools:main"
-plan-with-abstract-tools = "cli.planner:main"
+plan = "cli.planner:main"
+plan-and-map = "cli.abstract_planning_with_mapping:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "cli"]

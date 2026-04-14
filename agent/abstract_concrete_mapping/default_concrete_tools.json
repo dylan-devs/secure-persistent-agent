@@ -1,0 +1,50 @@
+{
+  "tools": [
+    {
+      "name": "weather_lookup",
+      "description": "Get current weather details for a city, state, and country.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "city_name": {
+            "type": "string",
+            "description": "City name."
+          },
+          "state_name": {
+            "type": "string",
+            "description": "State or region name."
+          },
+          "country_name": {
+            "type": "string",
+            "description": "Country name."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Temperature unit."
+          }
+        },
+        "required": ["city_name", "country_name"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "temperature_value": {
+            "type": "number",
+            "description": "Current temperature."
+          },
+          "weather_summary": {
+            "type": "string",
+            "description": "Short weather condition summary."
+          },
+          "humidity_pct": {
+            "type": "number",
+            "description": "Humidity percentage."
+          }
+        },
+        "required": ["temperature_value", "weather_summary"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
