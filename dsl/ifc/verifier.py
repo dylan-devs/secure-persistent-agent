@@ -23,6 +23,15 @@ def _resolve_refs(value: Any) -> set[str]:
         if set(value.keys()) == {"var"} and isinstance(value["var"], str):
             refs.add(value["var"])
             return refs
+        if set(value.keys()) == {"attr"} and isinstance(value["attr"], dict):
+            var_name = value["attr"].get("var")
+            path = value["attr"].get("path")
+            if not isinstance(var_name, str) or not var_name.strip():
+                raise IFCVerificationError("attr.var must be a non-empty string")
+            if not isinstance(path, str) or not path.strip():
+                raise IFCVerificationError("attr.path must be a non-empty string")
+            refs.add(var_name)
+            return refs
         for nested in value.values():
             refs.update(_resolve_refs(nested))
         return refs
@@ -118,8 +127,18 @@ def verify_plan_ifc(
             if step_type == "loop":
                 collection_refs = _resolve_refs(step["collection"])
                 loop_pc = _input_effective_label(collection_refs, labels, pc, lattice)
+                item_var = str(step.get("item_var", "")).strip()
+                had_item_var = item_var in labels
+                previous_item_label = labels.get(item_var)
+                if item_var:
+                    labels[item_var] = loop_pc
                 if not walk_steps(step["body"], loop_pc):
                     return False
+                if item_var:
+                    if had_item_var and previous_item_label is not None:
+                        labels[item_var] = previous_item_label
+                    else:
+                        labels.pop(item_var, None)
                 continue
 
             refs = _resolve_refs(step.get("inputs"))

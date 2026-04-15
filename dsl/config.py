@@ -3,21 +3,62 @@ from __future__ import annotations
 from typing import Any
 
 from .errors import DSLConfigError
+from .ifc.lattice import Poset
 from .ifc.policies import ToolPolicyStore
 from .references import ReferenceStore
 from .types import DSLRuntimeConfig, QLLMConfig
 
 
-def _parse_order(order: Any, *, field_name: str) -> dict[str, set[str]]:
-    if not isinstance(order, dict) or not order:
-        raise DSLConfigError(f"{field_name} must be a non-empty object")
-    parsed: dict[str, set[str]] = {}
-    for label, lower_labels in order.items():
+def _parse_lattice_dimension(data: Any, *, field_name: str) -> dict[str, set[str]]:
+    if not isinstance(data, dict):
+        raise DSLConfigError(f"{field_name} must be an object with 'labels' and 'flows_to'")
+
+    labels = data.get("labels")
+    flows_to = data.get("flows_to")
+    if not isinstance(labels, list) or not labels:
+        raise DSLConfigError(f"{field_name}.labels must be a non-empty list of labels")
+    if not isinstance(flows_to, list):
+        raise DSLConfigError(f"{field_name}.flows_to must be a list of [lower, higher] pairs")
+
+    normalized: list[str] = []
+    for label in labels:
         if not isinstance(label, str) or not label.strip():
-            raise DSLConfigError(f"{field_name} labels must be non-empty strings")
-        if not isinstance(lower_labels, list):
-            raise DSLConfigError(f"{field_name}.{label} must be a list of labels")
-        parsed[label] = {str(item).strip() for item in lower_labels}
+            raise DSLConfigError(f"{field_name}.labels must contain non-empty strings")
+        normalized.append(label.strip())
+    if len(set(normalized)) != len(normalized):
+        raise DSLConfigError(f"{field_name}.labels must be unique")
+
+    parsed: dict[str, set[str]] = {label: set() for label in normalized}
+    for idx, edge in enumerate(flows_to):
+        if not isinstance(edge, list) or len(edge) != 2:
+            raise DSLConfigError(f"{field_name}.flows_to[{idx}] must be [lower, higher]")
+        lower_raw, higher_raw = edge
+        if not isinstance(lower_raw, str) or not lower_raw.strip():
+            raise DSLConfigError(f"{field_name}.flows_to[{idx}][0] must be a non-empty label")
+        if not isinstance(higher_raw, str) or not higher_raw.strip():
+            raise DSLConfigError(f"{field_name}.flows_to[{idx}][1] must be a non-empty label")
+        lower = lower_raw.strip()
+        higher = higher_raw.strip()
+        if lower not in parsed or higher not in parsed:
+            raise DSLConfigError(f"{field_name}.flows_to[{idx}] references unknown labels")
+        parsed[higher].add(lower)
+
+    poset = Poset.from_order(parsed)
+    labels_set = set(parsed)
+    for left in labels_set:
+        for right in labels_set:
+            # Antisymmetry: if left <= right and right <= left, they must be equal.
+            if left != right and poset.leq(left, right) and poset.leq(right, left):
+                raise DSLConfigError(f"{field_name} order is not antisymmetric")
+
+    for left in labels_set:
+        for right in labels_set:
+            try:
+                poset.join(left, right)
+                poset.meet(left, right)
+            except DSLConfigError as exc:
+                raise DSLConfigError(f"{field_name} is not a valid lattice: {exc}") from exc
+
     return parsed
 
 
@@ -29,11 +70,11 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     lattice_cfg = data.get("lattice")
     if not isinstance(lattice_cfg, dict):
         raise DSLConfigError("config.lattice must be an object")
-    confidentiality_order = _parse_order(
+    confidentiality_order = _parse_lattice_dimension(
         lattice_cfg.get("confidentiality"),
         field_name="lattice.confidentiality",
     )
-    integrity_order = _parse_order(
+    integrity_order = _parse_lattice_dimension(
         lattice_cfg.get("integrity"),
         field_name="lattice.integrity",
     )

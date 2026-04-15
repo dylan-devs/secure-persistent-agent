@@ -9,6 +9,28 @@ from .references import ReferenceStore
 from .registry import ToolRegistry
 
 
+def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> Any:
+    var_name = attr_ref.get("var")
+    path = attr_ref.get("path")
+    if not isinstance(var_name, str) or not var_name.strip():
+        raise DSLExecutionError("attr.var must be a non-empty string")
+    if not isinstance(path, str) or not path.strip():
+        raise DSLExecutionError("attr.path must be a non-empty string")
+
+    current = variables[var_name]
+    for segment in path.split("."):
+        if isinstance(current, dict):
+            if segment not in current:
+                raise DSLExecutionError(f"attr.path segment not found: {segment}")
+            current = current[segment]
+            continue
+        if hasattr(current, segment):
+            current = getattr(current, segment)
+            continue
+        raise DSLExecutionError(f"attr.path cannot be resolved at segment: {segment}")
+    return current
+
+
 def _resolve_value(value: Any, variables: dict[str, Any]) -> Any:
     if isinstance(value, str) and value.startswith("$"):
         return variables[value[1:]]
@@ -17,6 +39,8 @@ def _resolve_value(value: Any, variables: dict[str, Any]) -> Any:
     if isinstance(value, dict):
         if set(value.keys()) == {"var"} and isinstance(value["var"], str):
             return variables[value["var"]]
+        if set(value.keys()) == {"attr"} and isinstance(value["attr"], dict):
+            return _resolve_attr_ref(value["attr"], variables)
         return {key: _resolve_value(nested, variables) for key, nested in value.items()}
     return value
 

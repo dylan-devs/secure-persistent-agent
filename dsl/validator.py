@@ -28,6 +28,16 @@ def _read_var_refs(value: Any) -> set[str]:
         if set(value.keys()) == {"var"} and isinstance(value["var"], str):
             refs.add(value["var"])
             return refs
+        if set(value.keys()) == {"attr"} and isinstance(value["attr"], dict):
+            attr_ref = value["attr"]
+            var_name = attr_ref.get("var")
+            path = attr_ref.get("path")
+            if not isinstance(var_name, str) or not var_name.strip():
+                raise DSLValidationError("attr.var must be a non-empty string")
+            if not isinstance(path, str) or not path.strip():
+                raise DSLValidationError("attr.path must be a non-empty string")
+            refs.add(var_name)
+            return refs
         for nested in value.values():
             refs.update(_read_var_refs(nested))
         return refs
