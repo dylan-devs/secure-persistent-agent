@@ -11,6 +11,7 @@ requires-python = ">=3.14"
 dependencies = [
     "anthropic>=0.94.1",
     "openai>=2.31.0",
+    "pytest>=9.0.3",
     "python-dotenv>=1.2.2",
 ]
 
@@ -20,4 +21,4 @@ plan = "cli.planner:main"
 plan-and-map = "cli.abstract_planning_with_mapping:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["agent", "cli"]
+packages = ["agent", "cli", "dsl"]
