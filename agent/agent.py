@@ -32,14 +32,21 @@ class Agent:
             raise ValueError(f"missing tool implementations for concrete tools: {missing_str}")
 
         self._planner = ConcretePlanner(model=self.model)
+        tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
         self._executor = AgentExecutor(
             tools=self.tool_implementations,
             persistence=self.persistence,
             qllm_client=self.qllm_client,
+            tool_output_schemas=tool_output_schemas,
         )
 
     def plan(self, query: str, **kwargs: Any) -> DSLPlan:
-        return self._planner.generate(query=query, concrete_tools=self.concrete_tools, **kwargs)
+        return self._planner.generate(
+            query=query,
+            concrete_tools=self.concrete_tools,
+            persisted_artifacts=self.persistence.artifacts_for_planner(),
+            **kwargs,
+        )
 
     def run(self, query: str, **kwargs: Any) -> dict[str, Any]:
         plan = self.plan(query, **kwargs)

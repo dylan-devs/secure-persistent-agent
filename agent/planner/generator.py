@@ -17,18 +17,31 @@ class DSLPlanner:
 
     model: SupportsGenerate
 
-    def build_prompt(self, query: str, abstract_tools: AbstractToolSet) -> str:
+    def build_prompt(
+        self,
+        query: str,
+        abstract_tools: AbstractToolSet,
+        *,
+        persisted_artifacts: list[dict[str, Any]] | None = None,
+    ) -> str:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
         tools_json = json.dumps(abstract_tools.to_dict(), indent=2)
+        artifacts = persisted_artifacts or []
+        artifacts_json = json.dumps(artifacts, indent=2)
         return f"""Role: You are a secure planning model that outputs only a JSON DSL plan.
 
-Planning mode: planning with recall prompting.
+Planning mode: planning with recall.
 - You may reuse prior work only through persisted artifact identifiers and retrieve steps.
 - Do not require or request raw persisted values to construct the plan.
-- Plan so downstream components can reuse outputs semantically across queries.
+- A future planner may see only artifact metadata (not values). For every tool and q-llm step, write `intent` (why this step exists in the plan) and `output_semantics` (what the output represents, its shape, and when a later query should reuse it vs. recompute).
+- When choosing retrieve steps, align the user query with each artifact's intent, output_semantics, and schema so reuse is semantically correct, not just name-based.
+- Prefer retrieve + reuse when metadata shows an artifact fits; avoid redoing equivalent work.
+
+Persisted artifacts (metadata only; use `reference` as retrieve.artifact_id; values are not shown):
+{artifacts_json}
 
 You must follow this DSL:
 - Top-level JSON object: {{"steps": [...]}}
@@ -44,7 +57,7 @@ Required fields by step type:
 
 Field meaning requirements:
 - intent: why this step is being done (the purpose in the task plan).
-- output_semantics: what this step's output represents and how it can be reused later.
+- output_semantics: what this step's output represents and how it can be reused later (include semantics a recall-only planner can match against persisted metadata).
 - For every tool and q-llm step, `intent` and `output_semantics` must be specific and non-empty.
 
 Predicate rules:
@@ -90,8 +103,15 @@ User query:
             raise ValueError("model response JSON must be an object")
         return data
 
-    def generate(self, query: str, abstract_tools: AbstractToolSet, **kwargs: Any) -> DSLPlan:
-        prompt = self.build_prompt(query, abstract_tools)
+    def generate(
+        self,
+        query: str,
+        abstract_tools: AbstractToolSet,
+        *,
+        persisted_artifacts: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ) -> DSLPlan:
+        prompt = self.build_prompt(query, abstract_tools, persisted_artifacts=persisted_artifacts)
         raw_response = self.model.generate(prompt, **kwargs)
         parsed = self._parse_response_json(raw_response)
         return DSLPlan.from_dict(parsed)
@@ -103,14 +123,32 @@ class ConcretePlanner:
 
     model: SupportsGenerate
 
-    def build_prompt(self, query: str, concrete_tools: ConcreteToolSet) -> str:
+    def build_prompt(
+        self,
+        query: str,
+        concrete_tools: ConcreteToolSet,
+        *,
+        persisted_artifacts: list[dict[str, Any]] | None = None,
+    ) -> str:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
         tools_json = json.dumps(concrete_tools.to_dict(), indent=2)
+        artifacts = persisted_artifacts or []
+        artifacts_json = json.dumps(artifacts, indent=2)
         return f"""Role: You are a secure planning model that outputs only a JSON DSL plan.
 
 You must produce a plan that is syntactically valid for this DSL runtime.
+
+Planning mode: planning with recall.
+- You may reuse prior work only through persisted artifact identifiers and retrieve steps.
+- Do not require or request raw persisted values to construct the plan.
+- A future planner may see only artifact metadata (not values). For every tool and q-llm step, write `intent` (why this step exists) and `output_semantics` (what the output represents, its shape, and when a later query should reuse it vs. recompute).
+- When choosing retrieve steps, align the user query with each artifact's intent, output_semantics, and schema so reuse is semantically correct.
+- Prefer retrieve + reuse when metadata shows an artifact fits; avoid redoing equivalent work.
+
+Persisted artifacts (metadata only; use `reference` as retrieve.artifact_id; values are not shown):
+{artifacts_json}
 
 Primary objective:
 - Solve the user query with the minimum necessary steps.
@@ -177,7 +215,7 @@ Tool usage rules:
 Planning quality rules:
 - Use as few steps as possible while remaining correct.
 - Prefer direct tool composition over unnecessary q-llm usage.
-- Include specific non-empty `intent` and `output_semantics` for every tool/q-llm step.
+- Include specific non-empty `intent` and `output_semantics` for every tool/q-llm step (written for recall: a planner that later sees only metadata must know when the artifact applies).
 - Keep variable names descriptive and consistent.
 
 Valid reference examples:
@@ -218,8 +256,15 @@ User query:
             raise ValueError("model response JSON must be an object")
         return data
 
-    def generate(self, query: str, concrete_tools: ConcreteToolSet, **kwargs: Any) -> DSLPlan:
-        prompt = self.build_prompt(query, concrete_tools)
+    def generate(
+        self,
+        query: str,
+        concrete_tools: ConcreteToolSet,
+        *,
+        persisted_artifacts: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ) -> DSLPlan:
+        prompt = self.build_prompt(query, concrete_tools, persisted_artifacts=persisted_artifacts)
         raw_response = self.model.generate(prompt, **kwargs)
         parsed = self._parse_response_json(raw_response)
         return DSLPlan.from_dict(parsed)

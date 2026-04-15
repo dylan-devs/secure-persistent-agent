@@ -95,6 +95,7 @@ def verify_plan_ifc(
 
         for index, step in enumerate(steps):
             step_type = str(step.get("type", "")).strip()
+            step_id = str(step.get("step_id", "")).strip() or None
 
             if step_type == "retrieve":
                 output = str(step["output"])
@@ -103,6 +104,7 @@ def verify_plan_ifc(
                     violations.append(
                         IFCViolation(
                             step_index=index,
+                            step_id=step_id,
                             step_type=step_type,
                             rule="unknown_reference_label",
                             detail=f"no label found for artifact '{source_var}'",
@@ -157,6 +159,7 @@ def verify_plan_ifc(
                 violations.append(
                     IFCViolation(
                         step_index=index,
+                        step_id=step_id,
                         step_type=step_type,
                         rule="confidentiality_input_violation",
                         detail=(
@@ -171,6 +174,7 @@ def verify_plan_ifc(
                 violations.append(
                     IFCViolation(
                         step_index=index,
+                        step_id=step_id,
                         step_type=step_type,
                         rule="integrity_input_violation",
                         detail=(

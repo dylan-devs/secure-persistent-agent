@@ -92,22 +92,33 @@ class PlanExecutor:
 
             for index, step in enumerate(step_list):
                 step_type = str(step["type"]).strip()
+                step_id = str(step.get("step_id", "")).strip() or None
                 if step_type == "retrieve":
                     artifact_id = str(step["artifact_id"]).strip()
                     output = str(step["output"]).strip()
                     variables[output] = self.references.get_value(artifact_id)
-                    trace.append({"step_index": index, "type": step_type, "artifact_id": artifact_id, "output": output})
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "artifact_id": artifact_id,
+                            "output": output,
+                        }
+                    )
                     continue
 
                 if step_type == "display":
                     rendered = _resolve_value(step["items"], variables)
                     display_outputs.append(rendered)
-                    trace.append({"step_index": index, "type": step_type, "items": rendered})
+                    trace.append({"step_index": index, "step_id": step_id, "type": step_type, "items": rendered})
                     continue
 
                 if step_type == "condition":
                     branch = step["true_branch"] if _evaluate_predicate(step["predicate"], variables) else step["false_branch"]
-                    trace.append({"step_index": index, "type": step_type, "branch_size": len(branch)})
+                    trace.append(
+                        {"step_index": index, "step_id": step_id, "type": step_type, "branch_size": len(branch)}
+                    )
                     run(branch)
                     continue
 
@@ -119,7 +130,9 @@ class PlanExecutor:
                     for item in collection:
                         variables[item_var] = item
                         run(step["body"])
-                    trace.append({"step_index": index, "type": step_type, "iterations": len(collection)})
+                    trace.append(
+                        {"step_index": index, "step_id": step_id, "type": step_type, "iterations": len(collection)}
+                    )
                     continue
 
                 inputs_resolved = _resolve_value(step["inputs"], variables)
@@ -129,7 +142,15 @@ class PlanExecutor:
                         raise DSLExecutionError("tool.inputs must resolve to an object")
                     tool_name = str(step["tool_name"]).strip()
                     variables[output] = self.registry.call(tool_name, inputs_resolved)
-                    trace.append({"step_index": index, "type": step_type, "tool_name": tool_name, "output": output})
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "tool_name": tool_name,
+                            "output": output,
+                        }
+                    )
                     continue
 
                 if not isinstance(inputs_resolved, list):
@@ -137,7 +158,7 @@ class PlanExecutor:
                 output_schema = step["output_schema"]
                 prompt = str(step["prompt"]).strip()
                 variables[output] = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
-                trace.append({"step_index": index, "type": step_type, "output": output})
+                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "output": output})
 
         run(steps)
         return ExecutionResult(variables=variables, display_outputs=display_outputs, trace=trace)

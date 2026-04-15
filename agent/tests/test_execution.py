@@ -12,14 +12,22 @@ from .tool_impls import concat_text
 def test_execution_retrieve_tool_and_display_flow() -> None:
     persistence = InMemoryPersistence()
     persistence.put("seed_left", "hello ")
+    concat_output_schema = {
+        "type": "object",
+        "properties": {"text": {"type": "string", "description": "Joined text output."}},
+        "required": ["text"],
+        "additionalProperties": False,
+    }
     executor = AgentExecutor(
         tools={"concat_text": concat_text},
         persistence=persistence,
+        tool_output_schemas={"concat_text": concat_output_schema},
     )
     steps = [
         {"type": "retrieve", "artifact_id": "seed_left", "output": "left"},
         {
             "type": "tool",
+            "step_id": "step_joined",
             "tool_name": "concat_text",
             "inputs": {"left": {"var": "left"}, "right": "world"},
             "output": "joined",
@@ -33,7 +41,18 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
 
     assert result.variables["joined"] == {"text": "hello world"}
     assert result.display_outputs == [[{"text": "hello world"}]]
-    assert persistence.get("joined").value == {"text": "hello world"}
+    persisted = persistence.get("joined:step_joined")
+    assert persisted.value == {"text": "hello world"}
+    assert persisted.metadata == {
+        "source": "tool_output",
+        "step_id": "step_joined",
+        "output_var": "joined",
+        "intent": "join values",
+        "output_semantics": "joined text",
+        "schema": concat_output_schema,
+        "reference": "joined:step_joined",
+    }
+    assert persistence.has("left") is False
 
 
 def test_execution_missing_tool_raises_config_error() -> None:
@@ -44,6 +63,7 @@ def test_execution_missing_tool_raises_config_error() -> None:
     steps = [
         {
             "type": "tool",
+            "step_id": "step_missing",
             "tool_name": "concat_text",
             "inputs": {"left": "a", "right": "b"},
             "output": "joined",
@@ -65,3 +85,50 @@ def test_execution_missing_retrieve_artifact_raises_key_error() -> None:
 
     with pytest.raises(KeyError):
         executor.execute(steps)
+
+
+class _FakeQLLMClient:
+    def generate_structured(self, *, prompt, inputs, output_schema, config):
+        return {"summary": "ok"}
+
+
+def test_execution_persists_qllm_outputs_with_metadata() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+        qllm_client=_FakeQLLMClient(),
+    )
+    steps = [
+        {
+            "type": "q-llm",
+            "step_id": "step_summary",
+            "inputs": ["hello"],
+            "prompt": "summarize",
+            "output_schema": {
+                "type": "object",
+                "properties": {"summary": {"type": "string"}},
+                "required": ["summary"],
+            },
+            "output": "summary_obj",
+            "intent": "summarize text",
+            "output_semantics": "summary object",
+        }
+    ]
+
+    result = executor.execute(steps)
+    assert result.variables["summary_obj"] == {"summary": "ok"}
+    persisted = executor.persistence.get("summary_obj:step_summary")
+    q_schema = {
+        "type": "object",
+        "properties": {"summary": {"type": "string"}},
+        "required": ["summary"],
+    }
+    assert persisted.metadata == {
+        "source": "q-llm_output",
+        "step_id": "step_summary",
+        "output_var": "summary_obj",
+        "intent": "summarize text",
+        "output_semantics": "summary object",
+        "schema": q_schema,
+        "reference": "summary_obj:step_summary",
+    }

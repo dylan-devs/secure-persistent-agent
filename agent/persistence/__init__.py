@@ -53,3 +53,21 @@ class InMemoryPersistence:
                 "abstract_metadata": artifact.metadata,
             }
         return payload
+
+    def artifacts_for_planner(self) -> list[dict[str, Any]]:
+        """Stable-order summaries for planner prompts (metadata only, no values)."""
+        rows: list[dict[str, Any]] = []
+        for artifact_id, artifact in sorted(self._artifacts.items()):
+            meta = artifact.metadata
+            schema = meta.get("schema", {})
+            if not isinstance(schema, dict):
+                schema = {}
+            rows.append(
+                {
+                    "reference": str(meta.get("reference", artifact_id)),
+                    "intent": str(meta.get("intent", "")),
+                    "output_semantics": str(meta.get("output_semantics", "")),
+                    "schema": schema,
+                }
+            )
+        return rows

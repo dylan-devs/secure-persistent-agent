@@ -33,3 +33,41 @@ def test_persistence_to_reference_payload_uses_runtime_shape() -> None:
     assert payload["artifact_a"]["value"] == "value-a"
     assert payload["artifact_a"]["label"] == {"confidentiality": "public", "integrity": "trusted"}
     assert payload["artifact_a"]["abstract_metadata"] == {"source": "test"}
+
+
+def test_persistence_artifacts_for_planner_is_sorted_and_omits_values() -> None:
+    store = InMemoryPersistence()
+    store.put(
+        "b:1",
+        {"x": 1},
+        metadata={
+            "reference": "b:1",
+            "intent": "second",
+            "output_semantics": "sem-b",
+            "schema": {"type": "object"},
+        },
+    )
+    store.put(
+        "a:1",
+        {"y": 2},
+        metadata={
+            "intent": "first",
+            "output_semantics": "sem-a",
+            "schema": {},
+        },
+    )
+
+    assert store.artifacts_for_planner() == [
+        {
+            "reference": "a:1",
+            "intent": "first",
+            "output_semantics": "sem-a",
+            "schema": {},
+        },
+        {
+            "reference": "b:1",
+            "intent": "second",
+            "output_semantics": "sem-b",
+            "schema": {"type": "object"},
+        },
+    ]
