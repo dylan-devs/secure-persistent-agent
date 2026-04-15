@@ -1,14 +1,12 @@
 {
   "lattice": {
     "confidentiality": {
-      "public": ["public"],
-      "internal": ["internal", "public"],
-      "secret": ["secret", "internal", "public"]
+      "labels": ["public", "internal", "secret"],
+      "flows_to": [["public", "internal"], ["internal", "secret"]]
     },
     "integrity": {
-      "untrusted": ["untrusted"],
-      "trusted": ["trusted", "untrusted"],
-      "verified": ["verified", "trusted", "untrusted"]
+      "labels": ["untrusted", "trusted", "verified"],
+      "flows_to": [["untrusted", "trusted"], ["trusted", "verified"]]
     }
   },
   "tool_policies": {
@@ -24,7 +22,7 @@
     }
   },
   "tool_registry": {
-    "concat_text": "dsl.tool_impls:concat_text"
+    "concat_text": "tool_impls:concat_text"
   },
   "quarantine_llm": {
     "provider": "example",

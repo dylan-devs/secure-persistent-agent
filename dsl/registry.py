@@ -6,7 +6,7 @@ from typing import Any, Callable
 
 from .errors import DSLConfigError
 
-ToolCallable = Callable[[dict[str, Any]], Any]
+ToolCallable = Callable[..., Any]
 
 
 @dataclass
@@ -37,4 +37,4 @@ class ToolRegistry:
         tool = self.tools.get(tool_name)
         if tool is None:
             raise DSLConfigError(f"tool implementation not registered: {tool_name}")
-        return tool(inputs)
+        return tool(**inputs)
