@@ -51,9 +51,16 @@ class OpenAIModel:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": kwargs.get("temperature", self.temperature),
         }
+        max_completion_tokens = kwargs.get("max_completion_tokens")
         max_tokens = kwargs.get("max_tokens")
-        if max_tokens is not None:
-            request["max_tokens"] = max_tokens
+        if max_completion_tokens is not None:
+            request["max_completion_tokens"] = max_completion_tokens
+        elif max_tokens is not None:
+            # GPT-5 family expects max_completion_tokens instead of max_tokens.
+            if self.name.strip().lower().startswith("gpt-5"):
+                request["max_completion_tokens"] = max_tokens
+            else:
+                request["max_tokens"] = max_tokens
 
         response = client.chat.completions.create(**request)
         return response.choices[0].message.content or ""

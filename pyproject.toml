@@ -22,3 +22,8 @@ plan-and-map = "cli.abstract_planning_with_mapping:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "cli", "dsl"]
+
+[tool.pytest.ini_options]
+markers = [
+    "live: marks tests that require live external model calls",
+]

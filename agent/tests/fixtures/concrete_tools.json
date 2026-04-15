@@ -1,0 +1,60 @@
+{
+  "tools": [
+    {
+      "name": "concat_text",
+      "description": "Concatenate two pieces of text.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string",
+            "description": "Left-hand text value."
+          },
+          "right": {
+            "type": "string",
+            "description": "Right-hand text value."
+          }
+        },
+        "required": ["left", "right"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Joined text output."
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "uppercase_text",
+      "description": "Convert text to uppercase.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Uppercased text."
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
