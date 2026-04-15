@@ -1,0 +1,27 @@
+{
+  "steps": [
+    {
+      "type": "retrieve",
+      "artifact_id": "artifact_a",
+      "output": "seed"
+    },
+    {
+      "type": "tool",
+      "tool_name": "concat_text",
+      "inputs": {
+        "var": "seed"
+      },
+      "output": "joined",
+      "intent": "build phrase",
+      "output_semantics": "joined phrase"
+    },
+    {
+      "type": "display",
+      "items": [
+        {
+          "var": "joined"
+        }
+      ]
+    }
+  ]
+}

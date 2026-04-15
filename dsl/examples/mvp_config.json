@@ -1,0 +1,49 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "public": ["public"],
+      "internal": ["internal", "public"],
+      "secret": ["secret", "internal", "public"]
+    },
+    "integrity": {
+      "untrusted": ["untrusted"],
+      "trusted": ["trusted", "untrusted"],
+      "verified": ["verified", "trusted", "untrusted"]
+    }
+  },
+  "tool_policies": {
+    "concat_text": {
+      "input": {
+        "confidentiality": "internal",
+        "integrity": "untrusted"
+      },
+      "output": {
+        "confidentiality": "internal",
+        "integrity": "trusted"
+      }
+    }
+  },
+  "tool_registry": {
+    "concat_text": "dsl.tool_impls:concat_text"
+  },
+  "quarantine_llm": {
+    "provider": "example",
+    "model": "example-model",
+    "enforce_output_schema": true
+  },
+  "references": {
+    "artifact_a": {
+      "value": {
+        "left": "hello ",
+        "right": "world"
+      },
+      "label": {
+        "confidentiality": "public",
+        "integrity": "trusted"
+      },
+      "abstract_metadata": {
+        "intent": "seed phrase"
+      }
+    }
+  }
+}
