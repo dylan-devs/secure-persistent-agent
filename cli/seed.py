@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from agent import Agent
-
-from .tool_loading import load_json_object
+from agent import Agent, load_json_object
 
 
 def seed_persistence(agent: Agent, seed_file: str | None) -> None:

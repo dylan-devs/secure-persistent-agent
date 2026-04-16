@@ -7,9 +7,9 @@ from dotenv import load_dotenv
 
 from agent import Agent
 from agent.generators import create_generator, create_structured_generator
+from agent.loading import load_concrete_tool_set, load_tool_implementations
 from cli.runtime_io import print_display, write_dump_file
 from cli.seed import seed_persistence
-from cli.tool_loading import load_concrete_tool_set, load_tool_implementations
 
 
 def build_parser() -> argparse.ArgumentParser:
