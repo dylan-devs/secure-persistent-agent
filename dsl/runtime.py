@@ -70,6 +70,7 @@ class DSLRuntime:
             registry=registry,
             references=references,
             qllm=QuarantineLLM(client=self.qllm_client, config=runtime_cfg.qllm),
+            tool_output_schemas=runtime_cfg.tool_output_schemas,
         )
         execution = executor.execute(parsed_plan.to_dict()["steps"])
         return DSLRuntimeResult(
@@ -78,6 +79,7 @@ class DSLRuntime:
             outputs={
                 "display": execution.display_outputs,
                 "variables": execution.variables,
+                "persisted_artifacts": execution.persisted_artifacts,
             },
             trace=execution.trace,
         )

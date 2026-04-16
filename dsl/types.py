@@ -84,6 +84,7 @@ class DSLRuntimeConfig:
     tool_registry: dict[str, str]
     qllm: QLLMConfig
     references: dict[str, ReferenceArtifact]
+    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

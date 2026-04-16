@@ -54,61 +54,10 @@ class AgentExecutor:
             "lattice": self.ifc_lattice,
             "tool_policies": self.ifc_tool_policies,
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
+            "tool_output_schemas": self.tool_output_schemas,
             "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
             "references": self.persistence.to_reference_payload(),
         }
-
-    def _collect_persistable_outputs(self, steps: list[dict[str, Any]]) -> dict[str, tuple[str, dict[str, Any]]]:
-        persisted_by_output: dict[str, tuple[str, dict[str, Any]]] = {}
-
-        def walk(step_list: list[dict[str, Any]]) -> None:
-            for step in step_list:
-                step_type = str(step.get("type", "")).strip()
-                if step_type in {"tool", "q-llm"}:
-                    output = str(step.get("output", "")).strip()
-                    step_id = str(step.get("step_id", "")).strip()
-                    if output:
-                        artifact_id = f"{output}:{step_id or 'unknown'}"
-                        schema: dict[str, Any] = {}
-                        if step_type == "q-llm":
-                            raw_schema = step.get("output_schema")
-                            if isinstance(raw_schema, dict):
-                                schema = copy.deepcopy(raw_schema)
-                        else:
-                            tool_name = str(step.get("tool_name", "")).strip()
-                            raw_schema = self.tool_output_schemas.get(tool_name) if tool_name else None
-                            if isinstance(raw_schema, dict):
-                                schema = copy.deepcopy(raw_schema)
-                        persisted_by_output[output] = (
-                            artifact_id,
-                            {
-                                "source": f"{step_type}_output",
-                                "step_id": step_id,
-                                "output_var": output,
-                                "intent": str(step.get("intent", "")).strip(),
-                                "output_semantics": str(step.get("output_semantics", "")).strip(),
-                                "schema": schema,
-                                "reference": artifact_id,
-                            },
-                        )
-                    continue
-
-                if step_type == "condition":
-                    true_branch = step.get("true_branch", [])
-                    false_branch = step.get("false_branch", [])
-                    if isinstance(true_branch, list):
-                        walk(true_branch)
-                    if isinstance(false_branch, list):
-                        walk(false_branch)
-                    continue
-
-                if step_type == "loop":
-                    body = step.get("body", [])
-                    if isinstance(body, list):
-                        walk(body)
-
-        walk(steps)
-        return persisted_by_output
 
     def execute(self, steps: list[dict[str, Any]]) -> ExecutionResult:
         runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingQLLMClient())
@@ -129,8 +78,17 @@ class AgentExecutor:
             display_outputs=list(runtime_result.outputs.get("display", [])),
             trace=list(runtime_result.trace),
         )
-        persistable_outputs = self._collect_persistable_outputs(steps)
-        for variable_name, (artifact_id, metadata) in persistable_outputs.items():
+        persisted_artifacts = runtime_result.outputs.get("persisted_artifacts", [])
+        if not isinstance(persisted_artifacts, list):
+            persisted_artifacts = []
+        for item in persisted_artifacts:
+            if not isinstance(item, dict):
+                continue
+            variable_name = str(item.get("output_var", "")).strip()
+            artifact_id = str(item.get("artifact_id", "")).strip()
+            metadata = item.get("metadata", {})
+            if not variable_name or not artifact_id or not isinstance(metadata, dict):
+                continue
             if variable_name not in result.variables:
                 continue
             runtime_label = runtime_result.ifc.labels.get(variable_name)
