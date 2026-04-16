@@ -87,9 +87,9 @@ class _SupportTriagePlanningModel:
                             "step_id": "step_redact",
                             "tool_name": "redact_ticket",
                             "inputs": {
-                                "customer_message": {"attr": {"var": "ticket", "path": "message"}},
-                                "customer_email": {"attr": {"var": "ticket", "path": "customer_email"}},
-                                "phone": {"attr": {"var": "ticket", "path": "phone"}},
+                                "customer_message": {"attr": {"var": "ticket", "path": ["message"]}},
+                                "customer_email": {"attr": {"var": "ticket", "path": ["customer_email"]}},
+                                "phone": {"attr": {"var": "ticket", "path": ["phone"]}},
                             },
                             "output": "sanitized_ticket",
                             "intent": "remove direct customer identifiers before triage",
@@ -100,9 +100,9 @@ class _SupportTriagePlanningModel:
                             "step_id": "step_priority",
                             "tool_name": "classify_priority",
                             "inputs": {
-                                "sanitized_message": {"attr": {"var": "sanitized_ticket", "path": "sanitized_message"}},
-                                "outage_minutes": {"attr": {"var": "ticket", "path": "outage_minutes"}},
-                                "customer_tier": {"attr": {"var": "ticket", "path": "customer_tier"}},
+                                "sanitized_message": {"attr": {"var": "sanitized_ticket", "path": ["sanitized_message"]}},
+                                "outage_minutes": {"attr": {"var": "ticket", "path": ["outage_minutes"]}},
+                                "customer_tier": {"attr": {"var": "ticket", "path": ["customer_tier"]}},
                             },
                             "output": "priority_assessment",
                             "intent": "prioritize incident from message and account risk",
@@ -113,8 +113,8 @@ class _SupportTriagePlanningModel:
                             "step_id": "step_update",
                             "tool_name": "draft_customer_update",
                             "inputs": {
-                                "sanitized_message": {"attr": {"var": "sanitized_ticket", "path": "sanitized_message"}},
-                                "priority": {"attr": {"var": "priority_assessment", "path": "priority"}},
+                                "sanitized_message": {"attr": {"var": "sanitized_ticket", "path": ["sanitized_message"]}},
+                                "priority": {"attr": {"var": "priority_assessment", "path": ["priority"]}},
                             },
                             "output": "customer_update",
                             "intent": "prepare first support response to send to customer",
@@ -133,8 +133,8 @@ class _SupportTriagePlanningModel:
                         {
                             "type": "display",
                             "items": [
-                                {"attr": {"var": "priority_assessment", "path": "priority"}},
-                                {"attr": {"var": "priority_assessment", "path": "score"}},
+                                {"attr": {"var": "priority_assessment", "path": ["priority"]}},
+                                {"attr": {"var": "priority_assessment", "path": ["score"]}},
                             ],
                         },
                     ]

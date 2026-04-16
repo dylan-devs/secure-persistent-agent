@@ -1,36 +1,127 @@
 {
-  "query": "hello my name is Dylan",
+  "query": "Read /app/public/readme.txt and display the file contents.",
   "display": [
     [
-      "hello Dylan"
+      "# Demo app\nPublic readme.\n"
     ]
   ],
   "dsl_runtime_result": {
     "status": "executed",
     "ifc": {
       "passed": true,
-      "labels": {},
+      "labels": {
+        "readme_file": {
+          "confidentiality": "internal",
+          "integrity": "settled"
+        }
+      },
       "violations": []
     },
     "outputs": {
       "display": [
         [
-          "hello Dylan"
+          "# Demo app\nPublic readme.\n"
         ]
       ],
-      "variables": {},
-      "persisted_artifacts": []
+      "variables": {
+        "readme_file": {
+          "path_resolved": "/app/public/readme.txt",
+          "content": "# Demo app\nPublic readme.\n",
+          "byte_length": 26
+        }
+      },
+      "persisted_artifacts": [
+        {
+          "output_var": "readme_file",
+          "artifact_id": "readme_file:n1oulivc",
+          "metadata": {
+            "source": "tool_output",
+            "step_id": "n1oulivc",
+            "output_var": "readme_file",
+            "intent": "Read the requested local file so its contents can be displayed to the user.",
+            "output_semantics": "A file object containing the resolved path, full text content, and byte length for /app/public/readme.txt. Reuse if the same file content is needed again; recompute if a different path or updated file content is required.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path_resolved": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "byte_length": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "path_resolved",
+                "content",
+                "byte_length"
+              ],
+              "additionalProperties": false
+            },
+            "reference": "readme_file:n1oulivc"
+          }
+        }
+      ]
     },
     "trace": [
       {
         "step_index": 0,
-        "step_id": "lzevmcge",
+        "step_id": "n1oulivc",
+        "type": "tool",
+        "tool_name": "read_local_file",
+        "output": "readme_file"
+      },
+      {
+        "step_index": 1,
+        "step_id": "agp4xxbx",
         "type": "display",
         "items": [
-          "hello Dylan"
+          "# Demo app\nPublic readme.\n"
         ]
       }
     ]
   },
-  "in_memory_persistence": {}
+  "in_memory_persistence": {
+    "readme_file:n1oulivc": {
+      "value": {
+        "path_resolved": "/app/public/readme.txt",
+        "content": "# Demo app\nPublic readme.\n",
+        "byte_length": 26
+      },
+      "label": {
+        "confidentiality": "internal",
+        "integrity": "settled"
+      },
+      "abstract_metadata": {
+        "source": "tool_output",
+        "step_id": "n1oulivc",
+        "output_var": "readme_file",
+        "intent": "Read the requested local file so its contents can be displayed to the user.",
+        "output_semantics": "A file object containing the resolved path, full text content, and byte length for /app/public/readme.txt. Reuse if the same file content is needed again; recompute if a different path or updated file content is required.",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "path_resolved": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "byte_length": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "path_resolved",
+            "content",
+            "byte_length"
+          ],
+          "additionalProperties": false
+        },
+        "reference": "readme_file:n1oulivc"
+      }
+    }
+  }
 }

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .attr_path import parse_attr_path
 from .errors import DSLExecutionError
 from .qllm import QuarantineLLM
 from .references import ReferenceStore
@@ -14,11 +15,33 @@ def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> An
     path = attr_ref.get("path")
     if not isinstance(var_name, str) or not var_name.strip():
         raise DSLExecutionError("attr.var must be a non-empty string")
-    if not isinstance(path, str) or not path.strip():
-        raise DSLExecutionError("attr.path must be a non-empty string")
 
-    current = variables[var_name]
-    for segment in path.split("."):
+    try:
+        segments = parse_attr_path(path)
+    except ValueError as exc:
+        raise DSLExecutionError(str(exc)) from exc
+
+    if var_name not in variables:
+        raise DSLExecutionError(f"unknown variable for attr ref: {var_name}")
+
+    current: Any = variables[var_name]
+    for segment in segments:
+        if isinstance(segment, int):
+            if not isinstance(current, (list, tuple)):
+                raise DSLExecutionError(
+                    f"attr.path segment {segment!r} requires a list/tuple at the current value"
+                )
+            try:
+                current = current[segment]
+            except IndexError as exc:
+                raise DSLExecutionError(f"attr.path list index out of range: {segment}") from exc
+            continue
+
+        assert isinstance(segment, str)
+        if isinstance(current, (list, tuple)):
+            raise DSLExecutionError(
+                f"attr.path: at a list/tuple, use a JSON integer index, not the string {segment!r}"
+            )
         if isinstance(current, dict):
             if segment not in current:
                 raise DSLExecutionError(f"attr.path segment not found: {segment}")

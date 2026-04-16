@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from dsl.attr_path import parse_attr_path
 from dsl.errors import DSLValidationError
 from dsl.types import ALLOWED_OPERATORS, DSLPlan, PlanStep, STEP_TYPES
 
@@ -34,8 +35,10 @@ def _read_var_refs(value: Any) -> set[str]:
             path = attr_ref.get("path")
             if not isinstance(var_name, str) or not var_name.strip():
                 raise DSLValidationError("attr.var must be a non-empty string")
-            if not isinstance(path, str) or not path.strip():
-                raise DSLValidationError("attr.path must be a non-empty string")
+            try:
+                parse_attr_path(path)
+            except ValueError as exc:
+                raise DSLValidationError(str(exc)) from exc
             refs.add(var_name)
             return refs
         for nested in value.values():

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from dsl.attr_path import parse_attr_path
 from dsl.errors import IFCViolation, IFCVerificationError
 from dsl.ifc.lattice import Poset
 from dsl.ifc.policies import ToolPolicyStore
@@ -28,8 +29,10 @@ def _resolve_refs(value: Any) -> set[str]:
             path = value["attr"].get("path")
             if not isinstance(var_name, str) or not var_name.strip():
                 raise IFCVerificationError("attr.var must be a non-empty string")
-            if not isinstance(path, str) or not path.strip():
-                raise IFCVerificationError("attr.path must be a non-empty string")
+            try:
+                parse_attr_path(path)
+            except ValueError as exc:
+                raise IFCVerificationError(str(exc)) from exc
             refs.add(var_name)
             return refs
         for nested in value.values():

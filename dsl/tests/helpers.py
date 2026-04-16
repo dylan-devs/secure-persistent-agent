@@ -94,8 +94,8 @@ def plan_concat_with_qllm_and_display() -> dict:
                 "type": "tool",
                 "tool_name": "concat_text",
                 "inputs": {
-                    "left": {"attr": {"var": "seed", "path": "left"}},
-                    "right": {"attr": {"var": "seed", "path": "right"}},
+                    "left": {"attr": {"var": "seed", "path": ["left"]}},
+                    "right": {"attr": {"var": "seed", "path": ["right"]}},
                 },
                 "output": "joined",
                 "intent": "build phrase",
@@ -126,7 +126,7 @@ def plan_uppercase_display() -> dict:
             {
                 "type": "tool",
                 "tool_name": "uppercase_text",
-                "inputs": {"text": {"attr": {"var": "seed_text", "path": "text"}}},
+                "inputs": {"text": {"attr": {"var": "seed_text", "path": ["text"]}}},
                 "output": "upper",
                 "intent": "normalize casing",
                 "output_semantics": "uppercase text",

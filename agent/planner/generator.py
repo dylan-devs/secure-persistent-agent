@@ -55,6 +55,10 @@ Required fields by step type:
 - condition: type, predicate, true_branch, false_branch
 - loop: type, collection, item_var, body
 
+Reference syntax (for tool inputs, display items, predicates):
+- Use {{"var": "name"}}, "$name", or {{"attr": {{"var": "name", "path": ["step", "step", ...]}}}}.
+- **`path` must be a JSON array**: each element is one hop — **strings** for dict keys (and object attributes), **integers** for list/tuple indices, e.g. `["results", 0, "snippet"]`. One array element per key or index; never dot-joined strings like `"a.b"` or `"results.0.snippet"`.
+
 Field meaning requirements:
 - intent: why this step is being done (the purpose in the task plan).
 - output_semantics: what this step's output represents and how it can be reused later (include semantics a recall-only planner can match against persisted metadata).
@@ -178,8 +182,12 @@ Required fields by step type:
 Reference syntax rules (critical):
 - This DSL supports references using:
   1) variable object: {{"var": "variable_name"}}
-  2) attribute object: {{"attr": {{"var": "variable_name", "path": "field.subfield"}}}}
+  2) attribute object: {{"attr": {{"var": "variable_name", "path": ["step", ...]}}}}
   3) dollar string variable: "$variable_name"
+- `attr.path` **must** be a JSON array (one step per element): strings for dict keys / attributes, **JSON integers** for list or tuple indices.
+  - Example: first search hit title → `["results", 0, "title"]` (use integer `0` for the first list element, not the string `"0"`).
+  - Nested dict keys are separate elements: `["outer", "inner", "field"]`. Do not use dot-joined path strings.
+- On any non-dict, non-list value, a **string** segment is resolved as a **Python attribute** name if present.
 - Do NOT use template syntax like {{{{uppercased.text}}}} or any other interpolation syntax.
 - Do NOT emit placeholders, pseudo-code, or unresolved strings when a reference is needed.
 
@@ -220,13 +228,16 @@ Planning quality rules:
 
 Valid reference examples:
 - tool input from previous output object:
-  {{"type":"tool","tool_name":"uppercase_text","inputs":{{"text":{{"attr":{{"var":"joined","path":"text"}}}}}},"output":"uppercased","intent":"convert to uppercase","output_semantics":"uppercase text object"}}
+  {{"type":"tool","tool_name":"uppercase_text","inputs":{{"text":{{"attr":{{"var":"joined","path":["text"]}}}}}},"output":"uppercased","intent":"convert to uppercase","output_semantics":"uppercase text object"}}
 - display final string field:
-  {{"type":"display","items":[{{"attr":{{"var":"uppercased","path":"text"}}}}]}}
+  {{"type":"display","items":[{{"attr":{{"var":"uppercased","path":["text"]}}}}]}}
+- display fields from a list in a tool output (prefer array path with integer index):
+  {{"type":"display","items":[{{"attr":{{"var":"hits","path":["results",0,"title"]}}}},{{"attr":{{"var":"hits","path":["results",0,"snippet"]}}}}]}}
 
 Invalid examples (do not do this):
 - {{"type":"display","items":["{{{{uppercased.text}}}}"]}}
 - {{"type":"tool","inputs":"$joined"}}   # inputs must be an object for tool steps
+- {{"attr":{{"var":"x","path":"results.0.snippet"}}}}   # path must be a JSON array, not a dot string
 
 Concrete tools:
 {tools_json}
