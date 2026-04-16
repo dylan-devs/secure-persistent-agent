@@ -1,4 +1,173 @@
-def main() -> int:
-    raise NotImplementedError(
-        "General CLI is not implemented yet. Use `uv run abstract-tools --help`."
+from __future__ import annotations
+
+import argparse
+from typing import Any
+
+from dotenv import load_dotenv
+
+from agent import Agent
+from agent.models import create_model
+from cli.runtime_io import print_display, write_dump_file
+from cli.seed import seed_persistence
+from cli.tool_loading import load_concrete_tool_set, load_tool_implementations
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="agent-cli",
+        description="Run the concrete agent and dump runtime internals to file",
     )
+    parser.add_argument(
+        "--query",
+        default=None,
+        help="User query to execute. If omitted, starts interactive mode.",
+    )
+    parser.add_argument(
+        "--concrete-tools-file",
+        default="agent/tests/fixtures/concrete_tools.json",
+        help="Path to concrete tool schemas JSON file.",
+    )
+    parser.add_argument(
+        "--tool-impl-module",
+        default="tool_impls",
+        help="Import path for tool implementations (default: tool_impls).",
+    )
+    parser.add_argument(
+        "--tool-impl-file",
+        default=None,
+        help="Optional python file path for tool implementations; overrides --tool-impl-module.",
+    )
+    parser.add_argument(
+        "--model",
+        default="gpt-5.4-nano",
+        help="Planner model name.",
+    )
+    parser.add_argument(
+        "--provider",
+        default="openai",
+        help="Model provider override: openai | anthropic | local",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="Optional generation temperature.",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        help="Optional max token budget for planning generation.",
+    )
+    parser.add_argument(
+        "--ifc-config-path",
+        default=None,
+        help="Optional IFC config JSON file path.",
+    )
+    parser.add_argument(
+        "--use-default-ifc-config",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Whether to auto-load configuration/default.json when present.",
+    )
+    parser.add_argument(
+        "--seed-artifacts-file",
+        default=None,
+        help="Optional JSON file used to seed persistence before execution.",
+    )
+    parser.add_argument(
+        "--dump-file",
+        default="agent_runtime_dump.json",
+        help="File path for runtime + persistence dump.",
+    )
+    parser.add_argument(
+        "--pretty",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Pretty-print display output and dump JSON.",
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Start interactive mode and enter queries in a loop.",
+    )
+    return parser
+
+
+def _run_query(
+    *,
+    agent: Agent,
+    query: str,
+    dump_file: str,
+    model_kwargs: dict[str, Any],
+    pretty: bool,
+) -> None:
+    result = agent.run(query, **model_kwargs)
+    write_dump_file(
+        dump_file=dump_file,
+        query=query,
+        run_result=result,
+        runtime_result=agent.last_runtime_result,
+        persistence_payload=agent.persistence.to_reference_payload(),
+        pretty=pretty,
+    )
+    print_display(result.get("display", []), pretty=pretty)
+
+
+def main() -> int:
+    load_dotenv()
+    args = build_parser().parse_args()
+
+    model = create_model(
+        name=args.model,
+        provider=args.provider,
+        temperature=args.temperature,
+    )
+    concrete_tools = load_concrete_tool_set(args.concrete_tools_file)
+    tool_implementations = load_tool_implementations(
+        concrete_tools=concrete_tools,
+        module_name=args.tool_impl_module,
+        module_file=args.tool_impl_file,
+    )
+    agent = Agent(
+        model=model,
+        concrete_tools=concrete_tools,
+        tool_implementations=tool_implementations,
+        ifc_config_path=args.ifc_config_path,
+        use_default_ifc_config=args.use_default_ifc_config,
+    )
+    seed_persistence(agent, args.seed_artifacts_file)
+
+    model_kwargs: dict[str, Any] = {}
+    if args.max_tokens is not None:
+        model_kwargs["max_tokens"] = args.max_tokens
+
+    interactive_mode = args.interactive or not args.query
+    if interactive_mode:
+        while True:
+            user_query = input("> ").strip()
+            if not user_query:
+                continue
+            if user_query.lower() in {"exit", "quit"}:
+                break
+            _run_query(
+                agent=agent,
+                query=user_query,
+                dump_file=args.dump_file,
+                model_kwargs=model_kwargs,
+                pretty=args.pretty,
+            )
+        return 0
+
+    _run_query(
+        agent=agent,
+        query=args.query,
+        dump_file=args.dump_file,
+        model_kwargs=model_kwargs,
+        pretty=args.pretty,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

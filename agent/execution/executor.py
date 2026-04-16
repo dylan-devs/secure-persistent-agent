@@ -7,6 +7,7 @@ from typing import Any
 from dsl.errors import IFCVerificationError
 from dsl.executor import ExecutionResult
 from dsl.runtime import DSLRuntime
+from dsl.types import DSLRuntimeResult
 
 from agent.persistence import InMemoryPersistence
 
@@ -25,6 +26,7 @@ class AgentExecutor:
     ifc_lattice: dict[str, dict[str, Any]] | None = None
     ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
     ifc_query_label: dict[str, str] | None = None
+    last_runtime_result: DSLRuntimeResult | None = None
 
     def __post_init__(self) -> None:
         self.tool_output_schemas = dict(self.tool_output_schemas or {})
@@ -67,6 +69,7 @@ class AgentExecutor:
             query_label=self.ifc_query_label,
             tool_registry_override=self.tools,
         )
+        self.last_runtime_result = runtime_result
         if runtime_result.status != "executed":
             first_violation = runtime_result.ifc.violations[0]
             raise IFCVerificationError(

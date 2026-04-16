@@ -6,6 +6,7 @@ from typing import Any
 from agent.abstract_concrete_mapping import ConcreteToolSet
 from agent.models import SupportsGenerate
 from agent.planner import ConcretePlanner, DSLPlan
+from dsl.types import DSLRuntimeResult
 
 from .execution import AgentExecutor, SupportsStructuredGenerate
 from .persistence import InMemoryPersistence
@@ -76,3 +77,7 @@ class Agent:
             "variables": execution.variables,
             "trace": execution.trace,
         }
+
+    @property
+    def last_runtime_result(self) -> DSLRuntimeResult | None:
+        return self._executor.last_runtime_result

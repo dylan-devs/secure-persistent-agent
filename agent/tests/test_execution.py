@@ -56,6 +56,30 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
     assert persistence.has("left") is False
 
 
+def test_execution_stores_last_runtime_result() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+    )
+    steps = [
+        {
+            "type": "tool",
+            "step_id": "step_joined",
+            "tool_name": "concat_text",
+            "inputs": {"left": "a", "right": "b"},
+            "output": "joined",
+            "intent": "join values",
+            "output_semantics": "joined text",
+        },
+        {"type": "display", "items": [{"var": "joined"}]},
+    ]
+
+    executor.execute(steps)
+    assert executor.last_runtime_result is not None
+    assert executor.last_runtime_result.status == "executed"
+    assert executor.last_runtime_result.outputs.get("display") == [[{"text": "ab"}]]
+
+
 def test_execution_missing_tool_raises_config_error() -> None:
     executor = AgentExecutor(
         tools={},
