@@ -2,9 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -14,94 +12,13 @@ from agent import Agent
 from agent.abstract_concrete_mapping import ConcreteToolSet
 from agent.models import create_model
 
+from .live_report_helpers import LiveQueryReportBlock, write_live_planner_run_report
 from .tool_impls import concat_text, uppercase_text
 
 
 def _load_concrete_tools() -> ConcreteToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools.json"
     return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
-
-
-def _resolve_live_report_file_path(default_filename: str) -> Path:
-    """Resolve where to write a live test report.
-
-    ``AGENT_LIVE_REPORT_PATH`` may be a directory (existing or new, no file suffix)
-    or a full path to a ``.md`` file. If unset, uses the system temp directory.
-    """
-    configured = (os.getenv("AGENT_LIVE_REPORT_PATH") or "").strip()
-    if not configured:
-        return Path(tempfile.gettempdir()) / default_filename
-    path = Path(configured).expanduser()
-    if path.is_dir():
-        return path / default_filename
-    if not path.exists() and path.suffix == "":
-        path.mkdir(parents=True, exist_ok=True)
-        return path / default_filename
-    return path
-
-
-def _write_live_report(*, default_filename: str, lines: list[str]) -> Path:
-    report_path = _resolve_live_report_file_path(default_filename)
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text("\n".join(lines), encoding="utf-8")
-    print(f"[live test] wrote report to: {report_path.resolve()}")
-    return report_path
-
-
-def _markdown_json_chunk(heading: str, data: object) -> list[str]:
-    return [
-        heading,
-        "```json",
-        json.dumps(data, indent=2, sort_keys=True),
-        "```",
-        "",
-    ]
-
-
-@dataclass(frozen=True)
-class LiveQueryReportBlock:
-    query: str
-    result: dict[str, object]
-    persistence_after: dict[str, object] | None = None
-    include_variables_and_trace: bool = False
-
-
-def _write_live_planner_run_report(
-    *,
-    default_filename: str,
-    title: str,
-    model_name: str,
-    blocks: list[LiveQueryReportBlock],
-    final_labeled_persistence: dict[str, object] | None = None,
-) -> Path:
-    lines: list[str] = [
-        f"# {title}",
-        "",
-        f"- model: `{model_name}`",
-        "",
-    ]
-    for i, block in enumerate(blocks, start=1):
-        lines.extend(
-            [
-                f"## Query {i}",
-                block.query,
-                "",
-            ]
-        )
-        lines.extend(_markdown_json_chunk("### Plan", block.result.get("plan", {})))
-        lines.extend(_markdown_json_chunk("### Display Output", block.result.get("display", [])))
-        if block.include_variables_and_trace:
-            lines.extend(_markdown_json_chunk("### Variables", block.result.get("variables", {})))
-            lines.extend(_markdown_json_chunk("### Execution Trace", block.result.get("trace", [])))
-        if block.persistence_after is not None:
-            lines.extend(
-                _markdown_json_chunk(f"### Persisted references after query {i}", block.persistence_after)
-            )
-    if final_labeled_persistence is not None:
-        lines.extend(
-            _markdown_json_chunk("## Persisted References (with labels)", final_labeled_persistence)
-        )
-    return _write_live_report(default_filename=default_filename, lines=lines)
 
 
 def _iter_plan_steps(steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
@@ -137,7 +54,7 @@ def test_live_planner_generates_and_executes_concrete_plan() -> None:
     query = "Join 'hello ' and 'world', then uppercase the result, and display the final value."
     result = agent.run(query, max_tokens=700)
 
-    _write_live_planner_run_report(
+    write_live_planner_run_report(
         default_filename="agent-live-concrete-planning-report.md",
         title="Live Concrete Planning Report",
         model_name=model_name,
@@ -210,7 +127,7 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
     result_two = agent.run(query_two, max_tokens=900)
 
     persistence_after_two = agent.persistence.to_reference_payload()
-    _write_live_planner_run_report(
+    write_live_planner_run_report(
         default_filename="agent-live-concrete-multi-query-report.md",
         title="Live Multi-Query Concrete Planning Report",
         model_name=model_name,
