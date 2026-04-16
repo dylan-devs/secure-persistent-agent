@@ -43,6 +43,7 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
     assert result.display_outputs == [[{"text": "hello world"}]]
     persisted = persistence.get("joined:step_joined")
     assert persisted.value == {"text": "hello world"}
+    assert persisted.label == {"confidentiality": "public", "integrity": "trusted"}
     assert persisted.metadata == {
         "source": "tool_output",
         "step_id": "step_joined",
@@ -118,6 +119,7 @@ def test_execution_persists_qllm_outputs_with_metadata() -> None:
     result = executor.execute(steps)
     assert result.variables["summary_obj"] == {"summary": "ok"}
     persisted = executor.persistence.get("summary_obj:step_summary")
+    assert persisted.label == {"confidentiality": "public", "integrity": "trusted"}
     q_schema = {
         "type": "object",
         "properties": {"summary": {"type": "string"}},
@@ -170,3 +172,42 @@ def test_execution_stops_when_ifc_verification_fails() -> None:
 
     with pytest.raises(IFCVerificationError, match="IFC verification failed"):
         executor.execute(steps)
+
+
+def test_execution_persists_runtime_ifc_label_for_outputs() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+        ifc_lattice={
+            "confidentiality": {
+                "labels": ["public", "internal"],
+                "flows_to": [["public", "internal"]],
+            },
+            "integrity": {
+                "labels": ["trusted"],
+                "flows_to": [],
+            },
+        },
+        ifc_tool_policies={
+            "concat_text": {
+                "input": {"confidentiality": "internal", "integrity": "trusted"},
+                "output": {"confidentiality": "public", "integrity": "trusted"},
+            }
+        },
+        ifc_query_label={"confidentiality": "internal", "integrity": "trusted"},
+    )
+    steps = [
+        {
+            "type": "tool",
+            "step_id": "step_joined",
+            "tool_name": "concat_text",
+            "inputs": {"left": "a", "right": "b"},
+            "output": "joined",
+            "intent": "join values",
+            "output_semantics": "joined text",
+        }
+    ]
+
+    executor.execute(steps)
+    persisted = executor.persistence.get("joined:step_joined")
+    assert persisted.label == {"confidentiality": "internal", "integrity": "trusted"}

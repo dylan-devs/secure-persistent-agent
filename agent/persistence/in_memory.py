@@ -12,13 +12,22 @@ class InMemoryPersistence:
 
     _artifacts: dict[str, PersistedArtifact] = field(default_factory=dict)
 
-    def put(self, artifact_id: str, value: Any, *, metadata: dict[str, Any] | None = None) -> PersistedArtifact:
+    def put(
+        self,
+        artifact_id: str,
+        value: Any,
+        *,
+        label: dict[str, str] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> PersistedArtifact:
         normalized = artifact_id.strip()
         if not normalized:
             raise ValueError("artifact_id must not be empty")
+        normalized_label = dict(label or {"confidentiality": "public", "integrity": "trusted"})
         artifact = PersistedArtifact(
             artifact_id=normalized,
             value=value,
+            label=normalized_label,
             metadata=dict(metadata or {}),
         )
         self._artifacts[normalized] = artifact
@@ -44,7 +53,7 @@ class InMemoryPersistence:
         for artifact_id, artifact in self._artifacts.items():
             payload[artifact_id] = {
                 "value": artifact.value,
-                "label": {"confidentiality": "public", "integrity": "trusted"},
+                "label": dict(artifact.label),
                 "abstract_metadata": artifact.metadata,
             }
         return payload

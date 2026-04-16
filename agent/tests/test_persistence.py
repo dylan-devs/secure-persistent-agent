@@ -7,15 +7,22 @@ from agent.persistence import InMemoryPersistence
 
 def test_persistence_put_and_get_roundtrip() -> None:
     store = InMemoryPersistence()
-    stored = store.put("artifact_a", {"text": "hello"}, metadata={"intent": "seed"})
+    stored = store.put(
+        "artifact_a",
+        {"text": "hello"},
+        label={"confidentiality": "internal", "integrity": "verified"},
+        metadata={"intent": "seed"},
+    )
 
     assert stored.artifact_id == "artifact_a"
     assert stored.value == {"text": "hello"}
+    assert stored.label == {"confidentiality": "internal", "integrity": "verified"}
     assert stored.metadata == {"intent": "seed"}
     assert store.has("artifact_a") is True
 
     loaded = store.get("artifact_a")
     assert loaded.value == {"text": "hello"}
+    assert loaded.label == {"confidentiality": "internal", "integrity": "verified"}
     assert loaded.metadata == {"intent": "seed"}
 
 
@@ -27,11 +34,16 @@ def test_persistence_get_missing_raises_key_error() -> None:
 
 def test_persistence_to_reference_payload_uses_runtime_shape() -> None:
     store = InMemoryPersistence()
-    store.put("artifact_a", "value-a", metadata={"source": "test"})
+    store.put(
+        "artifact_a",
+        "value-a",
+        label={"confidentiality": "secret", "integrity": "trusted"},
+        metadata={"source": "test"},
+    )
 
     payload = store.to_reference_payload()
     assert payload["artifact_a"]["value"] == "value-a"
-    assert payload["artifact_a"]["label"] == {"confidentiality": "public", "integrity": "trusted"}
+    assert payload["artifact_a"]["label"] == {"confidentiality": "secret", "integrity": "trusted"}
     assert payload["artifact_a"]["abstract_metadata"] == {"source": "test"}
 
 

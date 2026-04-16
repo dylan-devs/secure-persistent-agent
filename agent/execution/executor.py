@@ -133,9 +133,17 @@ class AgentExecutor:
         for variable_name, (artifact_id, metadata) in persistable_outputs.items():
             if variable_name not in result.variables:
                 continue
+            runtime_label = runtime_result.ifc.labels.get(variable_name)
+            label_payload = {"confidentiality": "public", "integrity": "trusted"}
+            if runtime_label is not None:
+                label_payload = {
+                    "confidentiality": runtime_label.confidentiality,
+                    "integrity": runtime_label.integrity,
+                }
             self.persistence.put(
                 artifact_id=artifact_id,
                 value=result.variables[variable_name],
+                label=label_payload,
                 metadata=metadata,
             )
         return result

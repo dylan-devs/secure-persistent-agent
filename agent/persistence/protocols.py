@@ -6,7 +6,14 @@ from .models import PersistedArtifact
 
 
 class SupportsPersistence(Protocol):
-    def put(self, artifact_id: str, value: Any, *, metadata: dict[str, Any] | None = None) -> PersistedArtifact: ...
+    def put(
+        self,
+        artifact_id: str,
+        value: Any,
+        *,
+        label: dict[str, str] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> PersistedArtifact: ...
 
     def get(self, artifact_id: str) -> PersistedArtifact: ...
 
