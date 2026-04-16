@@ -7,7 +7,7 @@ from dsl.types import QLLMConfig
 
 
 @dataclass
-class _FailingQLLMClient:
+class _FailingStructuredGenerator:
     def generate_structured(
         self,
         *,
@@ -16,5 +16,5 @@ class _FailingQLLMClient:
         output_schema: dict[str, Any],
         config: QLLMConfig,
     ) -> Any:
-        raise RuntimeError("q-llm step encountered but no qllm_client was configured")
+        raise RuntimeError("q-llm step encountered but no structured generator was configured")
 

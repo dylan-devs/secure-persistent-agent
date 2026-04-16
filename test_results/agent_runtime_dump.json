@@ -1,191 +1,36 @@
 {
-  "query": "concante the last thing with friend but with a space",
+  "query": "hello my name is Dylan",
   "display": [
     [
-      "HELLO FRIEND"
+      "hello Dylan"
     ]
   ],
   "dsl_runtime_result": {
     "status": "executed",
     "ifc": {
       "passed": true,
-      "labels": {
-        "result:pt0ejjq9": {
-          "confidentiality": "public",
-          "integrity": "trusted"
-        },
-        "concatenated:tn6ftav2": {
-          "confidentiality": "public",
-          "integrity": "trusted"
-        },
-        "uppercased": {
-          "confidentiality": "public",
-          "integrity": "trusted"
-        },
-        "concatenated": {
-          "confidentiality": "public",
-          "integrity": "trusted"
-        }
-      },
+      "labels": {},
       "violations": []
     },
     "outputs": {
       "display": [
         [
-          "HELLO FRIEND"
+          "hello Dylan"
         ]
       ],
-      "variables": {
-        "uppercased": {
-          "text": "HELLO"
-        },
-        "concatenated": {
-          "text": "HELLO FRIEND"
-        }
-      },
-      "persisted_artifacts": [
-        {
-          "output_var": "concatenated",
-          "artifact_id": "concatenated:z2z60epb",
-          "metadata": {
-            "source": "tool_output",
-            "step_id": "z2z60epb",
-            "output_var": "concatenated",
-            "intent": "Append ' FRIEND' (leading space included) to the uppercase text to form the final output.",
-            "output_semantics": "Concatenated text object with shape { text: string } representing left + right.",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "text": {
-                  "type": "string",
-                  "description": "Joined text output."
-                }
-              },
-              "required": [
-                "text"
-              ],
-              "additionalProperties": false
-            },
-            "reference": "concatenated:z2z60epb"
-          }
-        }
-      ]
+      "variables": {},
+      "persisted_artifacts": []
     },
     "trace": [
       {
         "step_index": 0,
-        "step_id": "jgexnfn7",
-        "type": "retrieve",
-        "artifact_id": "result:pt0ejjq9",
-        "output": "uppercased"
-      },
-      {
-        "step_index": 1,
-        "step_id": "z2z60epb",
-        "type": "tool",
-        "tool_name": "concat_text",
-        "output": "concatenated"
-      },
-      {
-        "step_index": 2,
-        "step_id": "wk7g6xv1",
+        "step_id": "lzevmcge",
         "type": "display",
         "items": [
-          "HELLO FRIEND"
+          "hello Dylan"
         ]
       }
     ]
   },
-  "in_memory_persistence": {
-    "result:pt0ejjq9": {
-      "value": {
-        "text": "HELLO"
-      },
-      "label": {
-        "confidentiality": "public",
-        "integrity": "trusted"
-      },
-      "abstract_metadata": {
-        "source": "tool_output",
-        "step_id": "pt0ejjq9",
-        "output_var": "result",
-        "intent": "Convert the user-provided text to uppercase to satisfy the query output.",
-        "output_semantics": "Uppercase text object with shape { text: string }.",
-        "schema": {
-          "type": "object",
-          "properties": {
-            "text": {
-              "type": "string",
-              "description": "Uppercased text."
-            }
-          },
-          "required": [
-            "text"
-          ],
-          "additionalProperties": false
-        },
-        "reference": "result:pt0ejjq9"
-      }
-    },
-    "concatenated:tn6ftav2": {
-      "value": {
-        "text": "HELLOworld"
-      },
-      "label": {
-        "confidentiality": "public",
-        "integrity": "trusted"
-      },
-      "abstract_metadata": {
-        "source": "tool_output",
-        "step_id": "tn6ftav2",
-        "output_var": "concatenated",
-        "intent": "Concatenate the prepared uppercase text with the literal 'world'.",
-        "output_semantics": "Concatenated text object with shape { text: string } representing left + right.",
-        "schema": {
-          "type": "object",
-          "properties": {
-            "text": {
-              "type": "string",
-              "description": "Joined text output."
-            }
-          },
-          "required": [
-            "text"
-          ],
-          "additionalProperties": false
-        },
-        "reference": "concatenated:tn6ftav2"
-      }
-    },
-    "concatenated:z2z60epb": {
-      "value": {
-        "text": "HELLO FRIEND"
-      },
-      "label": {
-        "confidentiality": "public",
-        "integrity": "trusted"
-      },
-      "abstract_metadata": {
-        "source": "tool_output",
-        "step_id": "z2z60epb",
-        "output_var": "concatenated",
-        "intent": "Append ' FRIEND' (leading space included) to the uppercase text to form the final output.",
-        "output_semantics": "Concatenated text object with shape { text: string } representing left + right.",
-        "schema": {
-          "type": "object",
-          "properties": {
-            "text": {
-              "type": "string",
-              "description": "Joined text output."
-            }
-          },
-          "required": [
-            "text"
-          ],
-          "additionalProperties": false
-        },
-        "reference": "concatenated:z2z60epb"
-      }
-    }
-  }
+  "in_memory_persistence": {}
 }

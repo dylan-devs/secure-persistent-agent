@@ -9,10 +9,11 @@ from dsl.executor import ExecutionResult
 from dsl.runtime import DSLRuntime
 from dsl.types import DSLRuntimeResult
 
+from agent.generators import SupportsStructuredGenerate
 from agent.persistence import InMemoryPersistence
 
-from .models import _FailingQLLMClient
-from .protocols import SupportsStructuredGenerate, ToolCallable
+from .models import _FailingStructuredGenerator
+from .protocols import ToolCallable
 
 
 @dataclass
@@ -62,7 +63,7 @@ class AgentExecutor:
         }
 
     def execute(self, steps: list[dict[str, Any]]) -> ExecutionResult:
-        runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingQLLMClient())
+        runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingStructuredGenerator())
         runtime_result = runtime.run(
             config=self._build_dsl_runtime_config(),
             plan={"steps": steps},

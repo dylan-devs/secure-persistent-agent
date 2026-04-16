@@ -4,11 +4,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agent.abstract_concrete_mapping import ConcreteToolSet
-from agent.models import SupportsGenerate
+from agent.generators import SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import ConcretePlanner, DSLPlan
 from dsl.types import DSLRuntimeResult
 
-from .execution import AgentExecutor, SupportsStructuredGenerate
+from .execution import AgentExecutor
 from .persistence import InMemoryPersistence
 from .utils import load_ifc_config
 

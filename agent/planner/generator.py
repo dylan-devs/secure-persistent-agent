@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.abstract_concrete_mapping.models import ConcreteToolSet
 from agent.abstract_tools import AbstractToolSet
-from agent.models import SupportsGenerate
+from agent.generators import SupportsGenerate
 
 from .models import DSLPlan
 

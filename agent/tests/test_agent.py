@@ -7,7 +7,7 @@ import pytest
 
 from agent import Agent
 from agent.abstract_concrete_mapping import ConcreteToolSet
-from agent.models import LocalModel
+from agent.generators import LocalLLM
 from agent import utils as agent_utils
 
 from .tool_impls import concat_text, uppercase_text
@@ -23,7 +23,7 @@ def test_agent_requires_concrete_tool_implementations_for_all_tools() -> None:
 
     with pytest.raises(ValueError, match="missing tool implementations"):
         Agent(
-            model=LocalModel(name="local"),
+            model=LocalLLM(name="local"),
             concrete_tools=concrete_tools,
             tool_implementations={"concat_text": concat_text},
             use_default_ifc_config=False,
@@ -34,7 +34,7 @@ def test_agent_rejects_non_concrete_mode() -> None:
     concrete_tools = _load_concrete_tools()
     with pytest.raises(ValueError, match="only concrete_only mode"):
         Agent(
-            model=LocalModel(name="local"),
+            model=LocalLLM(name="local"),
             concrete_tools=concrete_tools,
             tool_implementations={
                 "concat_text": concat_text,
@@ -47,7 +47,7 @@ def test_agent_rejects_non_concrete_mode() -> None:
 
 def test_agent_invalid_model_output_raises_value_error() -> None:
     concrete_tools = _load_concrete_tools()
-    model = LocalModel(name="local")
+    model = LocalLLM(name="local")
     agent = Agent(
         model=model,
         concrete_tools=concrete_tools,
@@ -85,7 +85,7 @@ def test_agent_accepts_ifc_config_file_path(tmp_path: Path) -> None:
     cfg_path.write_text(json.dumps(ifc_cfg), encoding="utf-8")
 
     agent = Agent(
-        model=LocalModel(name="local"),
+        model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
         tool_implementations={
             "concat_text": concat_text,
@@ -106,7 +106,7 @@ def test_agent_rejects_invalid_ifc_config_json(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="ifc config file is not valid JSON"):
         Agent(
-            model=LocalModel(name="local"),
+            model=LocalLLM(name="local"),
             concrete_tools=concrete_tools,
             tool_implementations={
                 "concat_text": concat_text,
@@ -143,7 +143,7 @@ def test_agent_loads_relative_ifc_config_from_configuration_dir(
     monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
 
     agent = Agent(
-        model=LocalModel(name="local"),
+        model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
         tool_implementations={
             "concat_text": concat_text,
@@ -182,7 +182,7 @@ def test_agent_uses_default_ifc_config_when_present(
     monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
 
     agent = Agent(
-        model=LocalModel(name="local"),
+        model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
         tool_implementations={
             "concat_text": concat_text,
@@ -220,7 +220,7 @@ def test_agent_can_disable_default_ifc_config_lookup(
     monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
 
     agent = Agent(
-        model=LocalModel(name="local"),
+        model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
         tool_implementations={
             "concat_text": concat_text,

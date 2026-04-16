@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 import types
 
-from agent.models import OpenAIModel
+from agent.generators import OpenAILLM
 
 
 class _FakeCreate:
@@ -31,7 +31,7 @@ def test_openai_model_maps_max_tokens_to_max_completion_tokens_for_gpt5(monkeypa
     fake_openai_module.OpenAI = _FakeOpenAI
     monkeypatch.setitem(sys.modules, "openai", fake_openai_module)
 
-    model = OpenAIModel(name="gpt-5.4-mini-2026-03-17", api_key="test-key")
+    model = OpenAILLM(name="gpt-5.4-mini-2026-03-17", api_key="test-key")
     model.generate("hello", max_tokens=123)
 
     assert fake_create.last_request is not None

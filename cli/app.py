@@ -6,7 +6,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from agent import Agent
-from agent.models import create_model
+from agent.generators import create_generator, create_structured_generator
 from cli.runtime_io import print_display, write_dump_file
 from cli.seed import seed_persistence
 from cli.tool_loading import load_concrete_tool_set, load_tool_implementations
@@ -58,6 +58,22 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Optional max token budget for planning generation.",
+    )
+    parser.add_argument(
+        "--qllm-model",
+        default=None,
+        help="Optional q-llm model name (enables q-llm execution support).",
+    )
+    parser.add_argument(
+        "--qllm-provider",
+        default="openai",
+        help="q-llm provider override for structured generator.",
+    )
+    parser.add_argument(
+        "--qllm-temperature",
+        type=float,
+        default=None,
+        help="Optional generation temperature for q-llm requests.",
     )
     parser.add_argument(
         "--ifc-config-path",
@@ -118,7 +134,7 @@ def main() -> int:
     load_dotenv()
     args = build_parser().parse_args()
 
-    model = create_model(
+    model = create_generator(
         name=args.model,
         provider=args.provider,
         temperature=args.temperature,
@@ -129,10 +145,19 @@ def main() -> int:
         module_name=args.tool_impl_module,
         module_file=args.tool_impl_file,
     )
+    qllm_client = None
+    if args.qllm_model:
+        provider = args.qllm_provider.strip().lower()
+        qllm_client = create_structured_generator(
+            name=args.qllm_model,
+            provider=provider,
+            temperature=args.qllm_temperature,
+        )
     agent = Agent(
         model=model,
         concrete_tools=concrete_tools,
         tool_implementations=tool_implementations,
+        qllm_client=qllm_client,
         ifc_config_path=args.ifc_config_path,
         use_default_ifc_config=args.use_default_ifc_config,
     )

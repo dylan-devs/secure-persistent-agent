@@ -10,7 +10,7 @@ import pytest
 
 from agent import Agent
 from agent.abstract_concrete_mapping import ConcreteToolSet
-from agent.models import create_model
+from agent.generators import create_generator
 
 from .live_report_helpers import LiveQueryReportBlock, write_live_planner_run_report
 from .tool_impls import concat_text, uppercase_text
@@ -39,7 +39,7 @@ def test_live_planner_generates_and_executes_concrete_plan() -> None:
         raise AssertionError("OPENAI_API_KEY must be set for required live tests")
 
     model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5.4-nano")
-    model = create_model(name=model_name, provider="openai", api_key=api_key)
+    model = create_generator(name=model_name, provider="openai", api_key=api_key)
 
     concrete_tools = _load_concrete_tools()
     agent = Agent(
@@ -87,7 +87,7 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
         raise AssertionError("OPENAI_API_KEY must be set for required live tests")
 
     model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5.4-nano")
-    model = create_model(name=model_name, provider="openai", api_key=api_key)
+    model = create_generator(name=model_name, provider="openai", api_key=api_key)
 
     concrete_tools = _load_concrete_tools()
     agent = Agent(

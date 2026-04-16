@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from agent.models import SupportsGenerate
+from agent.generators import SupportsGenerate
 
 from .models import AbstractToolSet
 
