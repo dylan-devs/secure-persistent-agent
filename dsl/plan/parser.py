@@ -3,8 +3,8 @@ from __future__ import annotations
 import secrets
 from typing import Any
 
-from .errors import DSLValidationError
-from .types import DSLPlan, PlanStep, STEP_TYPES
+from dsl.errors import DSLValidationError
+from dsl.types import DSLPlan, PlanStep, STEP_TYPES
 
 _STEP_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 

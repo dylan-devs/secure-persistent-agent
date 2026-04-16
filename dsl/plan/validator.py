@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .errors import DSLValidationError
-from .types import ALLOWED_OPERATORS, DSLPlan, PlanStep, STEP_TYPES
+from dsl.errors import DSLValidationError
+from dsl.types import ALLOWED_OPERATORS, DSLPlan, PlanStep, STEP_TYPES
 
 
 def _require_fields(step: dict[str, Any], required: set[str], *, step_type: str) -> None:
