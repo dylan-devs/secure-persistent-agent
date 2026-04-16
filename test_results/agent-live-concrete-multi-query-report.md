@@ -1,6 +1,6 @@
 # Live Multi-Query Concrete Planning Report
 
-- model: `gpt-5.4-mini-2026-03-17`
+- model: `gpt-5.4-mini`
 
 ## Query 1
 Use concat_text to join the strings 'hello ' and 'world'. Then display the joined result. Do not call uppercase_text yet.
@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Join the two requested literal strings into a single text value for display.",
+      "intent": "Concatenate the two requested literal strings into one joined text value.",
       "output": "joined_text",
-      "output_semantics": "An object with a text field containing the concatenated result. Reuse this when the exact joined string is needed; recompute only if either input string changes.",
-      "step_id": "62m9koj4",
+      "output_semantics": "An object containing the concatenated text under field text. Reuse this when the exact joined string is needed; recompute only if the input literals change.",
+      "step_id": "18qh3241",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -30,7 +30,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
           }
         }
       ],
-      "step_id": "i639zo00",
+      "step_id": "wv99n3zu",
       "type": "display"
     }
   ]
@@ -49,12 +49,12 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
 ### Persisted references after query 1
 ```json
 {
-  "joined_text:62m9koj4": {
+  "joined_text:18qh3241": {
     "abstract_metadata": {
-      "intent": "Join the two requested literal strings into a single text value for display.",
-      "output_semantics": "An object with a text field containing the concatenated result. Reuse this when the exact joined string is needed; recompute only if either input string changes.",
+      "intent": "Concatenate the two requested literal strings into one joined text value.",
+      "output_semantics": "An object containing the concatenated text under field text. Reuse this when the exact joined string is needed; recompute only if the input literals change.",
       "output_var": "joined_text",
-      "reference": "joined_text:62m9koj4",
+      "reference": "joined_text:18qh3241",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -69,7 +69,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "62m9koj4"
+      "step_id": "18qh3241"
     },
     "label": {
       "confidentiality": "public",
@@ -90,9 +90,9 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 {
   "steps": [
     {
-      "artifact_id": "joined_text:62m9koj4",
+      "artifact_id": "joined_text:18qh3241",
       "output": "joined_text",
-      "step_id": "ly85jqq8",
+      "step_id": "kidozs7f",
       "type": "retrieve"
     },
     {
@@ -106,8 +106,8 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
       },
       "intent": "Uppercase the previously persisted concatenated text without recomputing the join.",
       "output": "uppercased_text",
-      "output_semantics": "An object with a text field containing the uppercase version of the retrieved joined text. Reuse this when the same persisted joined text should be displayed in uppercase; recompute only if the retrieved joined text artifact changes.",
-      "step_id": "0kx25549",
+      "output_semantics": "An object containing the uppercased text under field text. Reuse this when the same retrieved joined text needs uppercase transformation; recompute only if the retrieved joined text changes.",
+      "step_id": "nkdyex6u",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -120,7 +120,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
           }
         }
       ],
-      "step_id": "5chdyxx5",
+      "step_id": "1ge2dk6e",
       "type": "display"
     }
   ]
@@ -139,12 +139,12 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 ### Persisted references after query 2
 ```json
 {
-  "joined_text:62m9koj4": {
+  "joined_text:18qh3241": {
     "abstract_metadata": {
-      "intent": "Join the two requested literal strings into a single text value for display.",
-      "output_semantics": "An object with a text field containing the concatenated result. Reuse this when the exact joined string is needed; recompute only if either input string changes.",
+      "intent": "Concatenate the two requested literal strings into one joined text value.",
+      "output_semantics": "An object containing the concatenated text under field text. Reuse this when the exact joined string is needed; recompute only if the input literals change.",
       "output_var": "joined_text",
-      "reference": "joined_text:62m9koj4",
+      "reference": "joined_text:18qh3241",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -159,7 +159,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "62m9koj4"
+      "step_id": "18qh3241"
     },
     "label": {
       "confidentiality": "public",
@@ -169,12 +169,12 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
       "text": "hello world"
     }
   },
-  "uppercased_text:0kx25549": {
+  "uppercased_text:nkdyex6u": {
     "abstract_metadata": {
       "intent": "Uppercase the previously persisted concatenated text without recomputing the join.",
-      "output_semantics": "An object with a text field containing the uppercase version of the retrieved joined text. Reuse this when the same persisted joined text should be displayed in uppercase; recompute only if the retrieved joined text artifact changes.",
+      "output_semantics": "An object containing the uppercased text under field text. Reuse this when the same retrieved joined text needs uppercase transformation; recompute only if the retrieved joined text changes.",
       "output_var": "uppercased_text",
-      "reference": "uppercased_text:0kx25549",
+      "reference": "uppercased_text:nkdyex6u",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -189,7 +189,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "0kx25549"
+      "step_id": "nkdyex6u"
     },
     "label": {
       "confidentiality": "public",

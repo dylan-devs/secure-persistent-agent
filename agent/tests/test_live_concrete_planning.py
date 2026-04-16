@@ -121,8 +121,8 @@ def test_live_planner_generates_and_executes_concrete_plan() -> None:
     if not api_key:
         raise AssertionError("OPENAI_API_KEY must be set for required live tests")
 
-    model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5-nano")
-    model = create_model(name=model_name, provider="openai", temperature=0.0, api_key=api_key)
+    model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5.4-nano")
+    model = create_model(name=model_name, provider="openai", api_key=api_key)
 
     concrete_tools = _load_concrete_tools()
     agent = Agent(
@@ -169,8 +169,8 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
     if not api_key:
         raise AssertionError("OPENAI_API_KEY must be set for required live tests")
 
-    model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5-nano")
-    model = create_model(name=model_name, provider="openai", temperature=0.0, api_key=api_key)
+    model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5.4-nano")
+    model = create_model(name=model_name, provider="openai", api_key=api_key)
 
     concrete_tools = _load_concrete_tools()
     agent = Agent(

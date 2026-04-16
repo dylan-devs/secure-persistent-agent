@@ -31,7 +31,7 @@ class OpenAIModel:
     """Model wrapper for OpenAI chat models (e.g. GPT family)."""
 
     name: str
-    temperature: float = 0.0
+    temperature: float | None = None
     api_key: str | None = None
 
     def generate(self, prompt: str, **kwargs: Any) -> str:
@@ -49,8 +49,10 @@ class OpenAIModel:
         request: dict[str, Any] = {
             "model": self.name,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": kwargs.get("temperature", self.temperature),
         }
+        temperature = kwargs.get("temperature", self.temperature)
+        if temperature is not None:
+            request["temperature"] = temperature
         max_completion_tokens = kwargs.get("max_completion_tokens")
         max_tokens = kwargs.get("max_tokens")
         if max_completion_tokens is not None:

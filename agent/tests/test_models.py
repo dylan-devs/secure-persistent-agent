@@ -37,3 +37,4 @@ def test_openai_model_maps_max_tokens_to_max_completion_tokens_for_gpt5(monkeypa
     assert fake_create.last_request is not None
     assert "max_tokens" not in fake_create.last_request
     assert fake_create.last_request["max_completion_tokens"] == 123
+    assert "temperature" not in fake_create.last_request

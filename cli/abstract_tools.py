@@ -33,8 +33,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--temperature",
         type=float,
-        default=0.0,
-        help="Generation temperature",
+        default=None,
+        help="Optional generation temperature",
     )
     parser.add_argument(
         "--max-tokens",
