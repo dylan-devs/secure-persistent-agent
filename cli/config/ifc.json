@@ -23,13 +23,13 @@
       },
       "output": {
         "confidentiality": "internal",
-        "integrity": "settled"
+        "integrity": "rough"
       }
     },
     "read_local_file": {
       "input": {
         "confidentiality": "internal",
-        "integrity": "rough"
+        "integrity": "settled"
       },
       "output": {
         "confidentiality": "internal",

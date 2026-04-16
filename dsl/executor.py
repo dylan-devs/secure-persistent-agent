@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -137,7 +138,14 @@ class PlanExecutor:
                 if step_type == "display":
                     rendered = _resolve_value(step["items"], variables)
                     display_outputs.append(rendered)
-                    trace.append({"step_index": index, "step_id": step_id, "type": step_type, "items": rendered})
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "items": deepcopy(step["items"]),
+                        }
+                    )
                     continue
 
                 if step_type == "condition":

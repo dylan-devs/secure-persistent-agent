@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agent.abstract_concrete_mapping import ConcreteToolSet
 from agent.generators import SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import ConcretePlanner, DSLPlan
+from dsl.errors import IFCVerificationError
 from dsl.types import DSLRuntimeResult
 
 from .execution import AgentExecutor
@@ -68,9 +69,26 @@ class Agent:
             **kwargs,
         )
 
-    def run(self, query: str, **kwargs: Any) -> dict[str, Any]:
+    def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> dict[str, Any]:
         plan = self.plan(query, **kwargs)
-        execution = self._executor.execute(plan.steps)
+        try:
+            execution = self._executor.execute(plan.steps)
+        except IFCVerificationError as exc:
+            if raise_on_ifc_failure:
+                raise
+            violations: list[dict[str, Any]] = []
+            rt = self._executor.last_runtime_result
+            if rt is not None:
+                violations = [asdict(v) for v in rt.ifc.violations]
+            return {
+                "plan": plan.to_dict(),
+                "display": [],
+                "variables": {},
+                "trace": [],
+                "status": "ifc_failed",
+                "error": str(exc),
+                "ifc_violations": violations,
+            }
         return {
             "plan": plan.to_dict(),
             "display": execution.display_outputs,

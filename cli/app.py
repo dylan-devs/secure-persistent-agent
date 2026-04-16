@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from typing import Any
 
 from dotenv import load_dotenv
@@ -117,8 +119,9 @@ def _run_query(
     dump_file: str,
     model_kwargs: dict[str, Any],
     pretty: bool,
-) -> None:
-    result = agent.run(query, **model_kwargs)
+) -> bool:
+    """Run one query. Returns False if IFC verification blocked execution."""
+    result = agent.run(query, raise_on_ifc_failure=False, **model_kwargs)
     write_dump_file(
         dump_file=dump_file,
         query=query,
@@ -127,7 +130,14 @@ def _run_query(
         persistence_payload=agent.persistence.to_reference_payload(),
         pretty=pretty,
     )
+    if result.get("status") == "ifc_failed":
+        print(f"IFC verification failed: {result.get('error', '')}", file=sys.stderr)
+        violations = result.get("ifc_violations") or []
+        if violations:
+            print(json.dumps(violations, indent=2 if pretty else None), file=sys.stderr)
+        return False
     print_display(result.get("display", []), pretty=pretty)
+    return True
 
 
 def main() -> int:
@@ -184,14 +194,14 @@ def main() -> int:
             )
         return 0
 
-    _run_query(
+    ok = _run_query(
         agent=agent,
         query=args.query,
         dump_file=args.dump_file,
         model_kwargs=model_kwargs,
         pretty=args.pretty,
     )
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
