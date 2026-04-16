@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
 from .models import PersistedArtifact
 
 
+@dataclass
 class InMemoryPersistence:
     """Simple persistence backend for cross-query artifact reuse."""
 
-    def __init__(self) -> None:
-        self._artifacts: dict[str, PersistedArtifact] = {}
+    _artifacts: dict[str, PersistedArtifact] = field(default_factory=dict)
 
     def put(self, artifact_id: str, value: Any, *, metadata: dict[str, Any] | None = None) -> PersistedArtifact:
         normalized = artifact_id.strip()

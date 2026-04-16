@@ -4,7 +4,7 @@ import pytest
 
 from agent.execution import AgentExecutor
 from agent.persistence import InMemoryPersistence
-from dsl.errors import DSLConfigError
+from dsl.errors import DSLConfigError, IFCVerificationError
 
 from .tool_impls import concat_text
 
@@ -76,14 +76,14 @@ def test_execution_missing_tool_raises_config_error() -> None:
         executor.execute(steps)
 
 
-def test_execution_missing_retrieve_artifact_raises_key_error() -> None:
+def test_execution_missing_retrieve_artifact_raises_ifc_verification_error() -> None:
     executor = AgentExecutor(
         tools={"concat_text": concat_text},
         persistence=InMemoryPersistence(),
     )
     steps = [{"type": "retrieve", "artifact_id": "missing", "output": "left"}]
 
-    with pytest.raises(KeyError):
+    with pytest.raises(IFCVerificationError, match="unknown_reference_label"):
         executor.execute(steps)
 
 
@@ -132,3 +132,41 @@ def test_execution_persists_qllm_outputs_with_metadata() -> None:
         "schema": q_schema,
         "reference": "summary_obj:step_summary",
     }
+
+
+def test_execution_stops_when_ifc_verification_fails() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+        ifc_lattice={
+            "confidentiality": {
+                "labels": ["public", "confidential"],
+                "flows_to": [["public", "confidential"]],
+            },
+            "integrity": {
+                "labels": ["untrusted", "trusted"],
+                "flows_to": [["untrusted", "trusted"]],
+            },
+        },
+        ifc_tool_policies={
+            "concat_text": {
+                "input": {"confidentiality": "public", "integrity": "trusted"},
+                "output": {"confidentiality": "public", "integrity": "trusted"},
+            }
+        },
+        ifc_query_label={"confidentiality": "confidential", "integrity": "trusted"},
+    )
+    steps = [
+        {
+            "type": "tool",
+            "step_id": "step_joined",
+            "tool_name": "concat_text",
+            "inputs": {"left": "a", "right": "b"},
+            "output": "joined",
+            "intent": "join values",
+            "output_semantics": "joined text",
+        }
+    ]
+
+    with pytest.raises(IFCVerificationError, match="IFC verification failed"):
+        executor.execute(steps)

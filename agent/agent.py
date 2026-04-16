@@ -9,6 +9,7 @@ from agent.planner import ConcretePlanner, DSLPlan
 
 from .execution import AgentExecutor, SupportsStructuredGenerate
 from .persistence import InMemoryPersistence
+from .utils import load_ifc_config
 
 @dataclass
 class Agent:
@@ -19,6 +20,8 @@ class Agent:
     tool_implementations: dict[str, Any]
     persistence: InMemoryPersistence = field(default_factory=InMemoryPersistence)
     qllm_client: SupportsStructuredGenerate | None = None
+    ifc_config_path: str | None = None
+    use_default_ifc_config: bool = True
     mode: str = "concrete_only"
 
     def __post_init__(self) -> None:
@@ -33,11 +36,27 @@ class Agent:
 
         self._planner = ConcretePlanner(model=self.model)
         tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
+        ifc_cfg = load_ifc_config(
+            ifc_config_path=self.ifc_config_path,
+            use_default_ifc_config=self.use_default_ifc_config,
+        )
+        ifc_lattice = ifc_cfg.get("lattice")
+        if ifc_lattice is not None and not isinstance(ifc_lattice, dict):
+            raise ValueError("ifc config 'lattice' must be an object")
+        ifc_tool_policies = ifc_cfg.get("tool_policies")
+        if ifc_tool_policies is not None and not isinstance(ifc_tool_policies, dict):
+            raise ValueError("ifc config 'tool_policies' must be an object")
+        ifc_query_label = ifc_cfg.get("query_label")
+        if ifc_query_label is not None and not isinstance(ifc_query_label, dict):
+            raise ValueError("ifc config 'query_label' must be an object")
         self._executor = AgentExecutor(
             tools=self.tool_implementations,
             persistence=self.persistence,
             qllm_client=self.qllm_client,
             tool_output_schemas=tool_output_schemas,
+            ifc_lattice=ifc_lattice,
+            ifc_tool_policies=ifc_tool_policies,
+            ifc_query_label=ifc_query_label,
         )
 
     def plan(self, query: str, **kwargs: Any) -> DSLPlan:

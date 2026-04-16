@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from .config import load_runtime_config
 from .executor import PlanExecutor
@@ -22,7 +22,14 @@ class DSLRuntime:
 
     qllm_client: SupportsQuarantineGenerate
 
-    def run(self, *, config: dict[str, Any], plan: dict[str, Any], query_label: dict[str, str]) -> DSLRuntimeResult:
+    def run(
+        self,
+        *,
+        config: dict[str, Any],
+        plan: dict[str, Any],
+        query_label: dict[str, str],
+        tool_registry_override: dict[str, Callable[..., Any]] | None = None,
+    ) -> DSLRuntimeResult:
         runtime_cfg = load_runtime_config(config)
         parsed_plan = parse_plan(plan)
         validate_plan(parsed_plan)
@@ -50,13 +57,17 @@ class DSLRuntime:
             return DSLRuntimeResult(
                 status="ifc_failed",
                 ifc=ifc,
-                labels=ifc.labels,
                 outputs={},
                 trace=[],
             )
 
+        registry = (
+            ToolRegistry(tools=tool_registry_override)
+            if tool_registry_override is not None
+            else ToolRegistry.from_import_paths(runtime_cfg.tool_registry)
+        )
         executor = PlanExecutor(
-            registry=ToolRegistry.from_import_paths(runtime_cfg.tool_registry),
+            registry=registry,
             references=references,
             qllm=QuarantineLLM(client=self.qllm_client, config=runtime_cfg.qllm),
         )
@@ -64,7 +75,6 @@ class DSLRuntime:
         return DSLRuntimeResult(
             status="executed",
             ifc=IFCResult(passed=True, labels=ifc.labels, violations=[]),
-            labels=ifc.labels,
             outputs={
                 "display": execution.display_outputs,
                 "variables": execution.variables,

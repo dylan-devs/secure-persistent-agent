@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 from typing import Any
 
-from dsl.executor import ExecutionResult, PlanExecutor
-from dsl.parser import parse_plan
-from dsl.qllm import QuarantineLLM
-from dsl.references import ReferenceStore
-from dsl.registry import ToolRegistry
-from dsl.types import QLLMConfig
+from dsl.errors import IFCVerificationError
+from dsl.executor import ExecutionResult
+from dsl.runtime import DSLRuntime
 
 from agent.persistence import InMemoryPersistence
 
@@ -16,21 +14,49 @@ from .models import _FailingQLLMClient
 from .protocols import SupportsStructuredGenerate, ToolCallable
 
 
+@dataclass
 class AgentExecutor:
     """Concrete-plan executor backed by existing DSL primitives."""
 
-    def __init__(
-        self,
-        *,
-        tools: dict[str, ToolCallable],
-        persistence: InMemoryPersistence,
-        qllm_client: SupportsStructuredGenerate | None = None,
-        tool_output_schemas: dict[str, dict[str, Any]] | None = None,
-    ) -> None:
-        self.tools = tools
-        self.persistence = persistence
-        self.qllm_client = qllm_client
-        self.tool_output_schemas = dict(tool_output_schemas or {})
+    tools: dict[str, ToolCallable]
+    persistence: InMemoryPersistence
+    qllm_client: SupportsStructuredGenerate | None = None
+    tool_output_schemas: dict[str, dict[str, Any]] | None = None
+    ifc_lattice: dict[str, dict[str, Any]] | None = None
+    ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
+    ifc_query_label: dict[str, str] | None = None
+
+    def __post_init__(self) -> None:
+        self.tool_output_schemas = dict(self.tool_output_schemas or {})
+        self.ifc_lattice = copy.deepcopy(self.ifc_lattice or self._default_ifc_lattice())
+        self.ifc_tool_policies = copy.deepcopy(self.ifc_tool_policies or self._default_ifc_tool_policies())
+        self.ifc_query_label = dict(self.ifc_query_label or {"confidentiality": "public", "integrity": "trusted"})
+
+    def _default_ifc_lattice(self) -> dict[str, dict[str, Any]]:
+        return {
+            "confidentiality": {"labels": ["public"], "flows_to": []},
+            "integrity": {"labels": ["trusted"], "flows_to": []},
+        }
+
+    def _default_ifc_tool_policies(self) -> dict[str, dict[str, dict[str, str]]]:
+        return {
+            tool_name: {
+                "input": {"confidentiality": "public", "integrity": "trusted"},
+                "output": {"confidentiality": "public", "integrity": "trusted"},
+            }
+            for tool_name in self.tools
+        }
+
+    def _build_dsl_runtime_config(self) -> dict[str, Any]:
+        # Keep the agent/dsl boundary explicit by constructing the same config
+        # shape consumed by DSLRuntime.
+        return {
+            "lattice": self.ifc_lattice,
+            "tool_policies": self.ifc_tool_policies,
+            "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
+            "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
+            "references": self.persistence.to_reference_payload(),
+        }
 
     def _collect_persistable_outputs(self, steps: list[dict[str, Any]]) -> dict[str, tuple[str, dict[str, Any]]]:
         persisted_by_output: dict[str, tuple[str, dict[str, Any]]] = {}
@@ -85,19 +111,24 @@ class AgentExecutor:
         return persisted_by_output
 
     def execute(self, steps: list[dict[str, Any]]) -> ExecutionResult:
-        parse_plan({"steps": steps})
-        registry = ToolRegistry(tools=self.tools)
-        references = ReferenceStore.from_dict(self.persistence.to_reference_payload())
-        qllm = QuarantineLLM(
-            client=self.qllm_client or _FailingQLLMClient(),
-            config=QLLMConfig(provider="agent", model="agent", enforce_output_schema=True),
+        runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingQLLMClient())
+        runtime_result = runtime.run(
+            config=self._build_dsl_runtime_config(),
+            plan={"steps": steps},
+            query_label=self.ifc_query_label,
+            tool_registry_override=self.tools,
         )
-        executor = PlanExecutor(
-            registry=registry,
-            references=references,
-            qllm=qllm,
+        if runtime_result.status != "executed":
+            first_violation = runtime_result.ifc.violations[0]
+            raise IFCVerificationError(
+                f"IFC verification failed at step '{first_violation.step_id or first_violation.step_index}': "
+                f"{first_violation.rule} ({first_violation.detail})"
+            )
+        result = ExecutionResult(
+            variables=dict(runtime_result.outputs.get("variables", {})),
+            display_outputs=list(runtime_result.outputs.get("display", [])),
+            trace=list(runtime_result.trace),
         )
-        result = executor.execute(steps)
         persistable_outputs = self._collect_persistable_outputs(steps)
         for variable_name, (artifact_id, metadata) in persistable_outputs.items():
             if variable_name not in result.variables:

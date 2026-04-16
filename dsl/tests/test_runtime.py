@@ -60,7 +60,7 @@ def test_ifc_failure_blocks_execution(runtime: DSLRuntime) -> None:
         query_label={"confidentiality": "internal", "integrity": "trusted"},
     )
     _pretty_print("ifc_failure.outputs", result.outputs)
-    _pretty_print("ifc_failure.labels", result.labels)
+    _pretty_print("ifc_failure.labels", result.ifc.labels)
     assert result.status == "ifc_failed"
     assert result.ifc.passed is False
     assert result.outputs == {}
@@ -83,7 +83,7 @@ def test_executes_with_different_lattices_tools_and_plans(
         query_label={"confidentiality": "public", "integrity": "trusted"},
     )
     _pretty_print("executed.outputs", result.outputs)
-    _pretty_print("executed.labels", result.labels)
+    _pretty_print("executed.labels", result.ifc.labels)
     assert result.status == "executed"
     assert result.ifc.passed is True
     assert result.outputs["display"] == display_output

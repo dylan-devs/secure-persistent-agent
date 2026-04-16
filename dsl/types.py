@@ -101,6 +101,5 @@ class DSLRuntimeResult:
 
     status: str
     ifc: IFCResult
-    labels: dict[str, SecurityLabel]
     outputs: dict[str, Any]
     trace: list[dict[str, Any]] = field(default_factory=list)
