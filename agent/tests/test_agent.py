@@ -14,6 +14,12 @@ from agent import utils as agent_utils
 from .tool_impls import concat_text, uppercase_text
 
 
+class _FakeEmbeddingModel:
+    def embed(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+        del kwargs
+        return [[1.0, 0.0] for _ in texts]
+
+
 def _load_concrete_tools() -> ConcreteToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools.json"
     return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
@@ -31,9 +37,9 @@ def test_agent_requires_concrete_tool_implementations_for_all_tools() -> None:
         )
 
 
-def test_agent_rejects_non_concrete_mode() -> None:
+def test_agent_rejects_unknown_mode() -> None:
     concrete_tools = _load_concrete_tools()
-    with pytest.raises(ValueError, match="only concrete_only mode"):
+    with pytest.raises(ValueError, match="mode must be one of"):
         Agent(
             model=LocalLLM(name="local"),
             concrete_tools=concrete_tools,
@@ -41,9 +47,25 @@ def test_agent_rejects_non_concrete_mode() -> None:
                 "concat_text": concat_text,
                 "uppercase_text": uppercase_text,
             },
-            mode="abstract_only",
+            mode="unknown",
             use_default_ifc_config=False,
         )
+
+
+def test_agent_accepts_abstract_mode() -> None:
+    concrete_tools = _load_concrete_tools()
+    agent = Agent(
+        model=LocalLLM(name="local"),
+        concrete_tools=concrete_tools,
+        tool_implementations={
+            "concat_text": concat_text,
+            "uppercase_text": uppercase_text,
+        },
+        embedding_model=_FakeEmbeddingModel(),
+        mode="abstract",
+        use_default_ifc_config=False,
+    )
+    assert agent.mode == "abstract"
 
 
 def test_agent_invalid_model_output_raises_value_error() -> None:

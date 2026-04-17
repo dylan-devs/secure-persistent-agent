@@ -20,16 +20,12 @@ def write_dump_file(
     *,
     dump_file: str,
     query: str,
-    run_result: dict[str, Any],
-    runtime_result: Any,
-    persistence_payload: dict[str, dict[str, Any]],
+    agent_result: Any,
     pretty: bool,
 ) -> None:
     payload = {
         "query": query,
-        "display": run_result.get("display", []),
-        "dsl_runtime_result": to_serializable(runtime_result),
-        "in_memory_persistence": to_serializable(persistence_payload),
+        "agent_result": to_serializable(agent_result),
     }
     dump_path = Path(dump_file)
     dump_path.parent.mkdir(parents=True, exist_ok=True)

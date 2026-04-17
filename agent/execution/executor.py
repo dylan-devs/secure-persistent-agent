@@ -27,6 +27,8 @@ class AgentExecutor:
     ifc_lattice: dict[str, dict[str, Any]] | None = None
     ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
     ifc_query_label: dict[str, str] | None = None
+    planning_mode: str = "concrete"
+    tool_mapping_registry: dict[str, dict[str, Any]] | None = None
     last_runtime_result: DSLRuntimeResult | None = None
 
     def __post_init__(self) -> None:
@@ -34,6 +36,8 @@ class AgentExecutor:
         self.ifc_lattice = copy.deepcopy(self.ifc_lattice or self._default_ifc_lattice())
         self.ifc_tool_policies = copy.deepcopy(self.ifc_tool_policies or self._default_ifc_tool_policies())
         self.ifc_query_label = dict(self.ifc_query_label or {"confidentiality": "public", "integrity": "trusted"})
+        self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
+        self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
 
     def _default_ifc_lattice(self) -> dict[str, dict[str, Any]]:
         return {
@@ -60,6 +64,8 @@ class AgentExecutor:
             "tool_output_schemas": self.tool_output_schemas,
             "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
             "references": self.persistence.to_reference_payload(),
+            "planning_mode": self.planning_mode,
+            "tool_mapping_registry": self.tool_mapping_registry,
         }
 
     def execute(self, steps: list[dict[str, Any]]) -> ExecutionResult:

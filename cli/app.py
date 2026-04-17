@@ -8,7 +8,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from agent import Agent
-from agent.generators import create_generator, create_structured_generator
+from agent.generators import create_embedding_generator, create_generator, create_structured_generator
 from agent.loading import load_concrete_tool_set, load_tool_implementations
 from cli.runtime_io import print_display, write_dump_file
 from cli.seed import seed_persistence
@@ -40,6 +40,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional python file path for tool implementations; overrides --tool-impl-module.",
     )
     parser.add_argument(
+        "--mode",
+        choices=["concrete_only", "abstract"],
+        default="concrete_only",
+        help="Planning mode: concrete_only | abstract.",
+    )
+    parser.add_argument(
         "--model",
         default="gpt-5.4-nano",
         help="Planner model name.",
@@ -65,6 +71,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--qllm-model",
         default=None,
         help="Optional q-llm model name (enables q-llm execution support).",
+    )
+    parser.add_argument(
+        "--embedding-model",
+        default="text-embedding-3-small",
+        help="Embedding model used for abstract->concrete similarity filtering.",
+    )
+    parser.add_argument(
+        "--embedding-provider",
+        default="openai",
+        help="Embedding provider override (currently supports openai).",
     )
     parser.add_argument(
         "--qllm-provider",
@@ -125,9 +141,7 @@ def _run_query(
     write_dump_file(
         dump_file=dump_file,
         query=query,
-        run_result=result,
-        runtime_result=agent.last_runtime_result,
-        persistence_payload=agent.persistence.to_reference_payload(),
+        agent_result=result,
         pretty=pretty,
     )
     if result.get("status") == "ifc_failed":
@@ -156,6 +170,7 @@ def main() -> int:
         module_file=args.tool_impl_file,
     )
     qllm_client = None
+    embedding_model = None
     if args.qllm_model:
         provider = args.qllm_provider.strip().lower()
         qllm_client = create_structured_generator(
@@ -163,13 +178,20 @@ def main() -> int:
             provider=provider,
             temperature=args.qllm_temperature,
         )
+    if args.mode == "abstract":
+        embedding_model = create_embedding_generator(
+            name=args.embedding_model,
+            provider=args.embedding_provider,
+        )
     agent = Agent(
         model=model,
         concrete_tools=concrete_tools,
         tool_implementations=tool_implementations,
         qllm_client=qllm_client,
+        embedding_model=embedding_model,
         ifc_config_path=args.ifc_config_path,
         use_default_ifc_config=args.use_default_ifc_config,
+        mode=args.mode,
     )
     seed_persistence(agent, args.seed_artifacts_file)
 

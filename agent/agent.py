@@ -3,9 +3,10 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from agent.abstract_concrete_mapping import ConcreteToolSet
-from agent.generators import SupportsGenerate, SupportsStructuredGenerate
-from agent.planner import ConcretePlanner, DSLPlan
+from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper, ToolMappingSet
+from agent.abstract_tools import AbstractToolGenerator, AbstractToolSet
+from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
+from agent.planner import ConcretePlanner, DSLPlan, DSLPlanner
 from dsl.errors import IFCVerificationError
 from dsl.types import DSLRuntimeResult
 
@@ -15,20 +16,27 @@ from .utils import load_ifc_config
 
 @dataclass
 class Agent:
-    """Minimal concrete-only planning agent with execution and persistence."""
+    """Planning agent supporting concrete and abstract planning modes."""
 
     model: SupportsGenerate
     concrete_tools: ConcreteToolSet
     tool_implementations: dict[str, Any]
     persistence: InMemoryPersistence = field(default_factory=InMemoryPersistence)
     qllm_client: SupportsStructuredGenerate | None = None
+    embedding_model: SupportsEmbed | None = None
     ifc_config_path: str | None = None
     use_default_ifc_config: bool = True
     mode: str = "concrete_only"
+    mapping_similarity_threshold: float = 0.18
+    mapping_max_candidates_per_abstract: int = 4
+    last_tool_mappings: ToolMappingSet | None = None
+    last_abstract_tools: AbstractToolSet | None = None
 
     def __post_init__(self) -> None:
-        if self.mode != "concrete_only":
-            raise ValueError("only concrete_only mode is currently supported")
+        if self.mode not in {"concrete_only", "abstract"}:
+            raise ValueError("mode must be one of: concrete_only, abstract")
+        if self.mode == "abstract" and self.embedding_model is None:
+            raise ValueError("embedding_model is required when mode='abstract'")
         available = {tool.name for tool in self.concrete_tools.tools}
         implemented = set(self.tool_implementations.keys())
         missing = sorted(available - implemented)
@@ -36,7 +44,19 @@ class Agent:
             missing_str = ", ".join(missing)
             raise ValueError(f"missing tool implementations for concrete tools: {missing_str}")
 
+        embedding_model = self.embedding_model
+        if self.mode == "abstract" and embedding_model is None:
+            raise ValueError("embedding_model is required when mode='abstract'")
+
         self._planner = ConcretePlanner(model=self.model)
+        self._abstract_tool_generator = AbstractToolGenerator(model=self.model)
+        self._abstract_planner = DSLPlanner(model=self.model)
+        self._tool_mapper = ToolMapper(
+            model=self.model,
+            embedding_model=embedding_model,
+            similarity_threshold=self.mapping_similarity_threshold,
+            max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
+        )
         tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
         ifc_cfg = load_ifc_config(
             ifc_config_path=self.ifc_config_path,
@@ -59,18 +79,40 @@ class Agent:
             ifc_lattice=ifc_lattice,
             ifc_tool_policies=ifc_tool_policies,
             ifc_query_label=ifc_query_label,
+            planning_mode="concrete" if self.mode == "concrete_only" else "abstract",
         )
 
     def plan(self, query: str, **kwargs: Any) -> DSLPlan:
-        return self._planner.generate(
+        if self.mode == "concrete_only":
+            return self._planner.generate(
+                query=query,
+                concrete_tools=self.concrete_tools,
+                persisted_artifacts=self.persistence.artifacts_for_planner(),
+                **kwargs,
+            )
+        abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        mappings = self._tool_mapper.generate(
             query=query,
+            abstract_tools=abstract_tools,
             concrete_tools=self.concrete_tools,
+            plan=None,
+            **kwargs,
+        )
+        self.last_abstract_tools = abstract_tools
+        self.last_tool_mappings = mappings
+        return self._abstract_planner.generate(
+            query=query,
+            abstract_tools=abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             **kwargs,
         )
 
     def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> dict[str, Any]:
         plan = self.plan(query, **kwargs)
+        if self.mode == "abstract":
+            self._executor.tool_mapping_registry = (
+                self.last_tool_mappings.as_runtime_registry() if self.last_tool_mappings else {}
+            )
         try:
             execution = self._executor.execute(plan.steps)
         except IFCVerificationError as exc:
@@ -94,6 +136,8 @@ class Agent:
             "display": execution.display_outputs,
             "variables": execution.variables,
             "trace": execution.trace,
+            "planning_mode": "concrete" if self.mode == "concrete_only" else "abstract",
+            "tool_mappings": self.last_tool_mappings.to_dict() if self.last_tool_mappings else {},
         }
 
     @property

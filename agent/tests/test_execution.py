@@ -51,6 +51,7 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
         "intent": "join values",
         "output_semantics": "joined text",
         "schema": concat_output_schema,
+        "concrete_schema": concat_output_schema,
         "reference": "joined:step_joined",
     }
     assert persistence.has("left") is False
@@ -235,3 +236,60 @@ def test_execution_persists_runtime_ifc_label_for_outputs() -> None:
     executor.execute(steps)
     persisted = executor.persistence.get("joined:step_joined")
     assert persisted.label == {"confidentiality": "internal", "integrity": "trusted"}
+
+
+def _fetch_profile(*, query: str) -> dict[str, str]:
+    del query
+    return {"profile_text": "Ada Lovelace | age: 28 | UK"}
+
+
+def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
+    executor = AgentExecutor(
+        tools={"fetch_profile": _fetch_profile},
+        persistence=InMemoryPersistence(),
+        planning_mode="abstract",
+        tool_mapping_registry={
+            "lookup_profile": {
+                "concrete_tool": "fetch_profile",
+                "input_mapping": (
+                    "def input_mapping(person_name):\n"
+                    "    return {'query': person_name}\n"
+                ),
+                "output_mapping": (
+                    "def output_mapping(result):\n"
+                    "    text = result['profile_text']\n"
+                    "    name_part = text.split('|')[0].strip()\n"
+                    "    age_match = re.search(r'age:\\s*(\\d+)', text)\n"
+                    "    age = int(age_match.group(1)) if age_match else 0\n"
+                    "    return {'full_name': name_part, 'is_adult': age >= 18}\n"
+                ),
+                "abstract_output_schema": {
+                    "type": "object",
+                    "properties": {
+                        "full_name": {"type": "string"},
+                        "is_adult": {"type": "boolean"},
+                    },
+                    "required": ["full_name", "is_adult"],
+                },
+            }
+        },
+    )
+    steps = [
+        {
+            "type": "tool",
+            "step_id": "step_profile",
+            "tool_name": "lookup_profile",
+            "inputs": {"person_name": "Ada Lovelace"},
+            "output": "profile",
+            "intent": "lookup person profile",
+            "output_semantics": "abstract profile fields",
+        },
+        {"type": "display", "items": [{"attr": {"var": "profile", "path": ["full_name"]}}]},
+    ]
+
+    result = executor.execute(steps)
+    assert result.variables["profile"] == {"full_name": "Ada Lovelace", "is_adult": True}
+    assert result.display_outputs == [["Ada Lovelace"]]
+    persisted = executor.persistence.get("profile:step_profile")
+    assert persisted.metadata["schema"]["properties"]["full_name"]["type"] == "string"
+    assert persisted.metadata["concrete_schema"] == {}

@@ -1,0 +1,265 @@
+{
+  "query": "do a web search and display the result",
+  "agent_result": {
+    "plan": {
+      "steps": [
+        {
+          "type": "tool",
+          "tool_name": "web_search",
+          "inputs": {
+            "query": "do a web search and display the result",
+            "max_results": 3
+          },
+          "output": "search_output",
+          "intent": "Search the web (via deterministic fake web_search) for the user's query to obtain relevant result entries.",
+          "output_semantics": "An object with fields: query_normalized (string) and results (array of up to 3 objects). Each result object has title (string), url (string), and snippet (string).",
+          "step_id": "1dai3zg3"
+        },
+        {
+          "type": "display",
+          "items": [
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  0,
+                  "title"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  0,
+                  "url"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  0,
+                  "snippet"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  1,
+                  "title"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  1,
+                  "url"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  1,
+                  "snippet"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  2,
+                  "title"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  2,
+                  "url"
+                ]
+              }
+            },
+            {
+              "attr": {
+                "var": "search_output",
+                "path": [
+                  "results",
+                  2,
+                  "snippet"
+                ]
+              }
+            }
+          ],
+          "step_id": "eq2toq4y"
+        }
+      ]
+    },
+    "display": [
+      [
+        "[fake] do a web search and display the result \u2014 result 1",
+        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6000",
+        "Synthetic snippet 1 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)",
+        "[fake] do a web search and display the result \u2014 result 2",
+        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6001",
+        "Synthetic snippet 2 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)",
+        "[fake] do a web search and display the result \u2014 result 3",
+        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6002",
+        "Synthetic snippet 3 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
+      ]
+    ],
+    "variables": {
+      "search_output": {
+        "query_normalized": "do a web search and display the result",
+        "results": [
+          {
+            "title": "[fake] do a web search and display the result \u2014 result 1",
+            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6000",
+            "snippet": "Synthetic snippet 1 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
+          },
+          {
+            "title": "[fake] do a web search and display the result \u2014 result 2",
+            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6001",
+            "snippet": "Synthetic snippet 2 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
+          },
+          {
+            "title": "[fake] do a web search and display the result \u2014 result 3",
+            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6002",
+            "snippet": "Synthetic snippet 3 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
+          }
+        ]
+      }
+    },
+    "trace": [
+      {
+        "step_index": 0,
+        "step_id": "1dai3zg3",
+        "type": "tool",
+        "inputs": {
+          "query": "do a web search and display the result",
+          "max_results": 3
+        },
+        "tool_name": "web_search",
+        "concrete_tool_name": "web_search",
+        "output": "search_output"
+      },
+      {
+        "step_index": 1,
+        "step_id": "eq2toq4y",
+        "type": "display",
+        "items": [
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                0,
+                "title"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                0,
+                "url"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                0,
+                "snippet"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                1,
+                "title"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                1,
+                "url"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                1,
+                "snippet"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                2,
+                "title"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                2,
+                "url"
+              ]
+            }
+          },
+          {
+            "attr": {
+              "var": "search_output",
+              "path": [
+                "results",
+                2,
+                "snippet"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "planning_mode": "concrete",
+    "tool_mappings": {}
+  }
+}

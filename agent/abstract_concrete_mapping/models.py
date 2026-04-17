@@ -68,51 +68,126 @@ class ConcreteToolSet:
 
 
 @dataclass(frozen=True)
-class ToolMapping:
-    """Mapping from one abstract tool to a concrete tool."""
+class PairwiseToolMapping:
+    """Pairwise mapping evaluation result for an abstract/concrete tool pair."""
 
     abstract_tool: str
     concrete_tool: str
-    compatible: bool
-    input_mapping: dict[str, str]
-    output_mapping: dict[str, str]
-    gaps: list[str]
+    similarity: float
+    status: str
+    input_mapping_code: str
+    output_mapping_code: str
     rationale: str
+    error: str
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ToolMapping":
+    def from_dict(cls, data: dict[str, Any], *, similarity: float = 0.0) -> "PairwiseToolMapping":
         abstract_tool = str(data.get("abstract_tool", "")).strip()
         concrete_tool = str(data.get("concrete_tool", "")).strip()
+        status = str(data.get("status", "")).strip().lower()
+        input_mapping_code = str(data.get("input_mapping", "")).strip()
+        output_mapping_code = str(data.get("output_mapping", "")).strip()
         rationale = str(data.get("rationale", "")).strip()
-        compatible = bool(data.get("compatible", False))
-        input_mapping = data.get("input_mapping", {})
-        output_mapping = data.get("output_mapping", {})
-        gaps = data.get("gaps", [])
+        error = str(data.get("error", "")).strip()
 
         if not abstract_tool:
             raise ValueError("mapping.abstract_tool must not be empty")
         if not concrete_tool:
             raise ValueError("mapping.concrete_tool must not be empty")
-        if not isinstance(input_mapping, dict):
-            raise ValueError(f"input_mapping must be an object for '{abstract_tool}'")
-        if not isinstance(output_mapping, dict):
-            raise ValueError(f"output_mapping must be an object for '{abstract_tool}'")
-        if not isinstance(gaps, list) or not all(isinstance(item, str) for item in gaps):
-            raise ValueError(f"gaps must be a list of strings for '{abstract_tool}'")
-        if compatible and (not input_mapping or not output_mapping):
-            raise ValueError(
-                f"compatible mapping for '{abstract_tool}' must include input and output mappings"
-            )
+        if status not in {"success", "failure"}:
+            raise ValueError(f"mapping.status must be 'success' or 'failure' for '{abstract_tool}'")
+        if status == "success":
+            if not input_mapping_code:
+                raise ValueError(f"input_mapping must not be empty for successful mapping '{abstract_tool}'")
+            if not output_mapping_code:
+                raise ValueError(f"output_mapping must not be empty for successful mapping '{abstract_tool}'")
+        if status == "failure" and not error:
+            raise ValueError(f"error must not be empty for failed mapping '{abstract_tool}'")
+
+        return cls(
+            abstract_tool=abstract_tool,
+            concrete_tool=concrete_tool,
+            similarity=float(similarity),
+            status=status,
+            input_mapping_code=input_mapping_code,
+            output_mapping_code=output_mapping_code,
+            rationale=rationale,
+            error=error,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = {
+            "abstract_tool": self.abstract_tool,
+            "concrete_tool": self.concrete_tool,
+            "similarity": self.similarity,
+            "status": self.status,
+            "rationale": self.rationale,
+        }
+        if self.status == "success":
+            payload["input_mapping"] = self.input_mapping_code
+            payload["output_mapping"] = self.output_mapping_code
+        else:
+            payload["error"] = self.error
+        return payload
+
+    @property
+    def compatible(self) -> bool:
+        return self.status == "success"
+
+
+@dataclass(frozen=True)
+class ToolMapping:
+    """Selected mapping from one abstract tool to one concrete tool."""
+
+    abstract_tool: str
+    concrete_tool: str
+    input_mapping_code: str
+    output_mapping_code: str
+    similarity: float
+    rationale: str
+    abstract_input_schema: dict[str, Any]
+    abstract_output_schema: dict[str, Any]
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        *,
+        similarity: float = 0.0,
+        abstract_input_schema: dict[str, Any] | None = None,
+        abstract_output_schema: dict[str, Any] | None = None,
+    ) -> "ToolMapping":
+        abstract_tool = str(data.get("abstract_tool", "")).strip()
+        concrete_tool = str(data.get("concrete_tool", "")).strip()
+        input_mapping_code = str(data.get("input_mapping", "")).strip()
+        output_mapping_code = str(data.get("output_mapping", "")).strip()
+        rationale = str(data.get("rationale", "")).strip()
+        embedded_input_schema = data.get("abstract_input_schema")
+        embedded_output_schema = data.get("abstract_output_schema")
+        if abstract_input_schema is None and isinstance(embedded_input_schema, dict):
+            abstract_input_schema = embedded_input_schema
+        if abstract_output_schema is None and isinstance(embedded_output_schema, dict):
+            abstract_output_schema = embedded_output_schema
+
+        if not abstract_tool:
+            raise ValueError("mapping.abstract_tool must not be empty")
+        if not concrete_tool:
+            raise ValueError("mapping.concrete_tool must not be empty")
+        if not input_mapping_code:
+            raise ValueError(f"input_mapping must not be empty for '{abstract_tool}'")
+        if not output_mapping_code:
+            raise ValueError(f"output_mapping must not be empty for '{abstract_tool}'")
         if not rationale:
             raise ValueError(f"mapping rationale must not be empty for '{abstract_tool}'")
 
         return cls(
             abstract_tool=abstract_tool,
             concrete_tool=concrete_tool,
-            compatible=compatible,
-            input_mapping=input_mapping,
-            output_mapping=output_mapping,
-            gaps=gaps,
+            input_mapping_code=input_mapping_code,
+            output_mapping_code=output_mapping_code,
+            similarity=float(similarity),
+            abstract_input_schema=dict(abstract_input_schema or {}),
+            abstract_output_schema=dict(abstract_output_schema or {}),
             rationale=rationale,
         )
 
@@ -120,10 +195,11 @@ class ToolMapping:
         return {
             "abstract_tool": self.abstract_tool,
             "concrete_tool": self.concrete_tool,
-            "compatible": self.compatible,
-            "input_mapping": self.input_mapping,
-            "output_mapping": self.output_mapping,
-            "gaps": self.gaps,
+            "input_mapping": self.input_mapping_code,
+            "output_mapping": self.output_mapping_code,
+            "similarity": self.similarity,
+            "abstract_input_schema": self.abstract_input_schema,
+            "abstract_output_schema": self.abstract_output_schema,
             "rationale": self.rationale,
         }
 
@@ -133,6 +209,7 @@ class ToolMappingSet:
     """Result bundle for abstract-to-concrete mapping."""
 
     mappings: list[ToolMapping]
+    pairwise: list[PairwiseToolMapping]
 
     @classmethod
     def from_dict(
@@ -142,22 +219,60 @@ class ToolMappingSet:
         expected_abstract_tools: AbstractToolSet | None = None,
     ) -> "ToolMappingSet":
         raw_mappings = data.get("mappings", [])
+        raw_pairwise = data.get("pairwise", [])
         if not isinstance(raw_mappings, list):
             raise ValueError("mappings must be a list")
-        if not raw_mappings:
-            raise ValueError("mappings must contain at least one item")
+        if not isinstance(raw_pairwise, list):
+            raise ValueError("pairwise must be a list")
 
         mappings = [ToolMapping.from_dict(item) for item in raw_mappings]
+        pairwise = [PairwiseToolMapping.from_dict(item) for item in raw_pairwise]
 
         if expected_abstract_tools is not None:
-            expected_names = {tool.name for tool in expected_abstract_tools.tools}
+            tool_schemas = {tool.name: tool for tool in expected_abstract_tools.tools}
+            expected_names = set(tool_schemas)
             mapped_names = {mapping.abstract_tool for mapping in mappings}
             missing = expected_names - mapped_names
             if missing:
                 missing_str = ", ".join(sorted(missing))
                 raise ValueError(f"missing mappings for abstract tools: {missing_str}")
+            for mapping in mappings:
+                schema = tool_schemas[mapping.abstract_tool]
+                if not mapping.abstract_input_schema:
+                    raise ValueError(
+                        f"mapping for '{mapping.abstract_tool}' missing abstract_input_schema"
+                    )
+                if not mapping.abstract_output_schema:
+                    raise ValueError(
+                        f"mapping for '{mapping.abstract_tool}' missing abstract_output_schema"
+                    )
+                if mapping.abstract_input_schema != schema.input_schema.to_dict():
+                    raise ValueError(
+                        f"mapping for '{mapping.abstract_tool}' has inconsistent abstract_input_schema"
+                    )
+                if mapping.abstract_output_schema != schema.output_schema.to_dict():
+                    raise ValueError(
+                        f"mapping for '{mapping.abstract_tool}' has inconsistent abstract_output_schema"
+                    )
 
-        return cls(mappings=mappings)
+        return cls(mappings=mappings, pairwise=pairwise)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"mappings": [mapping.to_dict() for mapping in self.mappings]}
+        return {
+            "mappings": [mapping.to_dict() for mapping in self.mappings],
+            "pairwise": [row.to_dict() for row in self.pairwise],
+        }
+
+    def as_runtime_registry(self) -> dict[str, dict[str, Any]]:
+        registry: dict[str, dict[str, Any]] = {}
+        for mapping in self.mappings:
+            registry[mapping.abstract_tool] = {
+                "concrete_tool": mapping.concrete_tool,
+                "input_mapping": mapping.input_mapping_code,
+                "output_mapping": mapping.output_mapping_code,
+                "abstract_input_schema": mapping.abstract_input_schema,
+                "abstract_output_schema": mapping.abstract_output_schema,
+                "rationale": mapping.rationale,
+                "similarity": mapping.similarity,
+            }
+        return registry

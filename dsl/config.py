@@ -112,6 +112,19 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
         raise DSLConfigError("config.references must be an object")
     references = ReferenceStore.from_dict(references_cfg)
 
+    planning_mode = str(data.get("planning_mode", "concrete")).strip().lower() or "concrete"
+    if planning_mode not in {"concrete", "abstract"}:
+        raise DSLConfigError("config.planning_mode must be 'concrete' or 'abstract'")
+
+    tool_mapping_registry_cfg = data.get("tool_mapping_registry", {})
+    if not isinstance(tool_mapping_registry_cfg, dict):
+        raise DSLConfigError("config.tool_mapping_registry must be an object")
+    tool_mapping_registry: dict[str, dict[str, Any]] = {}
+    for tool_name, mapping in tool_mapping_registry_cfg.items():
+        if not isinstance(mapping, dict):
+            raise DSLConfigError(f"tool_mapping_registry['{tool_name}'] must be an object")
+        tool_mapping_registry[str(tool_name)] = mapping
+
     known_conf = set(confidentiality_order)
     known_int = set(integrity_order)
     for policy in policy_store.policies.values():
@@ -148,4 +161,6 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
             options=qllm_cfg.get("options", {}) if isinstance(qllm_cfg.get("options"), dict) else {},
         ),
         references=references.artifacts,
+        planning_mode=planning_mode,
+        tool_mapping_registry=tool_mapping_registry,
     )

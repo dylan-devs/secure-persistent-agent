@@ -48,3 +48,9 @@ class ReferenceStore:
         if artifact is None:
             raise KeyError(f"unknown artifact_id: {artifact_id}")
         return artifact.label
+
+    def get_metadata(self, artifact_id: str) -> dict[str, Any]:
+        artifact = self.artifacts.get(artifact_id)
+        if artifact is None:
+            raise KeyError(f"unknown artifact_id: {artifact_id}")
+        return dict(artifact.abstract_metadata)

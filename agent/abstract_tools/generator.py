@@ -26,10 +26,18 @@ Given:
 Task:
 - Infer the minimum set of abstract tools needed to satisfy that goal.
 - Each tool must describe capability only (no implementation details).
+- Prefer the smallest sufficient capability set. Do not create tools for generic synthesis, summarization,
+  formatting, ranking, classification, extraction, or transformation that can be handled by q-llm steps.
+- Prefer broad, reusable capabilities that are likely to map to common concrete tools.
+- Avoid over-specific or pipeline-fragmenting tools (for example, do not add a separate `fetch_web_page`
+  tool for general "learn latest info" queries unless the user explicitly asks to fetch a specific URL).
+- For general web-information queries, prefer a single search-style capability that returns useful result
+  records rather than introducing extra fetch/parsing tools.
 - Return tools in JSON using exactly: name, description, input_schema, output_schema.
 Rules:
 - Use short snake_case names.
-- Make schemas specific enough for downstream mapping to concrete tools.
+- Make schemas specific enough for downstream mapping to concrete tools, but do not require niche inputs
+  or outputs that are unnecessary for the user goal.
 - Use JSON Schema objects for input_schema and output_schema.
 - Output ONLY valid JSON. No markdown, comments, or prose.
 
