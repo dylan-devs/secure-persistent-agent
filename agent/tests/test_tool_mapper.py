@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper
+from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper, ToolMappingSet
 from agent.abstract_tools import AbstractToolSet
 
 
@@ -113,6 +113,60 @@ def test_tool_mapper_pairwise_success_and_runtime_registry() -> None:
     assert runtime_registry["lookup_profile"]["concrete_tool"] == "fetch_profile"
     assert "def input_mapping" in runtime_registry["lookup_profile"]["input_mapping"]
     assert mapping_set.pairwise[0].status == "success"
+    assert mapping_set.mappings[0].similarity == pytest.approx(1.0)
+    assert mapping_set.pairwise[0].similarity == pytest.approx(1.0)
+
+
+def test_tool_mapping_set_roundtrip_preserves_similarity() -> None:
+    model = _QueuedModel(
+        responses=[
+            json.dumps(
+                {
+                    "abstract_tool": "lookup_profile",
+                    "concrete_tool": "fetch_profile",
+                    "status": "success",
+                    "input_mapping": "def input_mapping(person_name):\n    return {'query': person_name}\n",
+                    "output_mapping": "def output_mapping(result):\n    return {'full_name': result['profile_text']}\n",
+                    "rationale": "same capability",
+                }
+            )
+        ]
+    )
+    embedding_model = _FakeEmbeddingModel(vectors=[[1.0, 0.0], [1.0, 0.0]])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=embedding_model,
+        similarity_threshold=0.0,
+        max_candidates_per_abstract=1,
+    )
+    original = mapper.generate(
+        query="unused",
+        abstract_tools=_abstract_tools(),
+        concrete_tools=_concrete_tools(),
+    )
+    restored = ToolMappingSet.from_dict(
+        original.to_dict(),
+        expected_abstract_tools=_abstract_tools(),
+    )
+    assert restored.mappings[0].similarity == pytest.approx(1.0)
+    assert restored.pairwise[0].similarity == pytest.approx(1.0)
+
+
+def test_tool_mapper_rejects_zero_norm_embeddings() -> None:
+    model = _QueuedModel(responses=[])
+    embedding_model = _FakeEmbeddingModel(vectors=[[0.0, 0.0], [1.0, 0.0]])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=embedding_model,
+        similarity_threshold=0.0,
+        max_candidates_per_abstract=1,
+    )
+    with pytest.raises(ValueError, match="zero-norm vector"):
+        mapper.generate(
+            query="unused",
+            abstract_tools=_abstract_tools(),
+            concrete_tools=_concrete_tools(),
+        )
 
 
 def test_tool_mapper_hard_fails_when_pairwise_mapping_fails() -> None:

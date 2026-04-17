@@ -14,11 +14,16 @@ from .models import ConcreteToolSet, PairwiseToolMapping, ToolMapping, ToolMappi
 
 @dataclass
 class ToolMapper:
-    """Embedding-filtered, pairwise LLM mapper from abstract to concrete tools."""
+    """Embedding-filtered, pairwise LLM mapper from abstract to concrete tools.
+
+    Stage 1 embeds each tool's name and description and ranks concrete tools by cosine
+    similarity to reduce LLM pairwise calls. Stage 2 runs the LLM on the top candidates
+    with full tool JSON including complete schemas.
+    """
 
     model: SupportsGenerate
     embedding_model: SupportsEmbed
-    similarity_threshold: float = 0.18
+    similarity_threshold: float = 0.5
     max_candidates_per_abstract: int = 4
 
     def _normalize_vector(self, values: list[float]) -> list[float]:
@@ -29,20 +34,17 @@ class ToolMapper:
 
     def _cosine_similarity(self, left: list[float], right: list[float]) -> float:
         if not left or not right:
-            return 0.0
+            raise ValueError("cosine similarity requires non-empty normalized vectors")
         if len(left) != len(right):
             raise ValueError("embedding dimensions do not match")
         return sum(left[idx] * right[idx] for idx in range(len(left)))
 
     def _similarity_text(self, tool_row: dict[str, Any]) -> str:
-        return " ".join(
-            [
-                str(tool_row.get("name", "")),
-                str(tool_row.get("description", "")),
-                json.dumps(tool_row.get("input_schema", {}), sort_keys=True),
-                json.dumps(tool_row.get("output_schema", {}), sort_keys=True),
-            ]
-        )
+        name = str(tool_row.get("name", "")).strip()
+        description = str(tool_row.get("description", "")).strip()
+        lines = [f"Tool: {name}".strip(), description]
+        text = "\n".join(line for line in lines if line).strip()
+        return text if text else name
 
     def _similarity_score(self, abstract_vec: list[float], concrete_vec: list[float]) -> float:
         return self._cosine_similarity(abstract_vec, concrete_vec)
@@ -76,7 +78,8 @@ Strict rules:
   - input_mapping and output_mapping must be valid Python function definitions.
   - input_mapping must return concrete tool kwargs dict.
   - output_mapping must return abstract output dict.
-  - You may use only standard Python and `re`.
+  - The execution environment already provides the `re` module in globals. Use `re.search`, `re.match`, etc. directly. Do not write `import re` or any other `import` / `from ... import` lines (imports are unsupported and will fail).
+  - Aside from that, use only simple built-in types and operations (no imports, no file/network/subprocess access).
 - When status=failure:
   - provide concise non-empty error.
 - Do not use markdown fences.
@@ -135,6 +138,15 @@ Concrete tool:
         for row, vector in zip([*abstract_rows, *concrete_rows], vectors):
             vector_list = [float(value) for value in vector]
             embedding_vectors_by_name[str(row["name"])] = self._normalize_vector(vector_list)
+
+        degenerate = sorted(name for name, vec in embedding_vectors_by_name.items() if not vec)
+        if degenerate:
+            raise ValueError(
+                "embedding model returned a zero-norm vector for tool(s): "
+                + ", ".join(degenerate)
+                + ". Cosine similarity is undefined; fix the embedding response or model "
+                "before using the candidate prefilter."
+            )
 
         selected: list[ToolMapping] = []
         pairwise_results: list[PairwiseToolMapping] = []

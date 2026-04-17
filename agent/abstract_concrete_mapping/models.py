@@ -81,7 +81,7 @@ class PairwiseToolMapping:
     error: str
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], *, similarity: float = 0.0) -> "PairwiseToolMapping":
+    def from_dict(cls, data: dict[str, Any], *, similarity: float | None = None) -> "PairwiseToolMapping":
         abstract_tool = str(data.get("abstract_tool", "")).strip()
         concrete_tool = str(data.get("concrete_tool", "")).strip()
         status = str(data.get("status", "")).strip().lower()
@@ -104,10 +104,12 @@ class PairwiseToolMapping:
         if status == "failure" and not error:
             raise ValueError(f"error must not be empty for failed mapping '{abstract_tool}'")
 
+        resolved_similarity = float(similarity) if similarity is not None else float(data.get("similarity", 0.0))
+
         return cls(
             abstract_tool=abstract_tool,
             concrete_tool=concrete_tool,
-            similarity=float(similarity),
+            similarity=resolved_similarity,
             status=status,
             input_mapping_code=input_mapping_code,
             output_mapping_code=output_mapping_code,
@@ -153,7 +155,7 @@ class ToolMapping:
         cls,
         data: dict[str, Any],
         *,
-        similarity: float = 0.0,
+        similarity: float | None = None,
         abstract_input_schema: dict[str, Any] | None = None,
         abstract_output_schema: dict[str, Any] | None = None,
     ) -> "ToolMapping":
@@ -180,12 +182,14 @@ class ToolMapping:
         if not rationale:
             raise ValueError(f"mapping rationale must not be empty for '{abstract_tool}'")
 
+        resolved_similarity = float(similarity) if similarity is not None else float(data.get("similarity", 0.0))
+
         return cls(
             abstract_tool=abstract_tool,
             concrete_tool=concrete_tool,
             input_mapping_code=input_mapping_code,
             output_mapping_code=output_mapping_code,
-            similarity=float(similarity),
+            similarity=resolved_similarity,
             abstract_input_schema=dict(abstract_input_schema or {}),
             abstract_output_schema=dict(abstract_output_schema or {}),
             rationale=rationale,

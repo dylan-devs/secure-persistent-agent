@@ -51,7 +51,7 @@ Required fields by step type:
 - retrieve: type, artifact_id, output
 - q-llm: type, inputs, prompt, output_schema, output, intent, output_semantics
 - tool: type, tool_name, inputs, output, intent, output_semantics
-- display: type, items
+- display: type, items (items is always a JSON array of values to show)
 - condition: type, predicate, true_branch, false_branch
 - loop: type, collection, item_var, body
 
@@ -63,6 +63,11 @@ Output binding (critical — validation will fail if wrong):
 - On **retrieve**, **tool**, and **q-llm** steps, `output` MUST be a **JSON string**: the variable name that will hold the step result (e.g. `"output": "file_content"`).
 - **Never** set `output` to a reference object. Wrong: `"output": {{"var": "file_content"}}`. Right: `"output": "file_content"`.
 - The `{{"var": "..."}}` form is **only** for pointing at an already-defined variable inside `inputs`, `display.items`, predicates, etc.—not for declaring where a step writes its result.
+
+Display step (critical — validation will fail if wrong):
+- `display.items` MUST be a **JSON array** (a list in JSON), never a single object or string.
+- Each element of the array is one value to show: a literal or a reference object (`{{"var": "name"}}`, `{{"attr": ...}}`).
+- Wrong: `"items": {{"var": "listing"}}` or `"items": "listing"`. Right: `"items": [{{"var": "listing"}}]` or `"items": [{{"attr": {{"var": "x", "path": ["field"]}}}}]`.
 
 Field meaning requirements:
 - intent: why this step is being done (the purpose in the task plan).
@@ -242,6 +247,7 @@ Valid reference examples:
 
 Invalid examples (do not do this):
 - {{"type":"tool","tool_name":"read_file","inputs":{{"path":"/tmp/x"}},"output":{{"var":"file_content"}},"intent":"...","output_semantics":"..."}}   # output must be string "file_content", not a var ref object
+- {{"type":"display","items":{{"var":"listing"}}}}   # items must be a JSON array; use [{{"var":"listing"}}]
 - {{"type":"display","items":["{{{{uppercased.text}}}}"]}}
 - {{"type":"tool","inputs":"joined"}}   # inputs must be an object for tool steps (not a bare string)
 - {{"attr":{{"var":"x","path":"results.0.snippet"}}}}   # path must be a JSON array, not a dot string

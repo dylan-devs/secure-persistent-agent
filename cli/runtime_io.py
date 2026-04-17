@@ -212,12 +212,12 @@ def _plan_step_summary_lines(steps: list[Any]) -> list[str]:
         st = step.get("type", "?")
         sid = step.get("step_id", "")
         extra = ""
-            if st == "tool":
-                extra = f"  tool={step.get('tool_name')}  → var:{step.get('output')}"
-            elif st == "q-llm":
-                extra = f"  → var:{step.get('output')}"
-            elif st == "retrieve":
-                extra = f"  artifact={step.get('artifact_id')}  → var:{step.get('output')}"
+        if st == "tool":
+            extra = f"  tool={step.get('tool_name')}  → var:{step.get('output')}"
+        elif st == "q-llm":
+            extra = f"  → var:{step.get('output')}"
+        elif st == "retrieve":
+            extra = f"  artifact={step.get('artifact_id')}  → var:{step.get('output')}"
         elif st == "display":
             extra = "  (display)"
         lines.append(f"{i}. [{sid}] {st}{extra}")
