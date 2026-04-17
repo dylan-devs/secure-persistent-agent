@@ -199,6 +199,7 @@ class PlanExecutor:
                             "step_index": index,
                             "step_id": step_id,
                             "type": step_type,
+                            "inputs": deepcopy(step["inputs"]),
                             "tool_name": tool_name,
                             "output": output,
                         }
@@ -227,7 +228,7 @@ class PlanExecutor:
                         },
                     }
                 )
-                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "output": output})
+                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "inputs": deepcopy(step["inputs"]), "output": output})
 
         run(steps)
         return ExecutionResult(

@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Agent CLI Interactive",
+      "type": "python",
+      "request": "launch",
+      "module": "cli.app",
+      "args": [
+        "--model",
+        "gpt-5.4-mini",
+        "--qllm-model",
+        "gpt-5.4-nano",
+        "--interactive",
+        "--dump-file",
+        "test_results/agent_runtime_dump.json",
+        "--concrete-tools-file",
+        "cli/config/concrete_tools.json",
+        "--tool-impl-file",
+        "cli/config/tool_impls.py",
+        "--ifc-config-path",
+        "cli/config/ifc.json",
+        "--no-use-default-ifc-config"
+      ],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ]
+}
