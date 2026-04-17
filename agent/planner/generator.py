@@ -56,8 +56,13 @@ Required fields by step type:
 - loop: type, collection, item_var, body
 
 Reference syntax (for tool inputs, display items, predicates):
-- Use {{"var": "name"}}, "$name", or {{"attr": {{"var": "name", "path": ["step", "step", ...]}}}}.
+- Use {{"var": "name"}} or {{"attr": {{"var": "name", "path": ["step", "step", ...]}}}}. Plain strings are literals only; do not use dollar-prefixed strings for variables.
 - **`path` must be a JSON array**: each element is one hop — **strings** for dict keys (and object attributes), **integers** for list/tuple indices, e.g. `["results", 0, "snippet"]`. One array element per key or index; never dot-joined strings like `"a.b"` or `"results.0.snippet"`.
+
+Output binding (critical — validation will fail if wrong):
+- On **retrieve**, **tool**, and **q-llm** steps, `output` MUST be a **JSON string**: the variable name that will hold the step result (e.g. `"output": "file_content"`).
+- **Never** set `output` to a reference object. Wrong: `"output": {{"var": "file_content"}}`. Right: `"output": "file_content"`.
+- The `{{"var": "..."}}` form is **only** for pointing at an already-defined variable inside `inputs`, `display.items`, predicates, etc.—not for declaring where a step writes its result.
 
 Field meaning requirements:
 - intent: why this step is being done (the purpose in the task plan).
@@ -183,7 +188,7 @@ Reference syntax rules (critical):
 - This DSL supports references using:
   1) variable object: {{"var": "variable_name"}}
   2) attribute object: {{"attr": {{"var": "variable_name", "path": ["step", ...]}}}}
-  3) dollar string variable: "$variable_name"
+- Do not use dollar-prefixed strings (e.g. "$name") for variable references; use {{"var": "name"}} instead. Plain strings are always literals.
 - `attr.path` **must** be a JSON array (one step per element): strings for dict keys / attributes, **JSON integers** for list or tuple indices.
   - Example: first search hit title → `["results", 0, "title"]` (use integer `0` for the first list element, not the string `"0"`).
   - Nested dict keys are separate elements: `["outer", "inner", "field"]`. Do not use dot-joined path strings.
@@ -192,7 +197,8 @@ Reference syntax rules (critical):
 - Do NOT emit placeholders, pseudo-code, or unresolved strings when a reference is needed.
 
 How values flow:
-- `output` names create variables for later steps.
+- On **retrieve**, **tool**, and **q-llm** steps, `output` MUST be a **plain string** (the new variable name), e.g. `"output": "joined"`. **Never** `"output": {{"var": "joined"}}` — that breaks validation because `{{"var": ...}}` is only for references, not for binding step outputs.
+- Those `output` strings create variables for later steps.
 - Later steps must reference prior outputs via DSL reference syntax above.
 - For tool steps:
   - `inputs` must be an object.
@@ -202,7 +208,7 @@ How values flow:
   - List items can be literals or DSL references.
 - For retrieve steps:
   - `artifact_id` is persisted state key to load.
-  - `output` is the variable name for loaded value.
+  - `output` is the variable name for loaded value (string only).
 
 Condition and loop rules:
 - condition.predicate must be an object with op in:
@@ -235,8 +241,9 @@ Valid reference examples:
   {{"type":"display","items":[{{"attr":{{"var":"hits","path":["results",0,"title"]}}}},{{"attr":{{"var":"hits","path":["results",0,"snippet"]}}}}]}}
 
 Invalid examples (do not do this):
+- {{"type":"tool","tool_name":"read_file","inputs":{{"path":"/tmp/x"}},"output":{{"var":"file_content"}},"intent":"...","output_semantics":"..."}}   # output must be string "file_content", not a var ref object
 - {{"type":"display","items":["{{{{uppercased.text}}}}"]}}
-- {{"type":"tool","inputs":"$joined"}}   # inputs must be an object for tool steps
+- {{"type":"tool","inputs":"joined"}}   # inputs must be an object for tool steps (not a bare string)
 - {{"attr":{{"var":"x","path":"results.0.snippet"}}}}   # path must be a JSON array, not a dot string
 
 Concrete tools:

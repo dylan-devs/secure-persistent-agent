@@ -1,7 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Callable
+
+# Phases emitted to optional `Agent.on_progress(phase, payload)` for CLI / telemetry.
+AGENT_PROGRESS_CONCRETE_PLAN = "concrete_plan"
+AGENT_PROGRESS_ABSTRACT_TOOLS = "abstract_tools"
+AGENT_PROGRESS_TOOL_MAPPINGS = "tool_mappings"
+AGENT_PROGRESS_DSL_PLAN = "dsl_plan"
+AGENT_PROGRESS_EXECUTION_START = "execution_start"
+AGENT_PROGRESS_EXECUTION_DONE = "execution_done"
+AGENT_PROGRESS_EXECUTION_IFC_BLOCKED = "execution_ifc_blocked"
 
 from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper, ToolMappingSet
 from agent.abstract_tools import AbstractToolGenerator, AbstractToolSet
@@ -31,6 +40,7 @@ class Agent:
     mapping_max_candidates_per_abstract: int = 4
     last_tool_mappings: ToolMappingSet | None = None
     last_abstract_tools: AbstractToolSet | None = None
+    on_progress: Callable[[str, dict[str, Any]], None] | None = None
 
     def __post_init__(self) -> None:
         if self.mode not in {"concrete_only", "abstract"}:
@@ -84,13 +94,18 @@ class Agent:
 
     def plan(self, query: str, **kwargs: Any) -> DSLPlan:
         if self.mode == "concrete_only":
-            return self._planner.generate(
+            dsl_plan = self._planner.generate(
                 query=query,
                 concrete_tools=self.concrete_tools,
                 persisted_artifacts=self.persistence.artifacts_for_planner(),
                 **kwargs,
             )
+            if self.on_progress:
+                self.on_progress(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": dsl_plan.to_dict()})
+            return dsl_plan
         abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        if self.on_progress:
+            self.on_progress(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": abstract_tools.to_dict()})
         mappings = self._tool_mapper.generate(
             query=query,
             abstract_tools=abstract_tools,
@@ -100,12 +115,17 @@ class Agent:
         )
         self.last_abstract_tools = abstract_tools
         self.last_tool_mappings = mappings
-        return self._abstract_planner.generate(
+        if self.on_progress:
+            self.on_progress(AGENT_PROGRESS_TOOL_MAPPINGS, {"tool_mappings": mappings.to_dict()})
+        dsl_plan = self._abstract_planner.generate(
             query=query,
             abstract_tools=abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             **kwargs,
         )
+        if self.on_progress:
+            self.on_progress(AGENT_PROGRESS_DSL_PLAN, {"plan": dsl_plan.to_dict()})
+        return dsl_plan
 
     def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> dict[str, Any]:
         plan = self.plan(query, **kwargs)
@@ -113,9 +133,19 @@ class Agent:
             self._executor.tool_mapping_registry = (
                 self.last_tool_mappings.as_runtime_registry() if self.last_tool_mappings else {}
             )
+        if self.on_progress:
+            self.on_progress(
+                AGENT_PROGRESS_EXECUTION_START,
+                {"step_count": len(plan.steps)},
+            )
         try:
             execution = self._executor.execute(plan.steps)
         except IFCVerificationError as exc:
+            if self.on_progress:
+                self.on_progress(
+                    AGENT_PROGRESS_EXECUTION_IFC_BLOCKED,
+                    {"error": str(exc)},
+                )
             if raise_on_ifc_failure:
                 raise
             violations: list[dict[str, Any]] = []
@@ -128,15 +158,27 @@ class Agent:
                 "variables": {},
                 "trace": [],
                 "status": "ifc_failed",
+                "planning_mode": "concrete" if self.mode == "concrete_only" else "abstract",
                 "error": str(exc),
                 "ifc_violations": violations,
+                "abstract_tools": self.last_abstract_tools.to_dict() if self.last_abstract_tools else {},
+                "tool_mappings": self.last_tool_mappings.to_dict() if self.last_tool_mappings else {},
             }
+        if self.on_progress:
+            self.on_progress(
+                AGENT_PROGRESS_EXECUTION_DONE,
+                {
+                    "trace_steps": len(execution.trace),
+                    "display_batches": len(execution.display_outputs),
+                },
+            )
         return {
             "plan": plan.to_dict(),
             "display": execution.display_outputs,
             "variables": execution.variables,
             "trace": execution.trace,
             "planning_mode": "concrete" if self.mode == "concrete_only" else "abstract",
+            "abstract_tools": self.last_abstract_tools.to_dict() if self.last_abstract_tools else {},
             "tool_mappings": self.last_tool_mappings.to_dict() if self.last_tool_mappings else {},
         }
 

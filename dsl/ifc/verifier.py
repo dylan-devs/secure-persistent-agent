@@ -13,8 +13,6 @@ from dsl.types import DSLPlan, IFCResult, SecurityLabel
 def _resolve_refs(value: Any) -> set[str]:
     refs: set[str] = set()
     if isinstance(value, str):
-        if value.startswith("$"):
-            refs.add(value[1:])
         return refs
     if isinstance(value, list):
         for item in value:

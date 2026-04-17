@@ -1,265 +1,182 @@
 {
-  "query": "do a web search and display the result",
+  "query": "read the file using the path /app/public/readme.txt",
   "agent_result": {
     "plan": {
       "steps": [
         {
           "type": "tool",
-          "tool_name": "web_search",
+          "tool_name": "read_file",
           "inputs": {
-            "query": "do a web search and display the result",
-            "max_results": 3
+            "file_path": "/app/public/readme.txt"
           },
-          "output": "search_output",
-          "intent": "Search the web (via deterministic fake web_search) for the user's query to obtain relevant result entries.",
-          "output_semantics": "An object with fields: query_normalized (string) and results (array of up to 3 objects). Each result object has title (string), url (string), and snippet (string).",
-          "step_id": "1dai3zg3"
+          "output": "file_read_result",
+          "intent": "Load the requested text file from the specified filesystem path.",
+          "output_semantics": "A JSON object with a single field `content` containing the full text of the file at /app/public/readme.txt; later steps should reuse `file_read_result.content` if the text is needed again.",
+          "step_id": "hzvqktdd"
         },
         {
           "type": "display",
           "items": [
             {
-              "attr": {
-                "var": "search_output",
+              "content": {
+                "var": "file_read_result",
                 "path": [
-                  "results",
-                  0,
-                  "title"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  0,
-                  "url"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  0,
-                  "snippet"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  1,
-                  "title"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  1,
-                  "url"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  1,
-                  "snippet"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  2,
-                  "title"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  2,
-                  "url"
-                ]
-              }
-            },
-            {
-              "attr": {
-                "var": "search_output",
-                "path": [
-                  "results",
-                  2,
-                  "snippet"
+                  "content"
                 ]
               }
             }
           ],
-          "step_id": "eq2toq4y"
+          "step_id": "dpl6i8d7"
         }
       ]
     },
     "display": [
       [
-        "[fake] do a web search and display the result \u2014 result 1",
-        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6000",
-        "Synthetic snippet 1 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)",
-        "[fake] do a web search and display the result \u2014 result 2",
-        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6001",
-        "Synthetic snippet 2 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)",
-        "[fake] do a web search and display the result \u2014 result 3",
-        "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6002",
-        "Synthetic snippet 3 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
+        {
+          "content": {
+            "var": "file_read_result",
+            "path": [
+              "content"
+            ]
+          }
+        }
       ]
     ],
     "variables": {
-      "search_output": {
-        "query_normalized": "do a web search and display the result",
-        "results": [
-          {
-            "title": "[fake] do a web search and display the result \u2014 result 1",
-            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6000",
-            "snippet": "Synthetic snippet 1 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] do a web search and display the result \u2014 result 2",
-            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6001",
-            "snippet": "Synthetic snippet 2 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] do a web search and display the result \u2014 result 3",
-            "url": "https://example.fake/search?q=do+a+web+search+and+display+the+result&r=6002",
-            "snippet": "Synthetic snippet 3 for 'do a web search and display the result'. (Deterministic fake crawl; not a real page.)"
-          }
-        ]
+      "file_read_result": {
+        "content": "# Demo app\nPublic readme.\n"
       }
     },
     "trace": [
       {
         "step_index": 0,
-        "step_id": "1dai3zg3",
+        "step_id": "hzvqktdd",
         "type": "tool",
         "inputs": {
-          "query": "do a web search and display the result",
-          "max_results": 3
+          "file_path": "/app/public/readme.txt"
         },
-        "tool_name": "web_search",
-        "concrete_tool_name": "web_search",
-        "output": "search_output"
+        "tool_name": "read_file",
+        "concrete_tool_name": "read_local_file",
+        "output": "file_read_result",
+        "result": {
+          "content": "# Demo app\nPublic readme.\n"
+        }
       },
       {
         "step_index": 1,
-        "step_id": "eq2toq4y",
+        "step_id": "dpl6i8d7",
         "type": "display",
         "items": [
           {
-            "attr": {
-              "var": "search_output",
+            "content": {
+              "var": "file_read_result",
               "path": [
-                "results",
-                0,
-                "title"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                0,
-                "url"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                0,
-                "snippet"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                1,
-                "title"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                1,
-                "url"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                1,
-                "snippet"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                2,
-                "title"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                2,
-                "url"
-              ]
-            }
-          },
-          {
-            "attr": {
-              "var": "search_output",
-              "path": [
-                "results",
-                2,
-                "snippet"
+                "content"
               ]
             }
           }
         ]
       }
     ],
-    "planning_mode": "concrete",
-    "tool_mappings": {}
+    "planning_mode": "abstract",
+    "abstract_tools": {
+      "tools": [
+        {
+          "name": "read_file",
+          "description": "Read the contents of a file from a given filesystem path.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Filesystem path to the file to read."
+              }
+            },
+            "required": [
+              "file_path"
+            ],
+            "additionalProperties": false
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "description": "The full text content of the file."
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "tool_mappings": {
+      "mappings": [
+        {
+          "abstract_tool": "read_file",
+          "concrete_tool": "read_local_file",
+          "input_mapping": "def input_mapping(file_path):\n    return {\"path\": file_path}",
+          "output_mapping": "def output_mapping(result):\n    return {\"content\": result.get(\"content\", \"\")}",
+          "similarity": 0.0,
+          "abstract_input_schema": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Filesystem path to the file to read."
+              }
+            },
+            "required": [
+              "file_path"
+            ],
+            "additionalProperties": false
+          },
+          "abstract_output_schema": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "description": "The full text content of the file."
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          "rationale": "Both tools read a local file from a provided path; the concrete tool uses the key `path` and returns file text in `content`, which maps directly to the abstract tool's `file_path` and `content`."
+        }
+      ],
+      "pairwise": [
+        {
+          "abstract_tool": "read_file",
+          "concrete_tool": "read_local_file",
+          "similarity": 0.0,
+          "status": "success",
+          "rationale": "Both tools read a local file from a provided path; the concrete tool uses the key `path` and returns file text in `content`, which maps directly to the abstract tool's `file_path` and `content`.",
+          "input_mapping": "def input_mapping(file_path):\n    return {\"path\": file_path}",
+          "output_mapping": "def output_mapping(result):\n    return {\"content\": result.get(\"content\", \"\")}"
+        },
+        {
+          "abstract_tool": "read_file",
+          "concrete_tool": "list_local_directory",
+          "similarity": 0.0,
+          "status": "failure",
+          "rationale": "The concrete tool lists directory entries and has no ability to read file contents from a file path.",
+          "error": "list_local_directory cannot retrieve file contents; it only returns directory entries."
+        },
+        {
+          "abstract_tool": "read_file",
+          "concrete_tool": "web_search",
+          "similarity": 0.0,
+          "status": "failure",
+          "rationale": "The concrete tool performs web searches with a query, while the abstract tool reads file contents from a filesystem path; there is no way to map file_path/content semantics to web_search inputs/outputs.",
+          "error": "Incompatible tool capabilities: web_search cannot read local files and does not accept file_path or return content."
+        }
+      ]
+    }
   }
 }

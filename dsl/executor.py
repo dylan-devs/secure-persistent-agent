@@ -57,8 +57,6 @@ def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> An
 
 
 def _resolve_value(value: Any, variables: dict[str, Any]) -> Any:
-    if isinstance(value, str) and value.startswith("$"):
-        return variables[value[1:]]
     if isinstance(value, list):
         return [_resolve_value(item, variables) for item in value]
     if isinstance(value, dict):
@@ -267,6 +265,7 @@ class PlanExecutor:
                             "tool_name": abstract_tool_name,
                             "concrete_tool_name": concrete_tool_name,
                             "output": output,
+                            "result": deepcopy(abstract_result),
                         }
                     )
                     continue
@@ -275,7 +274,8 @@ class PlanExecutor:
                     inputs_resolved = [inputs_resolved]
                 output_schema = step["output_schema"]
                 prompt = str(step["prompt"]).strip()
-                variables[output] = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
+                q_result = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
+                variables[output] = q_result
                 artifact_id = f"{output}:{step_id or 'unknown'}"
                 schema = output_schema if isinstance(output_schema, dict) else {}
                 persisted_artifacts.append(
@@ -293,7 +293,17 @@ class PlanExecutor:
                         },
                     }
                 )
-                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "inputs": deepcopy(step["inputs"]), "output": output})
+                trace.append(
+                    {
+                        "step_index": index,
+                        "step_id": step_id,
+                        "type": step_type,
+                        "inputs": deepcopy(step["inputs"]),
+                        "output": output,
+                        "prompt": prompt,
+                        "result": deepcopy(q_result),
+                    }
+                )
 
         run(steps)
         return ExecutionResult(

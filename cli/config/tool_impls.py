@@ -55,13 +55,12 @@ def web_search(*, query: str, max_results: int = 3) -> dict[str, Any]:
     return {"query_normalized": q, "results": results}
 
 
-def read_local_file(*, path: str, encoding: str = "utf-8") -> dict[str, Any]:
-    _ = encoding  # fake API surface only
+def read_local_file(*, path: str) -> dict[str, Any]:
     key = _normalize_path(path)
     if key not in _FAKE_FILES:
         raise FileNotFoundError(f"[fake fs] path not in allowlist: {key}")
     content = _FAKE_FILES[key]
-    return {"path_resolved": key, "content": content, "byte_length": len(content.encode("utf-8"))}
+    return {"path_resolved": key, "content": content}
 
 
 def list_local_directory(*, path: str) -> dict[str, Any]:
