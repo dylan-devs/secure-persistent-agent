@@ -46,8 +46,8 @@ def make_tool_policies() -> dict:
 
 def make_tool_registry() -> dict:
     return {
-        "concat_text": "tool_impls:concat_text",
-        "uppercase_text": "tool_impls:uppercase_text",
+        "concat_text": "dsl.tests.tool_impls:concat_text",
+        "uppercase_text": "dsl.tests.tool_impls:uppercase_text",
     }
 
 

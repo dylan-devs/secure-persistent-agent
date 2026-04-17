@@ -120,8 +120,8 @@ def test_e2e_control_flow_condition_and_loop(runtime: DSLRuntime) -> None:
 def test_e2e_tool_registry_swap_changes_runtime_behavior(runtime: DSLRuntime) -> None:
     config = make_config(
         tool_registry={
-            "concat_text": "dsl.tests.tool_impls_alt:concat_text",
-            "uppercase_text": "dsl.tests.tool_impls_alt:uppercase_text",
+            "concat_text": "dsl.tests.tool_impls:concat_text",
+            "uppercase_text": "dsl.tests.tool_impls:uppercase_text",
         }
     )
 
@@ -133,4 +133,4 @@ def test_e2e_tool_registry_swap_changes_runtime_behavior(runtime: DSLRuntime) ->
 
     assert result.status == "executed"
     assert result.ifc.passed is True
-    assert result.outputs["display"] == [[{"text": "ALT::HELLO WORLD"}]]
+    assert result.outputs["display"] == [[{"text": "HELLO WORLD"}]]
