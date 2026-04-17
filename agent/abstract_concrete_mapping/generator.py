@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.abstract_tools import AbstractToolSet
-from agent.models import SupportsGenerate
+from agent.generators import SupportsGenerate
 from agent.planner import DSLPlan
 
 from .models import ConcreteToolSet, ToolMappingSet

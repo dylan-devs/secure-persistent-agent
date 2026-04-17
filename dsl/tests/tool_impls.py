@@ -4,8 +4,8 @@ from typing import Any
 
 
 def concat_text(*, left: Any = "", right: Any = "") -> dict[str, Any]:
-    return {"text": f"ALT::{left}{right}"}
+    return {"text": f"{left}{right}"}
 
 
 def uppercase_text(*, text: Any = "") -> dict[str, Any]:
-    return {"text": f"ALT::{str(text).upper()}"}
+    return {"text": f"{str(text).upper()}"}

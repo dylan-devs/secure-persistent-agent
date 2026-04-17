@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from dsl.attr_path import parse_attr_path
 from dsl.errors import IFCViolation, IFCVerificationError
 from dsl.ifc.lattice import Poset
 from dsl.ifc.policies import ToolPolicyStore
@@ -28,8 +29,10 @@ def _resolve_refs(value: Any) -> set[str]:
             path = value["attr"].get("path")
             if not isinstance(var_name, str) or not var_name.strip():
                 raise IFCVerificationError("attr.var must be a non-empty string")
-            if not isinstance(path, str) or not path.strip():
-                raise IFCVerificationError("attr.path must be a non-empty string")
+            try:
+                parse_attr_path(path)
+            except ValueError as exc:
+                raise IFCVerificationError(str(exc)) from exc
             refs.add(var_name)
             return refs
         for nested in value.values():
@@ -95,6 +98,7 @@ def verify_plan_ifc(
 
         for index, step in enumerate(steps):
             step_type = str(step.get("type", "")).strip()
+            step_id = str(step.get("step_id", "")).strip() or None
 
             if step_type == "retrieve":
                 output = str(step["output"])
@@ -103,6 +107,7 @@ def verify_plan_ifc(
                     violations.append(
                         IFCViolation(
                             step_index=index,
+                            step_id=step_id,
                             step_type=step_type,
                             rule="unknown_reference_label",
                             detail=f"no label found for artifact '{source_var}'",
@@ -157,6 +162,7 @@ def verify_plan_ifc(
                 violations.append(
                     IFCViolation(
                         step_index=index,
+                        step_id=step_id,
                         step_type=step_type,
                         rule="confidentiality_input_violation",
                         detail=(
@@ -171,6 +177,7 @@ def verify_plan_ifc(
                 violations.append(
                     IFCViolation(
                         step_index=index,
+                        step_id=step_id,
                         step_type=step_type,
                         rule="integrity_input_violation",
                         detail=(

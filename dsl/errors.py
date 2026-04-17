@@ -28,6 +28,7 @@ class IFCViolation:
     """Machine-readable IFC violation."""
 
     step_index: int
+    step_id: str | None
     step_type: str
     rule: str
     detail: str

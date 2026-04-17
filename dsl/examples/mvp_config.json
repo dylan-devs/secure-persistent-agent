@@ -22,7 +22,7 @@
     }
   },
   "tool_registry": {
-    "concat_text": "tool_impls:concat_text"
+    "concat_text": "dsl.tests.tool_impls:concat_text"
   },
   "quarantine_llm": {
     "provider": "example",

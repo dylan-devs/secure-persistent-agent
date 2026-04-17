@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 
 from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper
 from agent.abstract_tools import AbstractToolGenerator
-from agent.models import create_model
+from agent.generators import create_generator
+from agent.loading import load_concrete_tool_set
 from agent.planner import DSLPlanner
 
 
@@ -41,8 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--temperature",
         type=float,
-        default=0.0,
-        help="Generation temperature",
+        default=None,
+        help="Optional generation temperature",
     )
     parser.add_argument(
         "--max-tokens",
@@ -62,17 +62,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Start interactive mode and enter queries in a loop",
     )
     return parser
-
-
-def _load_concrete_tool_set(path: str) -> ConcreteToolSet:
-    concrete_tools_path = Path(path)
-    if not concrete_tools_path.exists():
-        raise FileNotFoundError(f"concrete tools file not found: {concrete_tools_path}")
-    content = concrete_tools_path.read_text(encoding="utf-8")
-    data = json.loads(content)
-    if not isinstance(data, dict):
-        raise ValueError("concrete tools file must contain a top-level JSON object")
-    return ConcreteToolSet.from_dict(data)
 
 
 def _print_result(*, tools: Any, plan: Any, mapping: Any, pretty: bool) -> None:
@@ -115,12 +104,12 @@ def main() -> int:
     load_dotenv()
     args = build_parser().parse_args()
 
-    model = create_model(
+    model = create_generator(
         name=args.model,
         provider=args.provider,
         temperature=args.temperature,
     )
-    concrete_tool_set = _load_concrete_tool_set(args.concrete_tools_file)
+    concrete_tool_set = load_concrete_tool_set(args.concrete_tools_file)
 
     model_kwargs: dict[str, Any] = {}
     if args.max_tokens is not None:

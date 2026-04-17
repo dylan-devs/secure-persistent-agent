@@ -20,8 +20,8 @@ def test_condition_step_executes_true_branch(runtime: DSLRuntime) -> None:
                         "type": "tool",
                         "tool_name": "concat_text",
                         "inputs": {
-                            "left": {"attr": {"var": "seed", "path": "left"}},
-                            "right": {"attr": {"var": "seed", "path": "right"}},
+                            "left": {"attr": {"var": "seed", "path": ["left"]}},
+                            "right": {"attr": {"var": "seed", "path": ["right"]}},
                         },
                         "output": "joined_true",
                         "intent": "join in true branch",

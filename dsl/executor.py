@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
+from .attr_path import parse_attr_path
 from .errors import DSLExecutionError
 from .qllm import QuarantineLLM
 from .references import ReferenceStore
@@ -14,11 +16,33 @@ def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> An
     path = attr_ref.get("path")
     if not isinstance(var_name, str) or not var_name.strip():
         raise DSLExecutionError("attr.var must be a non-empty string")
-    if not isinstance(path, str) or not path.strip():
-        raise DSLExecutionError("attr.path must be a non-empty string")
 
-    current = variables[var_name]
-    for segment in path.split("."):
+    try:
+        segments = parse_attr_path(path)
+    except ValueError as exc:
+        raise DSLExecutionError(str(exc)) from exc
+
+    if var_name not in variables:
+        raise DSLExecutionError(f"unknown variable for attr ref: {var_name}")
+
+    current: Any = variables[var_name]
+    for segment in segments:
+        if isinstance(segment, int):
+            if not isinstance(current, (list, tuple)):
+                raise DSLExecutionError(
+                    f"attr.path segment {segment!r} requires a list/tuple at the current value"
+                )
+            try:
+                current = current[segment]
+            except IndexError as exc:
+                raise DSLExecutionError(f"attr.path list index out of range: {segment}") from exc
+            continue
+
+        assert isinstance(segment, str)
+        if isinstance(current, (list, tuple)):
+            raise DSLExecutionError(
+                f"attr.path: at a list/tuple, use a JSON integer index, not the string {segment!r}"
+            )
         if isinstance(current, dict):
             if segment not in current:
                 raise DSLExecutionError(f"attr.path segment not found: {segment}")
@@ -74,6 +98,7 @@ class ExecutionResult:
     variables: dict[str, Any]
     display_outputs: list[Any]
     trace: list[dict[str, Any]] = field(default_factory=list)
+    persisted_artifacts: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -81,33 +106,53 @@ class PlanExecutor:
     registry: ToolRegistry
     references: ReferenceStore
     qllm: QuarantineLLM
+    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def execute(self, steps: list[dict[str, Any]], *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
         variables = dict(initial_variables or {})
         display_outputs: list[Any] = []
         trace: list[dict[str, Any]] = []
+        persisted_artifacts: list[dict[str, Any]] = []
 
         def run(step_list: list[dict[str, Any]]) -> None:
             nonlocal variables, display_outputs, trace
 
             for index, step in enumerate(step_list):
                 step_type = str(step["type"]).strip()
+                step_id = str(step.get("step_id", "")).strip() or None
                 if step_type == "retrieve":
                     artifact_id = str(step["artifact_id"]).strip()
                     output = str(step["output"]).strip()
                     variables[output] = self.references.get_value(artifact_id)
-                    trace.append({"step_index": index, "type": step_type, "artifact_id": artifact_id, "output": output})
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "artifact_id": artifact_id,
+                            "output": output,
+                        }
+                    )
                     continue
 
                 if step_type == "display":
                     rendered = _resolve_value(step["items"], variables)
                     display_outputs.append(rendered)
-                    trace.append({"step_index": index, "type": step_type, "items": rendered})
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "items": deepcopy(step["items"]),
+                        }
+                    )
                     continue
 
                 if step_type == "condition":
                     branch = step["true_branch"] if _evaluate_predicate(step["predicate"], variables) else step["false_branch"]
-                    trace.append({"step_index": index, "type": step_type, "branch_size": len(branch)})
+                    trace.append(
+                        {"step_index": index, "step_id": step_id, "type": step_type, "branch_size": len(branch)}
+                    )
                     run(branch)
                     continue
 
@@ -119,7 +164,9 @@ class PlanExecutor:
                     for item in collection:
                         variables[item_var] = item
                         run(step["body"])
-                    trace.append({"step_index": index, "type": step_type, "iterations": len(collection)})
+                    trace.append(
+                        {"step_index": index, "step_id": step_id, "type": step_type, "iterations": len(collection)}
+                    )
                     continue
 
                 inputs_resolved = _resolve_value(step["inputs"], variables)
@@ -129,7 +176,33 @@ class PlanExecutor:
                         raise DSLExecutionError("tool.inputs must resolve to an object")
                     tool_name = str(step["tool_name"]).strip()
                     variables[output] = self.registry.call(tool_name, inputs_resolved)
-                    trace.append({"step_index": index, "type": step_type, "tool_name": tool_name, "output": output})
+                    artifact_id = f"{output}:{step_id or 'unknown'}"
+                    raw_schema = self.tool_output_schemas.get(tool_name, {})
+                    schema = raw_schema if isinstance(raw_schema, dict) else {}
+                    persisted_artifacts.append(
+                        {
+                            "output_var": output,
+                            "artifact_id": artifact_id,
+                            "metadata": {
+                                "source": "tool_output",
+                                "step_id": step_id or "",
+                                "output_var": output,
+                                "intent": str(step.get("intent", "")).strip(),
+                                "output_semantics": str(step.get("output_semantics", "")).strip(),
+                                "schema": schema,
+                                "reference": artifact_id,
+                            },
+                        }
+                    )
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "tool_name": tool_name,
+                            "output": output,
+                        }
+                    )
                     continue
 
                 if not isinstance(inputs_resolved, list):
@@ -137,7 +210,29 @@ class PlanExecutor:
                 output_schema = step["output_schema"]
                 prompt = str(step["prompt"]).strip()
                 variables[output] = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
-                trace.append({"step_index": index, "type": step_type, "output": output})
+                artifact_id = f"{output}:{step_id or 'unknown'}"
+                schema = output_schema if isinstance(output_schema, dict) else {}
+                persisted_artifacts.append(
+                    {
+                        "output_var": output,
+                        "artifact_id": artifact_id,
+                        "metadata": {
+                            "source": "q-llm_output",
+                            "step_id": step_id or "",
+                            "output_var": output,
+                            "intent": str(step.get("intent", "")).strip(),
+                            "output_semantics": str(step.get("output_semantics", "")).strip(),
+                            "schema": schema,
+                            "reference": artifact_id,
+                        },
+                    }
+                )
+                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "output": output})
 
         run(steps)
-        return ExecutionResult(variables=variables, display_outputs=display_outputs, trace=trace)
+        return ExecutionResult(
+            variables=variables,
+            display_outputs=display_outputs,
+            trace=trace,
+            persisted_artifacts=persisted_artifacts,
+        )

@@ -19,6 +19,12 @@ dependencies = [
 abstract-tools = "cli.abstract_tools:main"
 plan = "cli.planner:main"
 plan-and-map = "cli.abstract_planning_with_mapping:main"
+agent-cli = "cli.app:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "cli", "dsl"]
+
+[tool.pytest.ini_options]
+markers = [
+    "live: marks tests that require live external model calls",
+]

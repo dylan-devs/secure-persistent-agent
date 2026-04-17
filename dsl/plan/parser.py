@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import secrets
+from typing import Any
+
+from dsl.errors import DSLValidationError
+from dsl.types import DSLPlan, PlanStep, STEP_TYPES
+
+_STEP_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+
+def _new_step_id(existing: set[str]) -> str:
+    while True:
+        step_id = "".join(secrets.choice(_STEP_ID_ALPHABET) for _ in range(8))
+        if step_id not in existing:
+            existing.add(step_id)
+            return step_id
+
+
+def _assign_step_ids(steps: list[dict[str, Any]], existing: set[str]) -> None:
+    for step in steps:
+        current = str(step.get("step_id", "")).strip()
+        if not current or current in existing:
+            step["step_id"] = _new_step_id(existing)
+        else:
+            existing.add(current)
+
+        step_type = str(step.get("type", "")).strip()
+        if step_type == "condition":
+            true_branch = step.get("true_branch", [])
+            false_branch = step.get("false_branch", [])
+            if isinstance(true_branch, list):
+                _assign_step_ids(true_branch, existing)
+            if isinstance(false_branch, list):
+                _assign_step_ids(false_branch, existing)
+            continue
+        if step_type == "loop":
+            body = step.get("body", [])
+            if isinstance(body, list):
+                _assign_step_ids(body, existing)
+
+
+def parse_plan(data: dict[str, Any]) -> DSLPlan:
+    """Parse plan JSON into typed plan representation."""
+    if not isinstance(data, dict):
+        raise DSLValidationError("plan must be a JSON object")
+    raw_steps = data.get("steps")
+    if not isinstance(raw_steps, list):
+        raise DSLValidationError("plan.steps must be a list")
+    if not raw_steps:
+        raise DSLValidationError("plan.steps must contain at least one step")
+    _assign_step_ids(raw_steps, set())
+
+    steps: list[PlanStep] = []
+    for raw_step in raw_steps:
+        if not isinstance(raw_step, dict):
+            raise DSLValidationError("each step must be an object")
+        step_type = str(raw_step.get("type", "")).strip()
+        if step_type not in STEP_TYPES:
+            allowed = ", ".join(sorted(STEP_TYPES))
+            raise DSLValidationError(f"step.type must be one of: {allowed}")
+        steps.append(PlanStep(step_type=step_type, payload=raw_step))
+
+    return DSLPlan(steps=steps)

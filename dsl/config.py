@@ -90,6 +90,15 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     if not tool_registry:
         raise DSLConfigError("config.tool_registry cannot be empty")
 
+    tool_output_schemas_cfg = data.get("tool_output_schemas", {})
+    if not isinstance(tool_output_schemas_cfg, dict):
+        raise DSLConfigError("config.tool_output_schemas must be an object")
+    tool_output_schemas: dict[str, dict[str, Any]] = {}
+    for tool_name, schema in tool_output_schemas_cfg.items():
+        if not isinstance(schema, dict):
+            raise DSLConfigError(f"tool_output_schemas['{tool_name}'] must be an object")
+        tool_output_schemas[str(tool_name)] = schema
+
     qllm_cfg = data.get("quarantine_llm")
     if not isinstance(qllm_cfg, dict):
         raise DSLConfigError("config.quarantine_llm must be an object")
@@ -131,6 +140,7 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
         integrity_order=integrity_order,
         tool_policies=policy_store.policies,
         tool_registry={str(k): str(v) for k, v in tool_registry.items()},
+        tool_output_schemas=tool_output_schemas,
         qllm=QLLMConfig(
             provider=provider,
             model=model,

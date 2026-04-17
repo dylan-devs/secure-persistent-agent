@@ -7,7 +7,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from agent.abstract_tools import AbstractToolGenerator
-from agent.models import create_model
+from agent.generators import create_generator
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,8 +33,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--temperature",
         type=float,
-        default=0.0,
-        help="Generation temperature",
+        default=None,
+        help="Optional generation temperature",
     )
     parser.add_argument(
         "--max-tokens",
@@ -67,7 +67,7 @@ def main() -> int:
     load_dotenv()
     args = build_parser().parse_args()
 
-    model = create_model(
+    model = create_generator(
         name=args.model,
         provider=args.provider,
         temperature=args.temperature,

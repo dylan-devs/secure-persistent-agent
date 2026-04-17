@@ -60,7 +60,7 @@ def test_ifc_failure_blocks_execution(runtime: DSLRuntime) -> None:
         query_label={"confidentiality": "internal", "integrity": "trusted"},
     )
     _pretty_print("ifc_failure.outputs", result.outputs)
-    _pretty_print("ifc_failure.labels", result.labels)
+    _pretty_print("ifc_failure.labels", result.ifc.labels)
     assert result.status == "ifc_failed"
     assert result.ifc.passed is False
     assert result.outputs == {}
@@ -83,8 +83,41 @@ def test_executes_with_different_lattices_tools_and_plans(
         query_label={"confidentiality": "public", "integrity": "trusted"},
     )
     _pretty_print("executed.outputs", result.outputs)
-    _pretty_print("executed.labels", result.labels)
+    _pretty_print("executed.labels", result.ifc.labels)
     assert result.status == "executed"
     assert result.ifc.passed is True
     assert result.outputs["display"] == display_output
     assert len(result.trace) >= 2
+
+
+def test_runtime_emits_persisted_artifacts_with_schema(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["tool_output_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"text": {"type": "string", "description": "Joined text output."}},
+            "required": ["text"],
+            "additionalProperties": False,
+        }
+    }
+    result = runtime.run(
+        config=config,
+        plan=plan_concat_with_qllm_and_display(),
+        query_label={"confidentiality": "public", "integrity": "trusted"},
+    )
+
+    persisted = result.outputs["persisted_artifacts"]
+    by_output = {row["output_var"]: row for row in persisted}
+
+    assert set(by_output) == {"joined", "summary"}
+    assert by_output["joined"]["metadata"]["schema"] == {
+        "type": "object",
+        "properties": {"text": {"type": "string", "description": "Joined text output."}},
+        "required": ["text"],
+        "additionalProperties": False,
+    }
+    assert by_output["summary"]["metadata"]["schema"] == {
+        "type": "object",
+        "properties": {"summary": {"type": "string"}},
+        "required": ["summary"],
+    }

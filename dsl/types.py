@@ -84,6 +84,7 @@ class DSLRuntimeConfig:
     tool_registry: dict[str, str]
     qllm: QLLMConfig
     references: dict[str, ReferenceArtifact]
+    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,5 @@ class DSLRuntimeResult:
 
     status: str
     ifc: IFCResult
-    labels: dict[str, SecurityLabel]
     outputs: dict[str, Any]
     trace: list[dict[str, Any]] = field(default_factory=list)
