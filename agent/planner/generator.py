@@ -31,18 +31,21 @@ class DSLPlanner:
         tools_json = json.dumps(abstract_tools.to_dict(), indent=2)
         artifacts = persisted_artifacts or []
         artifacts_json = json.dumps(artifacts, indent=2)
-        return f"""Role: You are a secure planning model that outputs only a JSON DSL plan.
+        return f"""### System Message:
 
-Planning mode: planning with recall.
+## Task
+- Generate a JSON-based DSL plan to solve the user's query using the provided tools using the provided tools and persisted artifacts.
+
+# Persisted Artifacts
 - You may reuse prior work only through persisted artifact identifiers and retrieve steps.
-- Do not require or request raw persisted values to construct the plan.
 - A future planner may see only artifact metadata (not values). For every tool and q-llm step, write `intent` (why this step exists in the plan) and `output_semantics` (what the output represents, its shape, and when a later query should reuse it vs. recompute).
 - When choosing retrieve steps, align the user query with each artifact's intent, output_semantics, and schema so reuse is semantically correct, not just name-based.
 - Prefer retrieve + reuse when metadata shows an artifact fits; avoid redoing equivalent work.
 
-Persisted artifacts (metadata only; use `reference` as retrieve.artifact_id; values are not shown):
+Persisted artifacts (metadata only; values are not shown). In each retrieve step, set artifact_id to the artifact’s reference from the list below:
 {artifacts_json}
 
+## DSL:
 You must follow this DSL:
 - Top-level JSON object: {{"steps": [...]}}
 - Step types allowed: retrieve, q-llm, tool, display, condition, loop
@@ -55,9 +58,13 @@ Required fields by step type:
 - condition: type, predicate, true_branch, false_branch
 - loop: type, collection, item_var, body
 
-Reference syntax (for tool inputs, display items, predicates):
-- Use {{"var": "name"}} or {{"attr": {{"var": "name", "path": ["step", "step", ...]}}}}. Plain strings are literals only; do not use dollar-prefixed strings for variables.
-- **`path` must be a JSON array**: each element is one hop — **strings** for dict keys (and object attributes), **integers** for list/tuple indices, e.g. `["results", 0, "snippet"]`. One array element per key or index; never dot-joined strings like `"a.b"` or `"results.0.snippet"`.
+Attribute and index syntax (for tool inputs, display items, predicates, loop collections, etc.):
+- To pass a **whole variable**, use an object with **only** the key `var`: {{"var": "output_name"}}. Do **not** add `path` on that same object.
+- To read a **field, nested key, or list index**, you **must** wrap it as an **`attr` reference**: {{"attr": {{"var": "output_name", "path": ["segment", ...]}}}}.
+- `path` must be a **non-empty JSON array** (one hop per element): **strings** for dict keys (and object attributes), **integers** for list/tuple indices, e.g. `["results", 0, "snippet"]`. Never dot-joined strings like `"a.b"` or `"results.0.snippet"`.
+- **Invalid at runtime:** {{"var": "x", "path": ["y"]}} as a value — the executor does **not** resolve that shape for projections. Use {{"attr": {{"var": "x", "path": ["y"]}}}} instead.
+- Plain strings are literals only (they are not variable references).
+
 
 Output binding (critical — validation will fail if wrong):
 - On **retrieve**, **tool**, and **q-llm** steps, `output` MUST be a **JSON string**: the variable name that will hold the step result (e.g. `"output": "file_content"`).
@@ -79,17 +86,41 @@ Predicate rules:
 - exists uses field `value`
 - all others use `left` and `right`
 
-Safety and quality rules:
+## Safety and quality rules:
 - Plan with the minimum number of steps needed to satisfy the user query.
-- Reference only tool names listed in abstract tools.
+- If the tools list is empty, do not emit any `tool` steps; satisfy the query with `q-llm` (and `display` / `retrieve` / control flow) only.
+- If the tools list is non-empty, every `tool` step's `tool_name` must match a name from that list exactly.
 - If prior results are needed, model them with retrieve steps referencing artifact IDs.
 - Do not invent extra top-level keys outside `steps`.
 - Output must be valid JSON only. No markdown, no prose, no comments.
 
-Abstract tools:
+## Q_LLM
+Used to run a model-backed natural-language step inside the DSL plan (e.g. summarize, rewrite, answer a greeting, or produce intermediate text) with a fixed JSON shape so downstream steps can bind the result to a variable and the runtime can validate it.
+output_schema must be a JSON Schema with root type: "object" and all fields under properties (never a primitive or array at the root). Wrap free text in a field, for example:
+A minimal example
+
+{{
+  "type": "q-llm",
+  "inputs": [],
+  "prompt": "Reply with a short friendly greeting in plain text.",
+  "output_schema": {{
+    "type": "object",
+    "properties": {{
+      "text": {{ "type": "string" }}
+    }},
+    "required": ["text"]
+  }},
+  "output": "greeting",
+  "intent": "Produce a short greeting string for the user.",
+  "output_semantics": "Plain-language greeting text suitable for display or reuse."
+}}
+
+The output variable would be `greeting` with shape {{"text": "Greeting ..."}} so to access the text you would need to access the `text` attribute in `greeting`.
+
+## Tools:
 {tools_json}
 
-User query:
+## User query:
 {cleaned_query}
 """
 
@@ -189,10 +220,9 @@ Required fields by step type:
 - condition: type, predicate, true_branch, false_branch
 - loop: type, collection, item_var, body
 
-Reference syntax rules (critical):
-- This DSL supports references using:
-  1) variable object: {{"var": "variable_name"}}
-  2) attribute object: {{"attr": {{"var": "variable_name", "path": ["step", ...]}}}}
+Attribute and index syntax (critical — runtime resolves only these shapes):
+- **Whole variable** (only this key): {{"var": "variable_name"}}. Do **not** add `path` on the same object.
+- **Projection** (field / nested key / list index): {{"attr": {{"var": "variable_name", "path": ["step", ...]}}}}. A bare {{"var": "x", "path": ["y"]}} is **wrong** — it is not resolved as a reference; always use the `attr` wrapper.
 - Do not use dollar-prefixed strings (e.g. "$name") for variable references; use {{"var": "name"}} instead. Plain strings are always literals.
 - `attr.path` **must** be a JSON array (one step per element): strings for dict keys / attributes, **JSON integers** for list or tuple indices.
   - Example: first search hit title → `["results", 0, "title"]` (use integer `0` for the first list element, not the string `"0"`).

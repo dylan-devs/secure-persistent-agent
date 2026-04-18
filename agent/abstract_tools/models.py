@@ -70,7 +70,7 @@ class AbstractToolSchema:
 
 @dataclass(frozen=True)
 class AbstractToolSet:
-    """Container for all abstract tools inferred from a user query."""
+    """Container for abstract tools inferred from a user query (possibly empty)."""
 
     tools: list[AbstractToolSchema]
 
@@ -80,8 +80,6 @@ class AbstractToolSet:
 
         if not isinstance(raw_tools, list):
             raise ValueError("tools must be a list")
-        if not raw_tools:
-            raise ValueError("tools must contain at least one tool schema")
 
         tools = [AbstractToolSchema.from_dict(item) for item in raw_tools]
         return cls(tools=tools)

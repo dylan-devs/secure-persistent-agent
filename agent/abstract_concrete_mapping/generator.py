@@ -128,6 +128,11 @@ Concrete tool:
         del query, plan
         concrete_rows = concrete_tools.to_dict()["tools"]
         abstract_rows = abstract_tools.to_dict()["tools"]
+        if not abstract_rows:
+            return ToolMappingSet.from_dict(
+                {"mappings": [], "pairwise": []},
+                expected_abstract_tools=abstract_tools,
+            )
         schema_by_abstract = {row["name"]: row for row in abstract_rows}
         embedding_vectors_by_name: dict[str, list[float]] = {}
 

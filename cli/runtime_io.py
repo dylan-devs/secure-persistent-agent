@@ -297,77 +297,77 @@ def print_agent_cli_result(
             )
         )
 
-    abstract = result.get("abstract_tools") or {}
-    tools_list = abstract.get("tools") if isinstance(abstract, dict) else None
-    if isinstance(tools_list, list) and tools_list:
-        _print_json_panel(out, f"Abstract tools ({len(tools_list)})", abstract, pretty=pretty, border_style="cyan")
+    # abstract = result.get("abstract_tools") or {}
+    # tools_list = abstract.get("tools") if isinstance(abstract, dict) else None
+    # if isinstance(tools_list, list) and tools_list:
+    #     _print_json_panel(out, f"Abstract tools ({len(tools_list)})", abstract, pretty=pretty, border_style="cyan")
 
-    tm = result.get("tool_mappings") or {}
-    mappings = tm.get("mappings") if isinstance(tm, dict) else None
-    pairwise = tm.get("pairwise") if isinstance(tm, dict) else None
-    if isinstance(mappings, list) and mappings:
-        blocks: list[str | Text] = []
-        for m in mappings:
-            if not isinstance(m, dict):
-                continue
-            name = m.get("abstract_tool", "?")
-            tgt = m.get("concrete_tool", "?")
-            sim = m.get("similarity", "")
-            head = f"{name}  →  {tgt}" + (f"  ({sim})" if sim != "" else "")
-            blocks.append(Text(head, style="bold cyan"))
-            rationale = str(m.get("rationale", "")).strip()
-            if rationale:
-                blocks.append(Text(_truncate(rationale, 800), style="dim"))
-            im = str(m.get("input_mapping", "")).strip()
-            om = str(m.get("output_mapping", "")).strip()
-            if im:
-                blocks.append(Text("input_mapping:", style="bold"))
-                blocks.append(im[:1200] + ("…" if len(im) > 1200 else ""))
-            if om:
-                blocks.append(Text("output_mapping:", style="bold"))
-                blocks.append(om[:1200] + ("…" if len(om) > 1200 else ""))
-            blocks.append("")
-        out.print(Panel(Group(*blocks), title="Abstract → concrete mappings", border_style="cyan", box=box.ROUNDED))
+    # tm = result.get("tool_mappings") or {}
+    # mappings = tm.get("mappings") if isinstance(tm, dict) else None
+    # pairwise = tm.get("pairwise") if isinstance(tm, dict) else None
+    # if isinstance(mappings, list) and mappings:
+    #     blocks: list[str | Text] = []
+    #     for m in mappings:
+    #         if not isinstance(m, dict):
+    #             continue
+    #         name = m.get("abstract_tool", "?")
+    #         tgt = m.get("concrete_tool", "?")
+    #         sim = m.get("similarity", "")
+    #         head = f"{name}  →  {tgt}" + (f"  ({sim})" if sim != "" else "")
+    #         blocks.append(Text(head, style="bold cyan"))
+    #         rationale = str(m.get("rationale", "")).strip()
+    #         if rationale:
+    #             blocks.append(Text(_truncate(rationale, 800), style="dim"))
+    #         im = str(m.get("input_mapping", "")).strip()
+    #         om = str(m.get("output_mapping", "")).strip()
+    #         if im:
+    #             blocks.append(Text("input_mapping:", style="bold"))
+    #             blocks.append(im[:1200] + ("…" if len(im) > 1200 else ""))
+    #         if om:
+    #             blocks.append(Text("output_mapping:", style="bold"))
+    #             blocks.append(om[:1200] + ("…" if len(om) > 1200 else ""))
+    #         blocks.append("")
+    #     out.print(Panel(Group(*blocks), title="Abstract → concrete mappings", border_style="cyan", box=box.ROUNDED))
 
-    if isinstance(pairwise, list) and pairwise:
-        failures = [p for p in pairwise if isinstance(p, dict) and p.get("status") == "failure"]
-        if failures:
-            flines: list[Text] = []
-            for p in failures:
-                flines.append(
-                    Text.assemble(
-                        (str(p.get("abstract_tool")), "bold"),
-                        " / ",
-                        (str(p.get("concrete_tool")), "bold"),
-                        ("  —  " + str(p.get("error", "")), "red"),
-                    )
-                )
-            err.print(Panel(Group(*flines), title="Mapping attempts (failures)", border_style="red", box=box.ROUNDED))
+    # if isinstance(pairwise, list) and pairwise:
+    #     failures = [p for p in pairwise if isinstance(p, dict) and p.get("status") == "failure"]
+    #     if failures:
+    #         flines: list[Text] = []
+    #         for p in failures:
+    #             flines.append(
+    #                 Text.assemble(
+    #                     (str(p.get("abstract_tool")), "bold"),
+    #                     " / ",
+    #                     (str(p.get("concrete_tool")), "bold"),
+    #                     ("  —  " + str(p.get("error", "")), "red"),
+    #                 )
+    #             )
+    #         err.print(Panel(Group(*flines), title="Mapping attempts (failures)", border_style="red", box=box.ROUNDED))
 
-    plan = result.get("plan") or {}
-    steps = plan.get("steps") if isinstance(plan, dict) else None
-    if isinstance(steps, list) and steps:
-        summary = "\n".join(_plan_step_summary_lines(steps))
-        out.print(
-            Panel(
-                Text(summary),
-                title=f"Plan steps ({len(steps)})",
-                border_style="magenta",
-                box=box.ROUNDED,
-            )
-        )
+    # plan = result.get("plan") or {}
+    # steps = plan.get("steps") if isinstance(plan, dict) else None
+    # if isinstance(steps, list) and steps:
+    #     summary = "\n".join(_plan_step_summary_lines(steps))
+    #     out.print(
+    #         Panel(
+    #             Text(summary),
+    #             title=f"Plan steps ({len(steps)})",
+    #             border_style="magenta",
+    #             box=box.ROUNDED,
+    #         )
+    #     )
 
-    trace = result.get("trace") or []
-    if isinstance(trace, list) and trace:
-        ttext = "\n".join(_trace_lines(trace, pretty=pretty))
-        out.print(
-            Panel(
-                Text(ttext),
-                title="Execution trace",
-                border_style="magenta",
-                box=box.ROUNDED,
-            )
-        )
+    # trace = result.get("trace") or []
+    # if isinstance(trace, list) and trace:
+    #     ttext = "\n".join(_trace_lines(trace, pretty=pretty))
+    #     out.print(
+    #         Panel(
+    #             Text(ttext),
+    #             title="Execution trace",
+    #             border_style="magenta",
+    #             box=box.ROUNDED,
+    #         )
+    #     )
 
     display = result.get("display") or []
     if display:

@@ -20,24 +20,15 @@ class AbstractToolGenerator:
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        return f"""Role: You design abstract tool schemas for a planning agent.
-Given:
-- A user query describing a goal.
-Task:
-- Infer the minimum set of abstract tools needed to satisfy that goal.
-- Each tool must describe capability only (no implementation details).
-- Prefer the smallest sufficient capability set. Do not create tools for generic synthesis, summarization,
-  formatting, ranking, classification, extraction, or transformation that can be handled by q-llm steps.
-- Prefer broad, reusable capabilities that are likely to map to common concrete tools.
-- Avoid over-specific or pipeline-fragmenting tools (for example, do not add a separate `fetch_web_page`
-  tool for general "learn latest info" queries unless the user explicitly asks to fetch a specific URL).
-- For general web-information queries, prefer a single search-style capability that returns useful result
-  records rather than introducing extra fetch/parsing tools.
-- Return tools in JSON using exactly: name, description, input_schema, output_schema.
-Rules:
+        return f"""### SYSTEM PROMPT:
+## Task:
+- Infer the minimum set of tools required by an LLM agent to complete the user's query.
+- Do not create tools that are well suited for basic LLM tasks.
+- Create only tools that will be required for the user's current query; do not infer additional tools
+- Return only the tool schema to provide the LLM agent
+## Rules:
+- Each tool schema must be a JSON using exactly: name, description, input_schema, output_schema.
 - Use short snake_case names.
-- Make schemas specific enough for downstream mapping to concrete tools, but do not require niche inputs
-  or outputs that are unnecessary for the user goal.
 - Use JSON Schema objects for input_schema and output_schema.
 - Output ONLY valid JSON. No markdown, comments, or prose.
 
@@ -73,7 +64,12 @@ Output shape:
     ]
 }}
 
-User query:
+## If no tool are needed:
+{{
+  "tools": []
+}}
+
+## User Query:
 {cleaned_query}"""
 
     def _parse_response_json(self, raw_response: str) -> dict[str, Any]:

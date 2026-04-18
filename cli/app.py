@@ -26,12 +26,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--concrete-tools-file",
-        default="agent/tests/fixtures/concrete_tools.json",
+        default="cli/config/concrete_tools.json",
         help="Path to concrete tool schemas JSON file.",
     )
     parser.add_argument(
         "--tool-impl-module",
-        default="tool_impls",
+        default="cli.config.tool_impls",
         help="Import path for tool implementations (default: tool_impls).",
     )
     parser.add_argument(
@@ -95,14 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--ifc-config-path",
-        default=None,
+        default="cli/config/ifc.json",
         help="Optional IFC config JSON file path.",
-    )
-    parser.add_argument(
-        "--use-default-ifc-config",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Whether to auto-load configuration/default.json when present.",
     )
     parser.add_argument(
         "--seed-artifacts-file",
@@ -119,11 +113,6 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         default=True,
         help="Pretty-print display output and dump JSON.",
-    )
-    parser.add_argument(
-        "--interactive",
-        action="store_true",
-        help="Start interactive mode and enter queries in a loop.",
     )
     parser.add_argument(
         "--color",
@@ -213,7 +202,6 @@ def main() -> int:
         qllm_client=qllm_client,
         embedding_model=embedding_model,
         ifc_config_path=args.ifc_config_path,
-        use_default_ifc_config=args.use_default_ifc_config,
         mode=args.mode,
         on_progress=None if args.no_step_progress else _on_progress,
     )
@@ -223,8 +211,7 @@ def main() -> int:
     if args.max_tokens is not None:
         model_kwargs["max_tokens"] = args.max_tokens
 
-    interactive_mode = args.interactive or not args.query
-    if interactive_mode:
+    if not args.query:
         while True:
             user_query = input("> ").strip()
             if not user_query:

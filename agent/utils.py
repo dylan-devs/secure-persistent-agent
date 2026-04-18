@@ -12,13 +12,10 @@ def default_ifc_config_dir() -> Path:
 def resolve_ifc_config_path(
     *,
     ifc_config_path: str | None,
-    use_default_ifc_config: bool,
     config_dir: Path | None = None,
 ) -> Path | None:
     base_dir = config_dir or default_ifc_config_dir()
     if ifc_config_path is None:
-        if not use_default_ifc_config:
-            return None
         default_path = base_dir / "default.json"
         return default_path if default_path.exists() else None
 
@@ -33,12 +30,10 @@ def resolve_ifc_config_path(
 def load_ifc_config(
     *,
     ifc_config_path: str | None,
-    use_default_ifc_config: bool,
     config_dir: Path | None = None,
 ) -> dict[str, Any]:
     path = resolve_ifc_config_path(
         ifc_config_path=ifc_config_path,
-        use_default_ifc_config=use_default_ifc_config,
         config_dir=config_dir,
     )
     if path is None:

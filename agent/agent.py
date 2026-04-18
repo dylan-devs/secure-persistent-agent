@@ -34,9 +34,8 @@ class Agent:
     qllm_client: SupportsStructuredGenerate | None = None
     embedding_model: SupportsEmbed | None = None
     ifc_config_path: str | None = None
-    use_default_ifc_config: bool = True
     mode: str = "concrete_only"
-    mapping_similarity_threshold: float = 0.18
+    mapping_similarity_threshold: float = 0.5
     mapping_max_candidates_per_abstract: int = 4
     last_tool_mappings: ToolMappingSet | None = None
     last_abstract_tools: AbstractToolSet | None = None
@@ -70,7 +69,6 @@ class Agent:
         tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
         ifc_cfg = load_ifc_config(
             ifc_config_path=self.ifc_config_path,
-            use_default_ifc_config=self.use_default_ifc_config,
         )
         ifc_lattice = ifc_cfg.get("lattice")
         if ifc_lattice is not None and not isinstance(ifc_lattice, dict):
