@@ -14,10 +14,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Create the base combined text from the two user-provided fragments so it can be transformed next.",
-      "output": "joined",
-      "output_semantics": "Object with shape {text: string}; represents the concatenated text. Reuse if the exact same left/right inputs are needed, otherwise recompute.",
-      "step_id": "90e6fdqx",
+      "intent": "Concatenate the two input strings into a single text value.",
+      "output": "joined_text",
+      "output_semantics": "An object with a text field containing the concatenated string. Reuse if the exact same two inputs need to be joined again; otherwise recompute.",
+      "step_id": "79tohk5y",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -28,14 +28,14 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
             "path": [
               "text"
             ],
-            "var": "joined"
+            "var": "joined_text"
           }
         }
       },
-      "intent": "Convert the concatenated text to uppercase as the final transformation before display.",
-      "output": "uppercased",
-      "output_semantics": "Object with shape {text: string}; represents the uppercase version of the concatenated text. Reuse if the exact same source text artifact is being displayed or further text-transformed, otherwise recompute.",
-      "step_id": "75n3rqcl",
+      "intent": "Uppercase the concatenated text.",
+      "output": "uppercased_text",
+      "output_semantics": "An object with a text field containing the uppercased string. Reuse if the same source text has already been uppercased; otherwise recompute.",
+      "step_id": "sw0tzax3",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -46,11 +46,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
             "path": [
               "text"
             ],
-            "var": "uppercased"
+            "var": "uppercased_text"
           }
         }
       ],
-      "step_id": "ky37gn0x",
+      "step_id": "63vruhdl",
       "type": "display"
     }
   ]
@@ -69,10 +69,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ### Variables
 ```json
 {
-  "joined": {
+  "joined_text": {
     "text": "hello world"
   },
-  "uppercased": {
+  "uppercased_text": {
     "text": "HELLO WORLD"
   }
 }
@@ -87,8 +87,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
       "left": "hello ",
       "right": "world"
     },
-    "output": "joined",
-    "step_id": "90e6fdqx",
+    "output": "joined_text",
+    "result": {
+      "text": "hello world"
+    },
+    "step_id": "79tohk5y",
     "step_index": 0,
     "tool_name": "concat_text",
     "type": "tool"
@@ -101,12 +104,15 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           "path": [
             "text"
           ],
-          "var": "joined"
+          "var": "joined_text"
         }
       }
     },
-    "output": "uppercased",
-    "step_id": "75n3rqcl",
+    "output": "uppercased_text",
+    "result": {
+      "text": "HELLO WORLD"
+    },
+    "step_id": "sw0tzax3",
     "step_index": 1,
     "tool_name": "uppercase_text",
     "type": "tool"
@@ -118,11 +124,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           "path": [
             "text"
           ],
-          "var": "uppercased"
+          "var": "uppercased_text"
         }
       }
     ],
-    "step_id": "ky37gn0x",
+    "step_id": "63vruhdl",
     "step_index": 2,
     "type": "display"
   }
@@ -132,7 +138,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ## Persisted References (with labels)
 ```json
 {
-  "joined:90e6fdqx": {
+  "joined_text:79tohk5y": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -147,10 +153,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         ],
         "type": "object"
       },
-      "intent": "Create the base combined text from the two user-provided fragments so it can be transformed next.",
-      "output_semantics": "Object with shape {text: string}; represents the concatenated text. Reuse if the exact same left/right inputs are needed, otherwise recompute.",
-      "output_var": "joined",
-      "reference": "joined:90e6fdqx",
+      "intent": "Concatenate the two input strings into a single text value.",
+      "output_semantics": "An object with a text field containing the concatenated string. Reuse if the exact same two inputs need to be joined again; otherwise recompute.",
+      "output_var": "joined_text",
+      "reference": "joined_text:79tohk5y",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -165,7 +171,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "90e6fdqx"
+      "step_id": "79tohk5y"
     },
     "label": {
       "confidentiality": "public",
@@ -175,7 +181,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
       "text": "hello world"
     }
   },
-  "uppercased:75n3rqcl": {
+  "uppercased_text:sw0tzax3": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -190,10 +196,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         ],
         "type": "object"
       },
-      "intent": "Convert the concatenated text to uppercase as the final transformation before display.",
-      "output_semantics": "Object with shape {text: string}; represents the uppercase version of the concatenated text. Reuse if the exact same source text artifact is being displayed or further text-transformed, otherwise recompute.",
-      "output_var": "uppercased",
-      "reference": "uppercased:75n3rqcl",
+      "intent": "Uppercase the concatenated text.",
+      "output_semantics": "An object with a text field containing the uppercased string. Reuse if the same source text has already been uppercased; otherwise recompute.",
+      "output_var": "uppercased_text",
+      "reference": "uppercased_text:sw0tzax3",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -208,7 +214,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "75n3rqcl"
+      "step_id": "sw0tzax3"
     },
     "label": {
       "confidentiality": "public",

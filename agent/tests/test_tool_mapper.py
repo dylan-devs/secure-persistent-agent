@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper, ToolMappingSet
-from agent.abstract_tools import AbstractToolSet
+from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
+from agent.abstract_tools import ToolSet
 
 
 @dataclass
@@ -32,8 +32,8 @@ class _FakeEmbeddingModel:
         return self.vectors
 
 
-def _abstract_tools() -> AbstractToolSet:
-    return AbstractToolSet.from_dict(
+def _abstract_tools() -> ToolSet:
+    return ToolSet.from_dict(
         {
             "tools": [
                 {
@@ -57,8 +57,8 @@ def _abstract_tools() -> AbstractToolSet:
     )
 
 
-def _concrete_tools() -> ConcreteToolSet:
-    return ConcreteToolSet.from_dict(
+def _concrete_tools() -> ToolSet:
+    return ToolSet.from_dict(
         {
             "tools": [
                 {
@@ -112,6 +112,8 @@ def test_tool_mapper_pairwise_success_and_runtime_registry() -> None:
     runtime_registry = mapping_set.as_runtime_registry()
     assert runtime_registry["lookup_profile"]["concrete_tool"] == "fetch_profile"
     assert "def input_mapping" in runtime_registry["lookup_profile"]["input_mapping"]
+    assert "abstract_input_schema" not in runtime_registry["lookup_profile"]
+    assert "abstract_output_schema" not in runtime_registry["lookup_profile"]
     assert mapping_set.candidates[0].status == "success"
     assert mapping_set.mappings[0].similarity == pytest.approx(1.0)
     assert mapping_set.candidates[0].similarity == pytest.approx(1.0)

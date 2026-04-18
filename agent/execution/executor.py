@@ -23,7 +23,10 @@ class AgentExecutor:
     tools: dict[str, ToolCallable]
     persistence: InMemoryPersistence
     qllm_client: SupportsStructuredGenerate | None = None
+    tool_input_schemas: dict[str, dict[str, Any]] | None = None
     tool_output_schemas: dict[str, dict[str, Any]] | None = None
+    abstract_tool_input_schemas: dict[str, dict[str, Any]] | None = None
+    abstract_tool_output_schemas: dict[str, dict[str, Any]] | None = None
     ifc_lattice: dict[str, dict[str, Any]] | None = None
     ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
     ifc_query_label: dict[str, str] | None = None
@@ -32,7 +35,10 @@ class AgentExecutor:
     last_runtime_result: DSLRuntimeResult | None = None
 
     def __post_init__(self) -> None:
+        self.tool_input_schemas = dict(self.tool_input_schemas or {})
         self.tool_output_schemas = dict(self.tool_output_schemas or {})
+        self.abstract_tool_input_schemas = dict(self.abstract_tool_input_schemas or {})
+        self.abstract_tool_output_schemas = dict(self.abstract_tool_output_schemas or {})
         self.ifc_lattice = copy.deepcopy(self.ifc_lattice or self._default_ifc_lattice())
         self.ifc_tool_policies = copy.deepcopy(self.ifc_tool_policies or self._default_ifc_tool_policies())
         self.ifc_query_label = dict(self.ifc_query_label or {"confidentiality": "public", "integrity": "trusted"})
@@ -61,7 +67,12 @@ class AgentExecutor:
             "lattice": self.ifc_lattice,
             "tool_policies": self.ifc_tool_policies,
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
+            "concrete_tool_input_schemas": self.tool_input_schemas,
+            "concrete_tool_output_schemas": self.tool_output_schemas,
+            # Backwards-compatible alias while DSL config contracts transition.
             "tool_output_schemas": self.tool_output_schemas,
+            "abstract_tool_input_schemas": self.abstract_tool_input_schemas,
+            "abstract_tool_output_schemas": self.abstract_tool_output_schemas,
             "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
             "references": self.persistence.to_reference_payload(),
             "planning_mode": self.planning_mode,

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent.abstract_concrete_mapping import ConcreteToolSet
+from agent.abstract_tools import ToolSet
 
 
 def load_json_object(path: str) -> dict[str, Any]:
@@ -20,9 +20,9 @@ def load_json_object(path: str) -> dict[str, Any]:
     return raw
 
 
-def load_concrete_tool_set(path: str) -> ConcreteToolSet:
+def load_concrete_tool_set(path: str) -> ToolSet:
     """Load concrete tool schemas from a JSON file."""
-    return ConcreteToolSet.from_dict(load_json_object(path))
+    return ToolSet.from_dict(load_json_object(path))
 
 
 def load_tool_module(*, module_name: str, module_file: str | None) -> Any:
@@ -42,7 +42,7 @@ def load_tool_module(*, module_name: str, module_file: str | None) -> Any:
 
 def load_tool_implementations(
     *,
-    concrete_tools: ConcreteToolSet,
+    concrete_tools: ToolSet,
     module_name: str,
     module_file: str | None,
 ) -> dict[str, Any]:

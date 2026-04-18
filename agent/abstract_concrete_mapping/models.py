@@ -3,69 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from agent.abstract_tools import AbstractToolSet, JsonSchemaObject
-
-
-@dataclass(frozen=True)
-class ConcreteToolSchema:
-    """Concrete executable tool schema available at runtime."""
-
-    name: str
-    description: str
-    input_schema: JsonSchemaObject
-    output_schema: JsonSchemaObject
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ConcreteToolSchema":
-        name = str(data.get("name", "")).strip()
-        description = str(data.get("description", "")).strip()
-        if not name:
-            raise ValueError("concrete tool name must not be empty")
-        if not description:
-            raise ValueError(f"concrete tool description must not be empty for '{name}'")
-
-        return cls(
-            name=name,
-            description=description,
-            input_schema=JsonSchemaObject.from_dict(
-                data.get("input_schema", {}),
-                field_name=f"concrete input_schema for '{name}'",
-            ),
-            output_schema=JsonSchemaObject.from_dict(
-                data.get("output_schema", {}),
-                field_name=f"concrete output_schema for '{name}'",
-            ),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "description": self.description,
-            "input_schema": self.input_schema.to_dict(),
-            "output_schema": self.output_schema.to_dict(),
-        }
-
-
-@dataclass(frozen=True)
-class ConcreteToolSet:
-    """Container for available concrete tool schemas."""
-
-    tools: list[ConcreteToolSchema]
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ConcreteToolSet":
-        raw_tools = data.get("tools", [])
-        if not isinstance(raw_tools, list):
-            raise ValueError("concrete tools must be a list")
-        if not raw_tools:
-            raise ValueError("concrete tools must contain at least one tool schema")
-
-        tools = [ConcreteToolSchema.from_dict(item) for item in raw_tools]
-        return cls(tools=tools)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"tools": [tool.to_dict() for tool in self.tools]}
-
+from agent.abstract_tools import ToolSchema, ToolSet
 
 @dataclass(frozen=True)
 class ToolMappingCandidate:
@@ -147,8 +85,6 @@ class ToolMapping:
     output_mapping_code: str
     similarity: float
     rationale: str
-    abstract_input_schema: dict[str, Any]
-    abstract_output_schema: dict[str, Any]
 
     @classmethod
     def from_dict(
@@ -156,20 +92,12 @@ class ToolMapping:
         data: dict[str, Any],
         *,
         similarity: float | None = None,
-        abstract_input_schema: dict[str, Any] | None = None,
-        abstract_output_schema: dict[str, Any] | None = None,
     ) -> "ToolMapping":
         abstract_tool = str(data.get("abstract_tool", "")).strip()
         concrete_tool = str(data.get("concrete_tool", "")).strip()
         input_mapping_code = str(data.get("input_mapping", "")).strip()
         output_mapping_code = str(data.get("output_mapping", "")).strip()
         rationale = str(data.get("rationale", "")).strip()
-        embedded_input_schema = data.get("abstract_input_schema")
-        embedded_output_schema = data.get("abstract_output_schema")
-        if abstract_input_schema is None and isinstance(embedded_input_schema, dict):
-            abstract_input_schema = embedded_input_schema
-        if abstract_output_schema is None and isinstance(embedded_output_schema, dict):
-            abstract_output_schema = embedded_output_schema
 
         if not abstract_tool:
             raise ValueError("mapping.abstract_tool must not be empty")
@@ -190,8 +118,6 @@ class ToolMapping:
             input_mapping_code=input_mapping_code,
             output_mapping_code=output_mapping_code,
             similarity=resolved_similarity,
-            abstract_input_schema=dict(abstract_input_schema or {}),
-            abstract_output_schema=dict(abstract_output_schema or {}),
             rationale=rationale,
         )
 
@@ -202,8 +128,6 @@ class ToolMapping:
             "input_mapping": self.input_mapping_code,
             "output_mapping": self.output_mapping_code,
             "similarity": self.similarity,
-            "abstract_input_schema": self.abstract_input_schema,
-            "abstract_output_schema": self.abstract_output_schema,
             "rationale": self.rationale,
         }
 
@@ -220,7 +144,7 @@ class ToolMappingSet:
         cls,
         data: dict[str, Any],
         *,
-        expected_abstract_tools: AbstractToolSet | None = None,
+        expected_abstract_tools: ToolSet | None = None,
     ) -> "ToolMappingSet":
         raw_mappings = data.get("mappings", [])
         raw_candidates = data.get("candidates", data.get("pairwise", []))
@@ -240,24 +164,13 @@ class ToolMappingSet:
             if missing:
                 missing_str = ", ".join(sorted(missing))
                 raise ValueError(f"missing mappings for abstract tools: {missing_str}")
+            unexpected = mapped_names - expected_names
+            if unexpected:
+                unexpected_str = ", ".join(sorted(unexpected))
+                raise ValueError(f"unexpected mappings for unknown abstract tools: {unexpected_str}")
             for mapping in mappings:
-                schema = tool_schemas[mapping.abstract_tool]
-                if not mapping.abstract_input_schema:
-                    raise ValueError(
-                        f"mapping for '{mapping.abstract_tool}' missing abstract_input_schema"
-                    )
-                if not mapping.abstract_output_schema:
-                    raise ValueError(
-                        f"mapping for '{mapping.abstract_tool}' missing abstract_output_schema"
-                    )
-                if mapping.abstract_input_schema != schema.input_schema.to_dict():
-                    raise ValueError(
-                        f"mapping for '{mapping.abstract_tool}' has inconsistent abstract_input_schema"
-                    )
-                if mapping.abstract_output_schema != schema.output_schema.to_dict():
-                    raise ValueError(
-                        f"mapping for '{mapping.abstract_tool}' has inconsistent abstract_output_schema"
-                    )
+                if mapping.abstract_tool not in tool_schemas:
+                    raise ValueError(f"mapping for unknown abstract tool '{mapping.abstract_tool}'")
 
         return cls(mappings=mappings, candidates=candidates)
 
@@ -274,8 +187,6 @@ class ToolMappingSet:
                 "concrete_tool": mapping.concrete_tool,
                 "input_mapping": mapping.input_mapping_code,
                 "output_mapping": mapping.output_mapping_code,
-                "abstract_input_schema": mapping.abstract_input_schema,
-                "abstract_output_schema": mapping.abstract_output_schema,
                 "rationale": mapping.rationale,
                 "similarity": mapping.similarity,
             }

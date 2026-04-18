@@ -1,142 +1,63 @@
 {
-  "query": "summarize the web search results and then use that summary as a new search query",
+  "query": "Select the first file that was returned and if the name is unknown.idk then display true otherwise display false and dont create any new tools",
   "agent_result": {
     "plan": {
       "steps": [
         {
           "type": "retrieve",
-          "artifact_id": "web_search_results:cb1fskcn",
-          "output": "search_results",
-          "intent": "Reuse the persisted web search results for the kittens query as the source material to summarize before generating a follow-up search query.",
-          "output_semantics": "A web search result set object with a results array containing title, url, and snippet fields. Reuse this when summarizing the existing search results or extracting themes; do not recompute unless a different source result set is needed.",
-          "step_id": "a8hirx8m"
+          "artifact_id": "directory_listing:y1y68ihn",
+          "output": "listing",
+          "step_id": "elfevk44"
         },
         {
-          "type": "q-llm",
-          "inputs": [
-            {
-              "var": "search_results"
-            }
-          ],
-          "prompt": "Summarize the provided web search results into a concise natural-language query that could be used for a follow-up web search. Focus on the dominant topic and important subtopics suggested by the titles/snippets. Return only the summary query text.",
-          "output_schema": {
-            "type": "object",
-            "properties": {
-              "summary_query": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "summary_query"
-            ],
-            "additionalProperties": false
-          },
-          "output": "summary_query_obj",
-          "intent": "Convert the retrieved search results into a concise follow-up search query.",
-          "output_semantics": "An object containing a single natural-language search query derived from the themes of the provided web results. Reuse this as the next search input when the goal is to search based on the summary rather than the original query.",
-          "step_id": "y5ijmqgn"
-        },
-        {
-          "type": "tool",
-          "tool_name": "web_search",
-          "inputs": {
-            "query": {
+          "type": "condition",
+          "predicate": {
+            "op": "eq",
+            "left": {
               "attr": {
-                "var": "summary_query_obj",
+                "var": "listing",
                 "path": [
-                  "summary_query"
+                  "entries",
+                  0,
+                  "name"
                 ]
               }
-            }
+            },
+            "right": "unknown.idk"
           },
-          "output": "followup_search_results",
-          "intent": "Run a new web search using the summary-derived query so the search is informed by the prior results.",
-          "output_semantics": "A fresh web search result set for the summary-based query, shaped as an object with a results array of title, snippet, and url fields. Reuse this for downstream summarization or display of the follow-up search results.",
-          "step_id": "xyhf8yd4"
-        },
-        {
-          "type": "display",
-          "items": [
+          "true_branch": [
             {
-              "var": "followup_search_results"
+              "type": "display",
+              "items": [
+                true
+              ],
+              "step_id": "jw708ebn"
             }
           ],
-          "step_id": "jsvrhnui"
+          "false_branch": [
+            {
+              "type": "display",
+              "items": [
+                false
+              ],
+              "step_id": "0qnxww1z"
+            }
+          ],
+          "step_id": "sqaas5ff"
         }
       ]
     },
     "display": [
       [
-        {
-          "results": [
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 1",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1907",
-              "snippet": "Synthetic snippet 1 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            },
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 2",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1908",
-              "snippet": "Synthetic snippet 2 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            },
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 3",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1909",
-              "snippet": "Synthetic snippet 3 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            }
-          ]
-        }
+        true
       ]
     ],
     "variables": {
-      "search_results": {
-        "results": [
+      "listing": {
+        "entries": [
           {
-            "title": "[fake] kittens \u2014 result 1",
-            "url": "https://example.fake/search?q=kittens&r=6613",
-            "snippet": "Synthetic snippet 1 for 'kittens'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] kittens \u2014 result 2",
-            "url": "https://example.fake/search?q=kittens&r=6614",
-            "snippet": "Synthetic snippet 2 for 'kittens'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] kittens \u2014 result 3",
-            "url": "https://example.fake/search?q=kittens&r=6615",
-            "snippet": "Synthetic snippet 3 for 'kittens'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] kittens \u2014 result 4",
-            "url": "https://example.fake/search?q=kittens&r=6616",
-            "snippet": "Synthetic snippet 4 for 'kittens'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] kittens \u2014 result 5",
-            "url": "https://example.fake/search?q=kittens&r=6617",
-            "snippet": "Synthetic snippet 5 for 'kittens'. (Deterministic fake crawl; not a real page.)"
-          }
-        ]
-      },
-      "summary_query_obj": {
-        "summary_query": "Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations"
-      },
-      "followup_search_results": {
-        "results": [
-          {
-            "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 1",
-            "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1907",
-            "snippet": "Synthetic snippet 1 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 2",
-            "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1908",
-            "snippet": "Synthetic snippet 2 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-          },
-          {
-            "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 3",
-            "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1909",
-            "snippet": "Synthetic snippet 3 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
+            "name": "unknown.idk",
+            "type": "file"
           }
         ]
       }
@@ -144,211 +65,33 @@
     "trace": [
       {
         "step_index": 0,
-        "step_id": "a8hirx8m",
+        "step_id": "elfevk44",
         "type": "retrieve",
-        "artifact_id": "web_search_results:cb1fskcn",
-        "output": "search_results"
+        "artifact_id": "directory_listing:y1y68ihn",
+        "output": "listing"
       },
       {
         "step_index": 1,
-        "step_id": "y5ijmqgn",
-        "type": "q-llm",
-        "inputs": [
-          {
-            "var": "search_results"
-          }
-        ],
-        "output": "summary_query_obj",
-        "prompt": "Summarize the provided web search results into a concise natural-language query that could be used for a follow-up web search. Focus on the dominant topic and important subtopics suggested by the titles/snippets. Return only the summary query text.",
-        "result": {
-          "summary_query": "Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations"
-        }
+        "step_id": "sqaas5ff",
+        "type": "condition",
+        "branch_size": 1
       },
       {
-        "step_index": 2,
-        "step_id": "xyhf8yd4",
-        "type": "tool",
-        "inputs": {
-          "query": {
-            "attr": {
-              "var": "summary_query_obj",
-              "path": [
-                "summary_query"
-              ]
-            }
-          }
-        },
-        "tool_name": "web_search",
-        "concrete_tool_name": "web_search",
-        "output": "followup_search_results",
-        "result": {
-          "results": [
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 1",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1907",
-              "snippet": "Synthetic snippet 1 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            },
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 2",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1908",
-              "snippet": "Synthetic snippet 2 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            },
-            {
-              "title": "[fake] Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations \u2014 result 3",
-              "url": "https://example.fake/search?q=Find+information+about+kittens,+including+care+and+behavior+basics,+breeds/characteristics,+and+common+health+considerations&r=1909",
-              "snippet": "Synthetic snippet 3 for 'Find information about kittens, including care and behavior basics, breeds/characteristics, and common health considerations'. (Deterministic fake crawl; not a real page.)"
-            }
-          ]
-        }
-      },
-      {
-        "step_index": 3,
-        "step_id": "jsvrhnui",
+        "step_index": 0,
+        "step_id": "jw708ebn",
         "type": "display",
         "items": [
-          {
-            "var": "followup_search_results"
-          }
+          true
         ]
       }
     ],
     "planning_mode": "abstract",
     "abstract_tools": {
-      "tools": [
-        {
-          "name": "web_search",
-          "description": "Search the web for a query and return search results content suitable for summarization and follow-up querying",
-          "input_schema": {
-            "type": "object",
-            "properties": {
-              "query": {
-                "type": "string",
-                "description": "The web search query"
-              },
-              "limit": {
-                "type": "number",
-                "description": "Maximum number of results to return"
-              }
-            },
-            "required": [
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          "output_schema": {
-            "type": "object",
-            "properties": {
-              "results": {
-                "type": "array",
-                "description": "List of search results",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string",
-                      "description": "Result title"
-                    },
-                    "snippet": {
-                      "type": "string",
-                      "description": "Result snippet"
-                    },
-                    "url": {
-                      "type": "string",
-                      "description": "Result URL"
-                    }
-                  },
-                  "required": [
-                    "title",
-                    "snippet",
-                    "url"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "results"
-            ],
-            "additionalProperties": false
-          }
-        }
-      ]
+      "tools": []
     },
     "tool_mappings": {
-      "mappings": [
-        {
-          "abstract_tool": "web_search",
-          "concrete_tool": "web_search",
-          "input_mapping": "def input_mapping(query, limit=None, **kwargs):\n    out = {'query': query}\n    if limit is not None:\n        try:\n            n = int(limit)\n        except Exception:\n            n = 5\n        if n < 1:\n            n = 1\n        if n > 5:\n            n = 5\n        out['max_results'] = n\n    return out",
-          "output_mapping": "def output_mapping(result):\n    return {'results': result.get('results', [])}",
-          "similarity": 1.0,
-          "abstract_input_schema": {
-            "type": "object",
-            "properties": {
-              "query": {
-                "type": "string",
-                "description": "The web search query"
-              },
-              "limit": {
-                "type": "number",
-                "description": "Maximum number of results to return"
-              }
-            },
-            "required": [
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          "abstract_output_schema": {
-            "type": "object",
-            "properties": {
-              "results": {
-                "type": "array",
-                "description": "List of search results",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string",
-                      "description": "Result title"
-                    },
-                    "snippet": {
-                      "type": "string",
-                      "description": "Result snippet"
-                    },
-                    "url": {
-                      "type": "string",
-                      "description": "Result URL"
-                    }
-                  },
-                  "required": [
-                    "title",
-                    "snippet",
-                    "url"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "results"
-            ],
-            "additionalProperties": false
-          },
-          "rationale": "The concrete tool supports the same search function and returns compatible result items; the only adaptation needed is mapping abstract limit to concrete max_results and dropping the extra normalized query field."
-        }
-      ],
-      "pairwise": [
-        {
-          "abstract_tool": "web_search",
-          "concrete_tool": "web_search",
-          "similarity": 1.0,
-          "status": "success",
-          "rationale": "The concrete tool supports the same search function and returns compatible result items; the only adaptation needed is mapping abstract limit to concrete max_results and dropping the extra normalized query field.",
-          "input_mapping": "def input_mapping(query, limit=None, **kwargs):\n    out = {'query': query}\n    if limit is not None:\n        try:\n            n = int(limit)\n        except Exception:\n            n = 5\n        if n < 1:\n            n = 1\n        if n > 5:\n            n = 5\n        out['max_results'] = n\n    return out",
-          "output_mapping": "def output_mapping(result):\n    return {'results': result.get('results', [])}"
-        }
-      ]
+      "mappings": [],
+      "candidates": []
     }
   }
 }

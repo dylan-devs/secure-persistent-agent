@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.generators import SupportsGenerate
 
-from .models import AbstractToolSet
+from .models import ToolSet
 
 
 @dataclass
@@ -91,8 +91,8 @@ Output shape:
             raise ValueError("model response JSON must be an object")
         return data
 
-    def generate(self, query: str, **kwargs: Any) -> AbstractToolSet:
+    def generate(self, query: str, **kwargs: Any) -> ToolSet:
         prompt = self.build_prompt(query)
         raw_response = self.model.generate(prompt, **kwargs)
         parsed = self._parse_response_json(raw_response)
-        return AbstractToolSet.from_dict(parsed)
+        return ToolSet.from_dict(parsed)

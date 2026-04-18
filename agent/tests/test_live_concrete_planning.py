@@ -9,16 +9,16 @@ from typing import Any
 import pytest
 
 from agent import Agent
-from agent.abstract_concrete_mapping import ConcreteToolSet
+from agent.abstract_tools import ToolSet
 from agent.generators import create_generator
 
 from .live_report_helpers import LiveQueryReportBlock, write_live_planner_run_report
 from .tool_impls import concat_text, uppercase_text
 
 
-def _load_concrete_tools() -> ConcreteToolSet:
+def _load_concrete_tools() -> ToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools.json"
-    return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
+    return ToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
 
 
 def _iter_plan_steps(steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:

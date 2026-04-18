@@ -248,6 +248,16 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
         tools={"fetch_profile": _fetch_profile},
         persistence=InMemoryPersistence(),
         planning_mode="abstract",
+        abstract_tool_output_schemas={
+            "lookup_profile": {
+                "type": "object",
+                "properties": {
+                    "full_name": {"type": "string"},
+                    "is_adult": {"type": "boolean"},
+                },
+                "required": ["full_name", "is_adult"],
+            }
+        },
         tool_mapping_registry={
             "lookup_profile": {
                 "concrete_tool": "fetch_profile",
@@ -263,14 +273,6 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
                     "    age = int(age_match.group(1)) if age_match else 0\n"
                     "    return {'full_name': name_part, 'is_adult': age >= 18}\n"
                 ),
-                "abstract_output_schema": {
-                    "type": "object",
-                    "properties": {
-                        "full_name": {"type": "string"},
-                        "is_adult": {"type": "boolean"},
-                    },
-                    "required": ["full_name", "is_adult"],
-                },
             }
         },
     )

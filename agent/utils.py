@@ -5,36 +5,26 @@ from pathlib import Path
 from typing import Any
 
 
-def default_ifc_config_dir() -> Path:
-    return Path(__file__).resolve().parent / "configuration"
-
 
 def resolve_ifc_config_path(
     *,
     ifc_config_path: str | None,
-    config_dir: Path | None = None,
 ) -> Path | None:
-    base_dir = config_dir or default_ifc_config_dir()
-    if ifc_config_path is None:
-        default_path = base_dir / "default.json"
-        return default_path if default_path.exists() else None
-
-    requested = Path(ifc_config_path)
-    if requested.is_absolute():
-        return requested
-    if requested.exists():
-        return requested
-    return base_dir / requested
+    if ifc_config_path is not None:
+        requested = Path(ifc_config_path)
+        if requested.is_absolute():
+            return requested
+        if requested.exists():
+            return requested
+    return None
 
 
 def load_ifc_config(
     *,
     ifc_config_path: str | None,
-    config_dir: Path | None = None,
 ) -> dict[str, Any]:
     path = resolve_ifc_config_path(
         ifc_config_path=ifc_config_path,
-        config_dir=config_dir,
     )
     if path is None:
         return {}

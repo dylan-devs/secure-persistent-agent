@@ -5,11 +5,11 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from agent.abstract_tools import AbstractToolSet
+from agent.abstract_tools import ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate
 from agent.planner import DSLPlan
 
-from .models import ConcreteToolSet, ToolMapping, ToolMappingCandidate, ToolMappingSet
+from .models import ToolMapping, ToolMappingCandidate, ToolMappingSet
 
 
 @dataclass
@@ -119,8 +119,8 @@ Concrete tool:
     def generate(
         self,
         query: str,
-        abstract_tools: AbstractToolSet,
-        concrete_tools: ConcreteToolSet,
+        abstract_tools: ToolSet,
+        concrete_tools: ToolSet,
         *,
         plan: DSLPlan | None = None,
         **kwargs: Any,
@@ -133,7 +133,6 @@ Concrete tool:
                 {"mappings": [], "candidates": []},
                 expected_abstract_tools=abstract_tools,
             )
-        schema_by_abstract = {row["name"]: row for row in abstract_rows}
         embedding_vectors_by_name: dict[str, list[float]] = {}
 
         similarity_texts = [self._similarity_text(row) for row in [*abstract_rows, *concrete_rows]]
@@ -195,7 +194,6 @@ Concrete tool:
                     )
                     continue
 
-                abstract_schema = schema_by_abstract[abstract_name]
                 candidate = ToolMapping.from_dict(
                     {
                         "abstract_tool": pairwise.abstract_tool,
@@ -205,8 +203,6 @@ Concrete tool:
                         "rationale": pairwise.rationale or "pairwise mapping succeeded",
                     },
                     similarity=similarity,
-                    abstract_input_schema=abstract_schema["input_schema"],
-                    abstract_output_schema=abstract_schema["output_schema"],
                 )
                 if best_success is None:
                     best_success = candidate

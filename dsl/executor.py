@@ -105,7 +105,10 @@ class PlanExecutor:
     registry: ToolRegistry
     references: ReferenceStore
     qllm: QuarantineLLM
-    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concrete_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concrete_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    abstract_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    abstract_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] = field(default_factory=dict)
 
@@ -237,9 +240,14 @@ class PlanExecutor:
                     abstract_result = self._map_tool_output(mapping=mapping, concrete_result=concrete_result)
                     variables[output] = abstract_result
                     artifact_id = f"{output}:{step_id or 'unknown'}"
-                    raw_schema = self.tool_output_schemas.get(concrete_tool_name, {})
-                    schema = raw_schema if isinstance(raw_schema, dict) else {}
-                    abstract_schema = mapping.get("abstract_output_schema", schema) if isinstance(mapping, dict) else schema
+                    raw_concrete_schema = self.concrete_tool_output_schemas.get(concrete_tool_name, {})
+                    concrete_schema = raw_concrete_schema if isinstance(raw_concrete_schema, dict) else {}
+                    raw_abstract_schema = self.abstract_tool_output_schemas.get(abstract_tool_name, {})
+                    abstract_schema = (
+                        raw_abstract_schema
+                        if isinstance(raw_abstract_schema, dict) and raw_abstract_schema
+                        else concrete_schema
+                    )
                     persisted_artifacts.append(
                         {
                             "output_var": output,
@@ -250,8 +258,8 @@ class PlanExecutor:
                                 "output_var": output,
                                 "intent": str(step.get("intent", "")).strip(),
                                 "output_semantics": str(step.get("output_semantics", "")).strip(),
-                                "schema": abstract_schema if isinstance(abstract_schema, dict) else schema,
-                                "concrete_schema": schema,
+                                "schema": abstract_schema if isinstance(abstract_schema, dict) else concrete_schema,
+                                "concrete_schema": concrete_schema,
                                 "reference": artifact_id,
                             },
                         }

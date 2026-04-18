@@ -101,7 +101,10 @@ class DSLRuntime:
             registry=registry,
             references=references,
             qllm=QuarantineLLM(client=self.qllm_client, config=runtime_cfg.qllm),
-            tool_output_schemas=runtime_cfg.tool_output_schemas,
+            concrete_tool_input_schemas=runtime_cfg.concrete_tool_input_schemas,
+            concrete_tool_output_schemas=runtime_cfg.concrete_tool_output_schemas,
+            abstract_tool_input_schemas=runtime_cfg.abstract_tool_input_schemas,
+            abstract_tool_output_schemas=runtime_cfg.abstract_tool_output_schemas,
             planning_mode=runtime_cfg.planning_mode,
             tool_mapping_registry=runtime_cfg.tool_mapping_registry,
         )

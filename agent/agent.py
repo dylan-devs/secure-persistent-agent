@@ -12,10 +12,10 @@ AGENT_PROGRESS_EXECUTION_START = "execution_start"
 AGENT_PROGRESS_EXECUTION_DONE = "execution_done"
 AGENT_PROGRESS_EXECUTION_IFC_BLOCKED = "execution_ifc_blocked"
 
-from agent.abstract_concrete_mapping import ConcreteToolSet, ToolMapper, ToolMappingSet
-from agent.abstract_tools import AbstractToolGenerator, AbstractToolSet
+from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
+from agent.abstract_tools import AbstractToolGenerator, ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
-from agent.planner import ConcretePlanner, DSLPlan, DSLPlanner
+from agent.planner import DSLPlan, DSLPlanner
 from dsl.errors import IFCVerificationError
 from dsl.types import DSLRuntimeResult
 
@@ -28,7 +28,7 @@ class Agent:
     """Planning agent supporting concrete and abstract planning modes."""
 
     model: SupportsGenerate
-    concrete_tools: ConcreteToolSet
+    concrete_tools: ToolSet
     tool_implementations: dict[str, Any]
     persistence: InMemoryPersistence = field(default_factory=InMemoryPersistence)
     qllm_client: SupportsStructuredGenerate | None = None
@@ -38,7 +38,9 @@ class Agent:
     mapping_similarity_threshold: float = 0.5
     mapping_max_candidates_per_abstract: int = 4
     last_tool_mappings: ToolMappingSet | None = None
-    last_abstract_tools: AbstractToolSet | None = None
+    last_abstract_tools: ToolSet | None = None
+    last_abstract_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    last_abstract_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     on_progress: Callable[[str, dict[str, Any]], None] | None = None
 
     def __post_init__(self) -> None:
@@ -57,15 +59,15 @@ class Agent:
         if self.mode == "abstract" and embedding_model is None:
             raise ValueError("embedding_model is required when mode='abstract'")
 
-        self._planner = ConcretePlanner(model=self.model)
+        self._planner = DSLPlanner(model=self.model)
         self._abstract_tool_generator = AbstractToolGenerator(model=self.model)
-        self._abstract_planner = DSLPlanner(model=self.model)
         self._tool_mapper = ToolMapper(
             model=self.model,
             embedding_model=embedding_model,
             similarity_threshold=self.mapping_similarity_threshold,
             max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
         )
+        tool_input_schemas = {tool.name: tool.input_schema.to_dict() for tool in self.concrete_tools.tools}
         tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
         ifc_cfg = load_ifc_config(
             ifc_config_path=self.ifc_config_path,
@@ -83,6 +85,7 @@ class Agent:
             tools=self.tool_implementations,
             persistence=self.persistence,
             qllm_client=self.qllm_client,
+            tool_input_schemas=tool_input_schemas,
             tool_output_schemas=tool_output_schemas,
             ifc_lattice=ifc_lattice,
             ifc_tool_policies=ifc_tool_policies,
@@ -94,7 +97,7 @@ class Agent:
         if self.mode == "concrete_only":
             dsl_plan = self._planner.generate(
                 query=query,
-                concrete_tools=self.concrete_tools,
+                tools=self.concrete_tools,
                 persisted_artifacts=self.persistence.artifacts_for_planner(),
                 **kwargs,
             )
@@ -102,6 +105,12 @@ class Agent:
                 self.on_progress(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": dsl_plan.to_dict()})
             return dsl_plan
         abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        self.last_abstract_input_schemas = {
+            tool.name: tool.input_schema.to_dict() for tool in abstract_tools.tools
+        }
+        self.last_abstract_output_schemas = {
+            tool.name: tool.output_schema.to_dict() for tool in abstract_tools.tools
+        }
         if self.on_progress:
             self.on_progress(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": abstract_tools.to_dict()})
         mappings = self._tool_mapper.generate(
@@ -115,9 +124,9 @@ class Agent:
         self.last_tool_mappings = mappings
         if self.on_progress:
             self.on_progress(AGENT_PROGRESS_TOOL_MAPPINGS, {"tool_mappings": mappings.to_dict()})
-        dsl_plan = self._abstract_planner.generate(
+        dsl_plan = self._planner.generate(
             query=query,
-            abstract_tools=abstract_tools,
+            tools=abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             **kwargs,
         )
@@ -131,6 +140,8 @@ class Agent:
             self._executor.tool_mapping_registry = (
                 self.last_tool_mappings.as_runtime_registry() if self.last_tool_mappings else {}
             )
+            self._executor.abstract_tool_input_schemas = dict(self.last_abstract_input_schemas)
+            self._executor.abstract_tool_output_schemas = dict(self.last_abstract_output_schemas)
         if self.on_progress:
             self.on_progress(
                 AGENT_PROGRESS_EXECUTION_START,

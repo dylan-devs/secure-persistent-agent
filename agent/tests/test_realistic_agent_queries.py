@@ -7,15 +7,15 @@ from typing import Any
 import pytest
 
 from agent import Agent
-from agent.abstract_concrete_mapping import ConcreteToolSet
+from agent.abstract_tools import ToolSet
 from dsl.errors import IFCVerificationError
 
 from .tool_impls_realistic import classify_priority, draft_customer_update, redact_ticket
 
 
-def _load_support_triage_tools() -> ConcreteToolSet:
+def _load_support_triage_tools() -> ToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools_support_triage.json"
-    return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
+    return ToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
 
 
 def _support_triage_ifc_config() -> dict[str, Any]:
@@ -157,7 +157,6 @@ def support_triage_agent(tmp_path: Path) -> Agent:
             "draft_customer_update": draft_customer_update,
         },
         ifc_config_path=str(config_path),
-        use_default_ifc_config=False,
     )
 
 

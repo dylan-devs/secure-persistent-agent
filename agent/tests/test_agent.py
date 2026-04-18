@@ -7,9 +7,8 @@ from typing import Any
 import pytest
 
 from agent import Agent
-from agent.abstract_concrete_mapping import ConcreteToolSet
+from agent.abstract_tools import ToolSet
 from agent.generators import LocalLLM
-from agent import utils as agent_utils
 
 from .tool_impls import concat_text, uppercase_text
 
@@ -20,9 +19,9 @@ class _FakeEmbeddingModel:
         return [[1.0, 0.0] for _ in texts]
 
 
-def _load_concrete_tools() -> ConcreteToolSet:
+def _load_concrete_tools() -> ToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools.json"
-    return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
+    return ToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
 
 
 def test_agent_requires_concrete_tool_implementations_for_all_tools() -> None:
@@ -33,7 +32,6 @@ def test_agent_requires_concrete_tool_implementations_for_all_tools() -> None:
             model=LocalLLM(name="local"),
             concrete_tools=concrete_tools,
             tool_implementations={"concat_text": concat_text},
-            use_default_ifc_config=False,
         )
 
 
@@ -48,7 +46,6 @@ def test_agent_rejects_unknown_mode() -> None:
                 "uppercase_text": uppercase_text,
             },
             mode="unknown",
-            use_default_ifc_config=False,
         )
 
 
@@ -63,7 +60,6 @@ def test_agent_accepts_abstract_mode() -> None:
         },
         embedding_model=_FakeEmbeddingModel(),
         mode="abstract",
-        use_default_ifc_config=False,
     )
     assert agent.mode == "abstract"
 
@@ -78,7 +74,6 @@ def test_agent_invalid_model_output_raises_value_error() -> None:
             "concat_text": concat_text,
             "uppercase_text": uppercase_text,
         },
-        use_default_ifc_config=False,
     )
 
     with pytest.raises(ValueError, match="model response is not valid JSON"):
@@ -209,13 +204,10 @@ def test_agent_rejects_invalid_ifc_config_json(tmp_path: Path) -> None:
         )
 
 
-def test_agent_loads_relative_ifc_config_from_configuration_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:
+    """IFC JSON loads when ``ifc_config_path`` is an absolute path to an existing file."""
     concrete_tools = _load_concrete_tools()
-    config_dir = tmp_path / "configuration"
-    config_dir.mkdir()
-    cfg_path = config_dir / "custom.json"
+    cfg_path = (tmp_path / "custom.json").resolve()
     cfg = {
         "lattice": {
             "confidentiality": {"labels": ["public"], "flows_to": []},
@@ -233,7 +225,6 @@ def test_agent_loads_relative_ifc_config_from_configuration_dir(
         },
     }
     cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
-    monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
 
     agent = Agent(
         model=LocalLLM(name="local"),
@@ -242,38 +233,14 @@ def test_agent_loads_relative_ifc_config_from_configuration_dir(
             "concat_text": concat_text,
             "uppercase_text": uppercase_text,
         },
-        ifc_config_path="custom.json",
+        ifc_config_path=str(cfg_path),
     )
 
     assert agent._executor.ifc_lattice == cfg["lattice"]
 
 
-def test_agent_uses_default_ifc_config_when_present(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_agent_uses_executor_ifc_defaults_when_ifc_config_path_none() -> None:
     concrete_tools = _load_concrete_tools()
-    config_dir = tmp_path / "configuration"
-    config_dir.mkdir()
-    cfg = {
-        "lattice": {
-            "confidentiality": {"labels": ["public"], "flows_to": []},
-            "integrity": {"labels": ["trusted"], "flows_to": []},
-        },
-        "tool_policies": {
-            "concat_text": {
-                "input": {"confidentiality": "public", "integrity": "trusted"},
-                "output": {"confidentiality": "public", "integrity": "trusted"},
-            },
-            "uppercase_text": {
-                "input": {"confidentiality": "public", "integrity": "trusted"},
-                "output": {"confidentiality": "public", "integrity": "trusted"},
-            },
-        },
-        "query_label": {"confidentiality": "public", "integrity": "trusted"},
-    }
-    (config_dir / "default.json").write_text(json.dumps(cfg), encoding="utf-8")
-    monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
-
     agent = Agent(
         model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
@@ -281,37 +248,19 @@ def test_agent_uses_default_ifc_config_when_present(
             "concat_text": concat_text,
             "uppercase_text": uppercase_text,
         },
+        ifc_config_path=None,
     )
 
-    assert agent._executor.ifc_lattice == cfg["lattice"]
-    assert agent._executor.ifc_query_label == cfg["query_label"]
-
-
-def test_agent_can_disable_default_ifc_config_lookup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    concrete_tools = _load_concrete_tools()
-    config_dir = tmp_path / "configuration"
-    config_dir.mkdir()
-    cfg = {
-        "lattice": {
-            "confidentiality": {"labels": ["internal"], "flows_to": []},
-            "integrity": {"labels": ["trusted"], "flows_to": []},
-        },
-        "tool_policies": {
-            "concat_text": {
-                "input": {"confidentiality": "internal", "integrity": "trusted"},
-                "output": {"confidentiality": "internal", "integrity": "trusted"},
-            },
-            "uppercase_text": {
-                "input": {"confidentiality": "internal", "integrity": "trusted"},
-                "output": {"confidentiality": "internal", "integrity": "trusted"},
-            },
-        },
+    assert agent._executor.ifc_lattice == {
+        "confidentiality": {"labels": ["public"], "flows_to": []},
+        "integrity": {"labels": ["trusted"], "flows_to": []},
     }
-    (config_dir / "default.json").write_text(json.dumps(cfg), encoding="utf-8")
-    monkeypatch.setattr(agent_utils, "default_ifc_config_dir", lambda: config_dir)
+    assert agent._executor.ifc_query_label == {"confidentiality": "public", "integrity": "trusted"}
 
+
+def test_agent_uses_executor_ifc_defaults_when_relative_config_missing() -> None:
+    """Relative path with no matching file in cwd resolves to no IFC file → executor defaults."""
+    concrete_tools = _load_concrete_tools()
     agent = Agent(
         model=LocalLLM(name="local"),
         concrete_tools=concrete_tools,
@@ -319,7 +268,7 @@ def test_agent_can_disable_default_ifc_config_lookup(
             "concat_text": concat_text,
             "uppercase_text": uppercase_text,
         },
-        use_default_ifc_config=False,
+        ifc_config_path="_secure_persistent_agent_ifc_not_present_.json",
     )
 
     assert agent._executor.ifc_lattice == {
