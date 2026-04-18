@@ -68,7 +68,7 @@ class ConcreteToolSet:
 
 
 @dataclass(frozen=True)
-class PairwiseToolMapping:
+class ToolMappingCandidate:
     """Pairwise mapping evaluation result for an abstract/concrete tool pair."""
 
     abstract_tool: str
@@ -81,7 +81,7 @@ class PairwiseToolMapping:
     error: str
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], *, similarity: float | None = None) -> "PairwiseToolMapping":
+    def from_dict(cls, data: dict[str, Any], *, similarity: float | None = None) -> "ToolMappingCandidate":
         abstract_tool = str(data.get("abstract_tool", "")).strip()
         concrete_tool = str(data.get("concrete_tool", "")).strip()
         status = str(data.get("status", "")).strip().lower()
@@ -213,7 +213,7 @@ class ToolMappingSet:
     """Result bundle for abstract-to-concrete mapping."""
 
     mappings: list[ToolMapping]
-    pairwise: list[PairwiseToolMapping]
+    candidates: list[ToolMappingCandidate]
 
     @classmethod
     def from_dict(
@@ -223,14 +223,14 @@ class ToolMappingSet:
         expected_abstract_tools: AbstractToolSet | None = None,
     ) -> "ToolMappingSet":
         raw_mappings = data.get("mappings", [])
-        raw_pairwise = data.get("pairwise", [])
+        raw_candidates = data.get("candidates", data.get("pairwise", []))
         if not isinstance(raw_mappings, list):
             raise ValueError("mappings must be a list")
-        if not isinstance(raw_pairwise, list):
-            raise ValueError("pairwise must be a list")
+        if not isinstance(raw_candidates, list):
+            raise ValueError("candidates must be a list")
 
         mappings = [ToolMapping.from_dict(item) for item in raw_mappings]
-        pairwise = [PairwiseToolMapping.from_dict(item) for item in raw_pairwise]
+        candidates = [ToolMappingCandidate.from_dict(item) for item in raw_candidates]
 
         if expected_abstract_tools is not None:
             tool_schemas = {tool.name: tool for tool in expected_abstract_tools.tools}
@@ -259,12 +259,12 @@ class ToolMappingSet:
                         f"mapping for '{mapping.abstract_tool}' has inconsistent abstract_output_schema"
                     )
 
-        return cls(mappings=mappings, pairwise=pairwise)
+        return cls(mappings=mappings, candidates=candidates)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mappings": [mapping.to_dict() for mapping in self.mappings],
-            "pairwise": [row.to_dict() for row in self.pairwise],
+            "candidates": [row.to_dict() for row in self.candidates],
         }
 
     def as_runtime_registry(self) -> dict[str, dict[str, Any]]:

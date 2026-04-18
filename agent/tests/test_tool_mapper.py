@@ -112,9 +112,9 @@ def test_tool_mapper_pairwise_success_and_runtime_registry() -> None:
     runtime_registry = mapping_set.as_runtime_registry()
     assert runtime_registry["lookup_profile"]["concrete_tool"] == "fetch_profile"
     assert "def input_mapping" in runtime_registry["lookup_profile"]["input_mapping"]
-    assert mapping_set.pairwise[0].status == "success"
+    assert mapping_set.candidates[0].status == "success"
     assert mapping_set.mappings[0].similarity == pytest.approx(1.0)
-    assert mapping_set.pairwise[0].similarity == pytest.approx(1.0)
+    assert mapping_set.candidates[0].similarity == pytest.approx(1.0)
 
 
 def test_tool_mapping_set_roundtrip_preserves_similarity() -> None:
@@ -149,7 +149,7 @@ def test_tool_mapping_set_roundtrip_preserves_similarity() -> None:
         expected_abstract_tools=_abstract_tools(),
     )
     assert restored.mappings[0].similarity == pytest.approx(1.0)
-    assert restored.pairwise[0].similarity == pytest.approx(1.0)
+    assert restored.candidates[0].similarity == pytest.approx(1.0)
 
 
 def test_tool_mapper_rejects_zero_norm_embeddings() -> None:

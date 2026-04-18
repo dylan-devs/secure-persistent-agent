@@ -9,7 +9,7 @@ from agent.abstract_tools import AbstractToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate
 from agent.planner import DSLPlan
 
-from .models import ConcreteToolSet, PairwiseToolMapping, ToolMapping, ToolMappingSet
+from .models import ConcreteToolSet, ToolMapping, ToolMappingCandidate, ToolMappingSet
 
 
 @dataclass
@@ -130,7 +130,7 @@ Concrete tool:
         abstract_rows = abstract_tools.to_dict()["tools"]
         if not abstract_rows:
             return ToolMappingSet.from_dict(
-                {"mappings": [], "pairwise": []},
+                {"mappings": [], "candidates": []},
                 expected_abstract_tools=abstract_tools,
             )
         schema_by_abstract = {row["name"]: row for row in abstract_rows}
@@ -154,7 +154,7 @@ Concrete tool:
             )
 
         selected: list[ToolMapping] = []
-        pairwise_results: list[PairwiseToolMapping] = []
+        candidate_results: list[ToolMappingCandidate] = []
 
         for abstract_row in abstract_rows:
             abstract_name = str(abstract_row["name"])
@@ -187,8 +187,8 @@ Concrete tool:
                 parsed.setdefault("abstract_tool", abstract_name)
                 parsed.setdefault("concrete_tool", str(concrete_row["name"]))
 
-                pairwise = PairwiseToolMapping.from_dict(parsed, similarity=similarity)
-                pairwise_results.append(pairwise)
+                pairwise = ToolMappingCandidate.from_dict(parsed, similarity=similarity)
+                candidate_results.append(pairwise)
                 if pairwise.status == "failure":
                     failure_reasons.append(
                         f"{pairwise.concrete_tool} (sim={pairwise.similarity:.3f}): {pairwise.error}"
@@ -224,6 +224,6 @@ Concrete tool:
 
         payload = {
             "mappings": [mapping.to_dict() for mapping in selected],
-            "pairwise": [row.to_dict() for row in pairwise_results],
+            "candidates": [row.to_dict() for row in candidate_results],
         }
         return ToolMappingSet.from_dict(payload, expected_abstract_tools=abstract_tools)

@@ -2,16 +2,16 @@ from .generator import ToolMapper
 from .models import (
     ConcreteToolSchema,
     ConcreteToolSet,
-    PairwiseToolMapping,
     ToolMapping,
+    ToolMappingCandidate,
     ToolMappingSet,
 )
 
 __all__ = [
     "ConcreteToolSchema",
     "ConcreteToolSet",
-    "PairwiseToolMapping",
     "ToolMapping",
+    "ToolMappingCandidate",
     "ToolMappingSet",
     "ToolMapper",
 ]
