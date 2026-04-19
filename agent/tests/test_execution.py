@@ -2,11 +2,33 @@ from __future__ import annotations
 
 import pytest
 
+from agent.abstract_tools import ToolSchema, ToolSet
 from agent.execution import AgentExecutor
 from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
 
 from .tool_impls import concat_text
+
+
+def _tool_set(*tools: ToolSchema) -> ToolSet:
+    return ToolSet(tools=list(tools))
+
+
+def _tool_schema(
+    *,
+    name: str,
+    description: str,
+    input_schema: dict,
+    output_schema: dict,
+) -> ToolSchema:
+    return ToolSchema.from_dict(
+        {
+            "name": name,
+            "description": description,
+            "input_schema": input_schema,
+            "output_schema": output_schema,
+        }
+    )
 
 
 def test_execution_retrieve_tool_and_display_flow() -> None:
@@ -21,7 +43,19 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
     executor = AgentExecutor(
         tools={"concat_text": concat_text},
         persistence=persistence,
-        tool_output_schemas={"concat_text": concat_output_schema},
+        concrete_tools=_tool_set(
+            _tool_schema(
+                name="concat_text",
+                description="Concatenate text values.",
+                input_schema={
+                    "type": "object",
+                    "properties": {"left": {"type": "string"}, "right": {"type": "string"}},
+                    "required": ["left", "right"],
+                    "additionalProperties": False,
+                },
+                output_schema=concat_output_schema,
+            )
+        ),
     )
     steps = [
         {"type": "retrieve", "artifact_id": "seed_left", "output": "left"},
@@ -244,20 +278,46 @@ def _fetch_profile(*, query: str) -> dict[str, str]:
 
 
 def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
+    lookup_profile_output_schema = {
+        "type": "object",
+        "properties": {
+            "full_name": {"type": "string"},
+            "is_adult": {"type": "boolean"},
+        },
+        "required": ["full_name", "is_adult"],
+    }
     executor = AgentExecutor(
         tools={"fetch_profile": _fetch_profile},
         persistence=InMemoryPersistence(),
         planning_mode="abstract",
-        abstract_tool_output_schemas={
-            "lookup_profile": {
-                "type": "object",
-                "properties": {
-                    "full_name": {"type": "string"},
-                    "is_adult": {"type": "boolean"},
+        concrete_tools=_tool_set(
+            _tool_schema(
+                name="fetch_profile",
+                description="Retrieve profile text by query.",
+                input_schema={
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
                 },
-                "required": ["full_name", "is_adult"],
-            }
-        },
+                output_schema={
+                    "type": "object",
+                    "properties": {"profile_text": {"type": "string"}},
+                    "required": ["profile_text"],
+                },
+            )
+        ),
+        abstract_tools=_tool_set(
+            _tool_schema(
+                name="lookup_profile",
+                description="Lookup normalized profile fields.",
+                input_schema={
+                    "type": "object",
+                    "properties": {"person_name": {"type": "string"}},
+                    "required": ["person_name"],
+                },
+                output_schema=lookup_profile_output_schema,
+            )
+        ),
         tool_mapping_registry={
             "lookup_profile": {
                 "concrete_tool": "fetch_profile",
@@ -294,4 +354,4 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
     assert result.display_outputs == [["Ada Lovelace"]]
     persisted = executor.persistence.get("profile:step_profile")
     assert persisted.metadata["schema"]["properties"]["full_name"]["type"] == "string"
-    assert persisted.metadata["concrete_schema"] == {}
+    assert persisted.metadata["concrete_schema"]["properties"]["profile_text"]["type"] == "string"

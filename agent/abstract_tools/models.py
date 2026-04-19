@@ -94,3 +94,9 @@ class ToolSet:
     def to_dict(self) -> dict[str, Any]:
         return {"tools": [tool.to_dict() for tool in self.tools]}
 
+    def to_input_schemas(self) -> dict[str, dict[str, Any]]:
+        return {tool.name: tool.input_schema.to_dict() for tool in self.tools}
+
+    def to_output_schemas(self) -> dict[str, dict[str, Any]]:
+        return {tool.name: tool.output_schema.to_dict() for tool in self.tools}
+

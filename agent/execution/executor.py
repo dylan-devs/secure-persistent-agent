@@ -4,6 +4,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any
 
+from agent.abstract_tools import ToolSet
 from dsl.errors import IFCVerificationError
 from dsl.executor import ExecutionResult
 from dsl.runtime import DSLRuntime
@@ -23,10 +24,8 @@ class AgentExecutor:
     tools: dict[str, ToolCallable]
     persistence: InMemoryPersistence
     qllm_client: SupportsStructuredGenerate | None = None
-    tool_input_schemas: dict[str, dict[str, Any]] | None = None
-    tool_output_schemas: dict[str, dict[str, Any]] | None = None
-    abstract_tool_input_schemas: dict[str, dict[str, Any]] | None = None
-    abstract_tool_output_schemas: dict[str, dict[str, Any]] | None = None
+    concrete_tools: ToolSet | None = None
+    abstract_tools: ToolSet | None = None
     ifc_lattice: dict[str, dict[str, Any]] | None = None
     ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
     ifc_query_label: dict[str, str] | None = None
@@ -35,10 +34,8 @@ class AgentExecutor:
     last_runtime_result: DSLRuntimeResult | None = None
 
     def __post_init__(self) -> None:
-        self.tool_input_schemas = dict(self.tool_input_schemas or {})
-        self.tool_output_schemas = dict(self.tool_output_schemas or {})
-        self.abstract_tool_input_schemas = dict(self.abstract_tool_input_schemas or {})
-        self.abstract_tool_output_schemas = dict(self.abstract_tool_output_schemas or {})
+        self.concrete_tools = self.concrete_tools if self.concrete_tools is not None else ToolSet(tools=[])
+        self.abstract_tools = self.abstract_tools if self.abstract_tools is not None else ToolSet(tools=[])
         self.ifc_lattice = copy.deepcopy(self.ifc_lattice or self._default_ifc_lattice())
         self.ifc_tool_policies = copy.deepcopy(self.ifc_tool_policies or self._default_ifc_tool_policies())
         self.ifc_query_label = dict(self.ifc_query_label or {"confidentiality": "public", "integrity": "trusted"})
@@ -60,6 +57,7 @@ class AgentExecutor:
             for tool_name in self.tools
         }
 
+
     def _build_dsl_runtime_config(self) -> dict[str, Any]:
         # Keep the agent/dsl boundary explicit by constructing the same config
         # shape consumed by DSLRuntime.
@@ -67,12 +65,10 @@ class AgentExecutor:
             "lattice": self.ifc_lattice,
             "tool_policies": self.ifc_tool_policies,
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
-            "concrete_tool_input_schemas": self.tool_input_schemas,
-            "concrete_tool_output_schemas": self.tool_output_schemas,
-            # Backwards-compatible alias while DSL config contracts transition.
-            "tool_output_schemas": self.tool_output_schemas,
-            "abstract_tool_input_schemas": self.abstract_tool_input_schemas,
-            "abstract_tool_output_schemas": self.abstract_tool_output_schemas,
+            "concrete_tool_input_schemas": self.concrete_tools.to_input_schemas(),
+            "concrete_tool_output_schemas": self.concrete_tools.to_output_schemas(),
+            "abstract_tool_input_schemas": self.abstract_tools.to_input_schemas(),
+            "abstract_tool_output_schemas": self.abstract_tools.to_output_schemas(),
             "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
             "references": self.persistence.to_reference_payload(),
             "planning_mode": self.planning_mode,

@@ -187,7 +187,5 @@ class ToolMappingSet:
                 "concrete_tool": mapping.concrete_tool,
                 "input_mapping": mapping.input_mapping_code,
                 "output_mapping": mapping.output_mapping_code,
-                "rationale": mapping.rationale,
-                "similarity": mapping.similarity,
             }
         return registry

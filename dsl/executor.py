@@ -114,7 +114,13 @@ class PlanExecutor:
 
     def _compile_mapping_func(self, code: str, func_name: str) -> Any:
         namespace: dict[str, Any] = {}
-        safe_globals = {"__builtins__": {"int": int, "float": float, "str": str, "bool": bool, "len": len}, "re": re}
+        safe_globals = {
+            "__builtins__": {"int": int, "float": float, "str": str, "bool": bool, "len": len}, 
+            "re": re, 
+            "isinstance": isinstance,
+            "dict": dict,
+            "list": list,
+        }
         try:
             exec(code, safe_globals, namespace)
         except Exception as exc:  # noqa: BLE001

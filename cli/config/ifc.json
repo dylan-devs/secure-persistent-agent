@@ -18,7 +18,7 @@
   "tool_policies": {
     "web_search": {
       "input": {
-        "confidentiality": "restricted",
+        "confidentiality": "internal",
         "integrity": "rough"
       },
       "output": {
@@ -39,7 +39,7 @@
     "list_local_directory": {
       "input": {
         "confidentiality": "internal",
-        "integrity": "rough"
+        "integrity": "settled"
       },
       "output": {
         "confidentiality": "internal",
@@ -48,7 +48,7 @@
     }
   },
   "query_label": {
-    "confidentiality": "unclassified",
+    "confidentiality": "restricted",
     "integrity": "verified"
   }
 }

@@ -1,97 +1,132 @@
 {
-  "query": "Select the first file that was returned and if the name is unknown.idk then display true otherwise display false and dont create any new tools",
+  "query": "do a web search and display the results",
   "agent_result": {
     "plan": {
       "steps": [
         {
-          "type": "retrieve",
-          "artifact_id": "directory_listing:y1y68ihn",
-          "output": "listing",
-          "step_id": "elfevk44"
+          "type": "tool",
+          "tool_name": "web_search",
+          "inputs": {
+            "query": "do a web search and display the results"
+          },
+          "output": "search_results",
+          "intent": "Perform a web search for the user's requested topic so the results can be displayed.",
+          "output_semantics": "Object with a results array of web search hits; reuse this when the goal is to show or inspect the search results, and recompute for fresh search needs.",
+          "step_id": "l583nakb"
         },
         {
-          "type": "condition",
-          "predicate": {
-            "op": "eq",
-            "left": {
-              "attr": {
-                "var": "listing",
-                "path": [
-                  "entries",
-                  0,
-                  "name"
-                ]
-              }
-            },
-            "right": "unknown.idk"
-          },
-          "true_branch": [
+          "type": "display",
+          "items": [
             {
-              "type": "display",
-              "items": [
-                true
-              ],
-              "step_id": "jw708ebn"
+              "var": "search_results"
             }
           ],
-          "false_branch": [
-            {
-              "type": "display",
-              "items": [
-                false
-              ],
-              "step_id": "0qnxww1z"
-            }
-          ],
-          "step_id": "sqaas5ff"
+          "step_id": "okvvtuyh"
         }
       ]
     },
-    "display": [
-      [
-        true
-      ]
-    ],
-    "variables": {
-      "listing": {
-        "entries": [
-          {
-            "name": "unknown.idk",
-            "type": "file"
-          }
-        ]
-      }
-    },
-    "trace": [
-      {
-        "step_index": 0,
-        "step_id": "elfevk44",
-        "type": "retrieve",
-        "artifact_id": "directory_listing:y1y68ihn",
-        "output": "listing"
-      },
-      {
-        "step_index": 1,
-        "step_id": "sqaas5ff",
-        "type": "condition",
-        "branch_size": 1
-      },
-      {
-        "step_index": 0,
-        "step_id": "jw708ebn",
-        "type": "display",
-        "items": [
-          true
-        ]
-      }
-    ],
+    "display": [],
+    "variables": {},
+    "trace": [],
+    "status": "ifc_failed",
     "planning_mode": "abstract",
+    "error": "IFC verification failed at step 'l583nakb': confidentiality_input_violation (effective C=restricted exceeds tool input C=internal for tool 'web_search')",
+    "ifc_violations": [
+      {
+        "step_index": 0,
+        "step_id": "l583nakb",
+        "step_type": "tool",
+        "rule": "confidentiality_input_violation",
+        "detail": "effective C=restricted exceeds tool input C=internal for tool 'web_search'"
+      }
+    ],
     "abstract_tools": {
-      "tools": []
+      "tools": [
+        {
+          "name": "web_search",
+          "description": "Search the web for a query and return a list of relevant results",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "Search terms to query the web"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "description": "List of search results",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "description": "Result title"
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Result URL"
+                    },
+                    "snippet": {
+                      "type": "string",
+                      "description": "Short result summary"
+                    },
+                    "source": {
+                      "type": "string",
+                      "description": "Result source"
+                    },
+                    "published_at": {
+                      "type": "string",
+                      "description": "Publication date if available"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "url",
+                    "snippet"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "results"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
     },
     "tool_mappings": {
-      "mappings": [],
-      "candidates": []
+      "mappings": [
+        {
+          "abstract_tool": "web_search",
+          "concrete_tool": "web_search",
+          "input_mapping": "def input_mapping(query):\n    return {\"query\": query, \"max_results\": 5}",
+          "output_mapping": "def output_mapping(result):\n    out = {\"results\": []}\n    for item in result.get(\"results\", []):\n        mapped = {\n            \"title\": item.get(\"title\", \"\"),\n            \"url\": item.get(\"url\", \"\"),\n            \"snippet\": item.get(\"snippet\", \"\"),\n        }\n        if \"source\" in item:\n            mapped[\"source\"] = item.get(\"source\", \"\")\n        if \"published_at\" in item:\n            mapped[\"published_at\"] = item.get(\"published_at\", \"\")\n        out[\"results\"].append(mapped)\n    return out",
+          "similarity": 1.0,
+          "rationale": "The concrete tool fully supports web search by query and returns results with the required core fields title, url, and snippet. Optional abstract fields can be passed through when present."
+        }
+      ],
+      "candidates": [
+        {
+          "abstract_tool": "web_search",
+          "concrete_tool": "web_search",
+          "similarity": 1.0,
+          "status": "success",
+          "rationale": "The concrete tool fully supports web search by query and returns results with the required core fields title, url, and snippet. Optional abstract fields can be passed through when present.",
+          "input_mapping": "def input_mapping(query):\n    return {\"query\": query, \"max_results\": 5}",
+          "output_mapping": "def output_mapping(result):\n    out = {\"results\": []}\n    for item in result.get(\"results\", []):\n        mapped = {\n            \"title\": item.get(\"title\", \"\"),\n            \"url\": item.get(\"url\", \"\"),\n            \"snippet\": item.get(\"snippet\", \"\"),\n        }\n        if \"source\" in item:\n            mapped[\"source\"] = item.get(\"source\", \"\")\n        if \"published_at\" in item:\n            mapped[\"published_at\"] = item.get(\"published_at\", \"\")\n        out[\"results\"].append(mapped)\n    return out"
+        }
+      ]
     }
   }
 }

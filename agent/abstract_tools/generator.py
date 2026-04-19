@@ -20,19 +20,27 @@ class AbstractToolGenerator:
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        return f"""### SYSTEM PROMPT:
+        return f"""
+# Role:
+Create tool schemas that will be used by an LLM agent to complete the user's query.
+
+---
+
 ## Task:
 - Infer the minimum set of tools required by an LLM agent to complete the user's query.
-- Do not create tools that are well suited for basic LLM tasks.
+- Do not create tools that are that an LLM agent could perform itself. Any natural language processing functions are already provided by the LLM agent itself.
 - Create only tools that will be required for the user's current query; do not infer additional tools
 - Return only the tool schema to provide the LLM agent
+
+---
+
 ## Rules:
 - Each tool schema must be a JSON using exactly: name, description, input_schema, output_schema.
 - Use short snake_case names.
 - Use JSON Schema objects for input_schema and output_schema.
 - Output ONLY valid JSON. No markdown, comments, or prose.
 
-Output shape:
+## Output shape:
 {{
   "tools": [
     {{
@@ -69,7 +77,9 @@ Output shape:
   "tools": []
 }}
 
-## User Query:
+---
+## Context:
+### User Query:
 {cleaned_query}"""
 
     def _parse_response_json(self, raw_response: str) -> dict[str, Any]:
