@@ -19,7 +19,12 @@ from .protocols import ToolCallable
 
 @dataclass
 class AgentExecutor:
-    """Concrete-plan executor backed by existing DSL primitives."""
+    """Runs DSL plan steps against the real tool implementations.
+
+    Wraps DSLRuntime to provide the agent layer with a clean execution interface:
+    builds the config dict the DSL expects, dispatches execution, and persists
+    output artifacts back into the agent's persistence store.
+    """
 
     tools: dict[str, ToolCallable]
     persistence: InMemoryPersistence
@@ -42,6 +47,10 @@ class AgentExecutor:
         self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
         self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
 
+    # ------------------------------------------------------------------
+    # IFC defaults (single-label permissive lattice)
+    # ------------------------------------------------------------------
+
     def _default_ifc_lattice(self) -> dict[str, dict[str, Any]]:
         return {
             "confidentiality": {"labels": ["public"], "flows_to": []},
@@ -57,69 +66,117 @@ class AgentExecutor:
             for tool_name in self.tools
         }
 
+    # ------------------------------------------------------------------
+    # DSL config construction
+    # ------------------------------------------------------------------
 
-    def _build_dsl_runtime_config(self) -> dict[str, Any]:
-        # Keep the agent/dsl boundary explicit by constructing the same config
-        # shape consumed by DSLRuntime.
+    def _build_dsl_runtime_config(
+        self,
+        *,
+        abstract_tools: ToolSet | None = None,
+        tool_mapping_registry: dict[str, dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Build the config dict consumed by DSLRuntime.
+
+        ``abstract_tools`` and ``tool_mapping_registry`` can be supplied per-call
+        to override the instance defaults (used in abstract planning mode).
+        Tool callables are passed separately via tool_registry_override so the
+        placeholder import paths in tool_registry are never actually resolved.
+        """
+        effective_abstract_tools = abstract_tools if abstract_tools is not None else self.abstract_tools
+        effective_mapping_registry = tool_mapping_registry if tool_mapping_registry is not None else self.tool_mapping_registry
         return {
             "lattice": self.ifc_lattice,
             "tool_policies": self.ifc_tool_policies,
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
             "concrete_tool_input_schemas": self.concrete_tools.to_input_schemas(),
             "concrete_tool_output_schemas": self.concrete_tools.to_output_schemas(),
-            "abstract_tool_input_schemas": self.abstract_tools.to_input_schemas(),
-            "abstract_tool_output_schemas": self.abstract_tools.to_output_schemas(),
+            "abstract_tool_input_schemas": effective_abstract_tools.to_input_schemas(),
+            "abstract_tool_output_schemas": effective_abstract_tools.to_output_schemas(),
             "quarantine_llm": {"provider": "agent", "model": "agent", "enforce_output_schema": True},
             "references": self.persistence.to_reference_payload(),
             "planning_mode": self.planning_mode,
-            "tool_mapping_registry": self.tool_mapping_registry,
+            "tool_mapping_registry": effective_mapping_registry,
         }
 
-    def execute(self, steps: list[dict[str, Any]]) -> ExecutionResult:
+    # ------------------------------------------------------------------
+    # Execution
+    # ------------------------------------------------------------------
+
+    def execute(
+        self,
+        steps: list[dict[str, Any]],
+        *,
+        abstract_tools: ToolSet | None = None,
+        tool_mapping_registry: dict[str, dict[str, Any]] | None = None,
+    ) -> ExecutionResult:
         runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingStructuredGenerator())
         runtime_result = runtime.run(
-            config=self._build_dsl_runtime_config(),
+            config=self._build_dsl_runtime_config(
+                abstract_tools=abstract_tools,
+                tool_mapping_registry=tool_mapping_registry,
+            ),
             plan={"steps": steps},
             query_label=self.ifc_query_label,
             tool_registry_override=self.tools,
         )
         self.last_runtime_result = runtime_result
+
         if runtime_result.status != "executed":
             first_violation = runtime_result.ifc.violations[0]
             raise IFCVerificationError(
                 f"IFC verification failed at step '{first_violation.step_id or first_violation.step_index}': "
                 f"{first_violation.rule} ({first_violation.detail})"
             )
+
         result = ExecutionResult(
             variables=dict(runtime_result.outputs.get("variables", {})),
             display_outputs=list(runtime_result.outputs.get("display", [])),
             trace=list(runtime_result.trace),
         )
+        self._persist_artifacts(result, runtime_result)
+        return result
+
+    def _persist_artifacts(self, result: ExecutionResult, runtime_result: DSLRuntimeResult) -> None:
+        """Write tool and q-llm output artifacts from this execution into persistence."""
         persisted_artifacts = runtime_result.outputs.get("persisted_artifacts", [])
         if not isinstance(persisted_artifacts, list):
-            persisted_artifacts = []
+            return
+
         for item in persisted_artifacts:
             if not isinstance(item, dict):
                 continue
+
             variable_name = str(item.get("output_var", "")).strip()
             artifact_id = str(item.get("artifact_id", "")).strip()
             metadata = item.get("metadata", {})
+
             if not variable_name or not artifact_id or not isinstance(metadata, dict):
                 continue
             if variable_name not in result.variables:
                 continue
-            runtime_label = runtime_result.ifc.labels.get(variable_name)
-            label_payload = {"confidentiality": "public", "integrity": "trusted"}
-            if runtime_label is not None:
-                label_payload = {
-                    "confidentiality": runtime_label.confidentiality,
-                    "integrity": runtime_label.integrity,
-                }
+
+            label = self._label_for_variable(variable_name, runtime_result)
+            if label is None:
+                continue
+
             self.persistence.put(
                 artifact_id=artifact_id,
                 value=result.variables[variable_name],
-                label=label_payload,
+                label=label,
                 metadata=metadata,
             )
-        return result
 
+    def _label_for_variable(
+        self,
+        variable_name: str,
+        runtime_result: DSLRuntimeResult,
+    ) -> dict[str, str] | None:
+        """Return the IFC label for a variable, if no label return None"""
+        runtime_label = runtime_result.ifc.labels.get(variable_name)
+        if runtime_label is not None:
+            return {
+                "confidentiality": runtime_label.confidentiality,
+                "integrity": runtime_label.integrity,
+            }
+        return None

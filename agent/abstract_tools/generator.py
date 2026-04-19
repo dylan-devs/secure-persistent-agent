@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import Any
 
 from agent.generators import SupportsGenerate
+from agent.utils import parse_json_response
 
 from .models import ToolSet
 
 
 @dataclass
 class AbstractToolGenerator:
-    """Generates abstract tool schemas via LLM output."""
+    """Generates abstract tool schemas from a user query via an LLM."""
 
     model: SupportsGenerate
 
@@ -20,8 +20,7 @@ class AbstractToolGenerator:
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        return f"""
-# Role:
+        return f"""# Role:
 Create tool schemas that will be used by an LLM agent to complete the user's query.
 
 ---
@@ -72,7 +71,7 @@ Create tool schemas that will be used by an LLM agent to complete the user's que
     ]
 }}
 
-## If no tool are needed:
+## If no tools are needed:
 {{
   "tools": []
 }}
@@ -82,27 +81,8 @@ Create tool schemas that will be used by an LLM agent to complete the user's que
 ### User Query:
 {cleaned_query}"""
 
-    def _parse_response_json(self, raw_response: str) -> dict[str, Any]:
-        cleaned = raw_response.strip()
-        if not cleaned:
-            raise ValueError("model returned an empty response")
-
-        # Allow models that wrap JSON in fenced code blocks.
-        if cleaned.startswith("```"):
-            cleaned = cleaned.strip("`")
-            cleaned = cleaned.replace("json", "", 1).strip()
-
-        try:
-            data = json.loads(cleaned)
-        except json.JSONDecodeError as exc:
-            raise ValueError("model response is not valid JSON") from exc
-
-        if not isinstance(data, dict):
-            raise ValueError("model response JSON must be an object")
-        return data
-
     def generate(self, query: str, **kwargs: Any) -> ToolSet:
         prompt = self.build_prompt(query)
         raw_response = self.model.generate(prompt, **kwargs)
-        parsed = self._parse_response_json(raw_response)
+        parsed = parse_json_response(raw_response)
         return ToolSet.from_dict(parsed)

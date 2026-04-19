@@ -41,9 +41,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--mode",
-        choices=["concrete_only", "abstract"],
-        default="concrete_only",
-        help="Planning mode: concrete_only | abstract.",
+        choices=["concrete", "abstract"],
+        default="concrete",
+        help="Planning mode: concrete | abstract.",
     )
     parser.add_argument(
         "--model",
@@ -157,7 +157,7 @@ def _run_query(
         pretty=pretty,
     )
     print_agent_cli_result(query=query, result=result, pretty=pretty, color_mode=color_mode)
-    return result.get("status") != "ifc_failed"
+    return result.succeeded
 
 
 def main() -> int:

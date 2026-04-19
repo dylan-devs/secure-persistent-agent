@@ -1,4 +1,4 @@
-from .agent import Agent
+from .agent import Agent, AgentResult
 from .execution import AgentExecutor
 from .generators import OpenAIStructuredLLM
 from .loading import (
@@ -12,6 +12,7 @@ from .persistence import InMemoryPersistence, PersistedArtifact
 
 __all__ = [
     "Agent",
+    "AgentResult",
     "DSLPlanner",
     "AgentExecutor",
     "InMemoryPersistence",

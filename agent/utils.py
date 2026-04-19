@@ -1,41 +1,33 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 
+def parse_json_response(raw: str) -> dict[str, Any]:
+    """Strip an optional markdown code fence then parse and return a JSON object.
 
-def resolve_ifc_config_path(
-    *,
-    ifc_config_path: str | None,
-) -> Path | None:
-    if ifc_config_path is not None:
-        requested = Path(ifc_config_path)
-        if requested.is_absolute():
-            return requested
-        if requested.exists():
-            return requested
-    return None
+    Raises ValueError for empty responses, non-JSON text, and non-object JSON values.
+    """
+    cleaned = raw.strip()
+    if not cleaned:
+        raise ValueError("model returned an empty response")
 
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
 
-def load_ifc_config(
-    *,
-    ifc_config_path: str | None,
-) -> dict[str, Any]:
-    path = resolve_ifc_config_path(
-        ifc_config_path=ifc_config_path,
-    )
-    if path is None:
-        return {}
     try:
-        raw_text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ValueError(f"unable to read ifc config file: {path}") from exc
-    try:
-        payload = json.loads(raw_text)
+        data = json.loads(cleaned)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"ifc config file is not valid JSON: {path}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("ifc config file must contain a JSON object")
-    return payload
+        raise ValueError("model response is not valid JSON") from exc
+
+    if not isinstance(data, dict):
+        raise ValueError("model response JSON must be an object")
+
+    return data

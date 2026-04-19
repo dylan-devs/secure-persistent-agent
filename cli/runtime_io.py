@@ -19,6 +19,7 @@ from agent.agent import (
     AGENT_PROGRESS_EXECUTION_IFC_BLOCKED,
     AGENT_PROGRESS_EXECUTION_START,
     AGENT_PROGRESS_TOOL_MAPPINGS,
+    AgentResult,
 )
 from cli.terminal import ColorMode, rich_console
 
@@ -260,7 +261,7 @@ def _trace_lines(trace: list[Any], *, pretty: bool) -> list[str]:
 def print_agent_cli_result(
     *,
     query: str,
-    result: dict[str, Any],
+    result: AgentResult,
     pretty: bool,
     color_mode: ColorMode,
 ) -> None:
@@ -268,16 +269,13 @@ def print_agent_cli_result(
     out = rich_console(color_mode=color_mode, file=sys.stdout)
     err = rich_console(color_mode=color_mode, file=sys.stderr)
 
-    status = result.get("status")
-    planning_mode = result.get("planning_mode", "concrete")
-
     out.print(Panel(Text(query, style="dim"), title="Query", border_style="blue", box=box.ROUNDED))
 
-    if status == "ifc_failed":
-        err_msg = str(result.get("error", ""))
-        vlines = [_json_dumps(v, pretty=pretty) for v in (result.get("ifc_violations") or [])]
+    if not result.succeeded:
+        err_msg = result.error or ""
+        vlines = [_json_dumps(v, pretty=pretty) for v in result.ifc_violations]
         body = Group(
-            Text(f"Planning mode: {planning_mode}", style="bold"),
+            Text(f"Planning mode: {result.planning_mode}", style="bold"),
             Text(""),
             Text("IFC verification blocked execution.", style="bold red"),
             Text(""),
@@ -290,7 +288,7 @@ def print_agent_cli_result(
     else:
         out.print(
             Panel(
-                Text(f"Status: ok  ·  planning mode: {planning_mode}", style="bold green"),
+                Text(f"Status: ok  ·  planning mode: {result.planning_mode}", style="bold green"),
                 title="Result",
                 border_style="green",
                 box=box.ROUNDED,
@@ -369,13 +367,11 @@ def print_agent_cli_result(
     #         )
     #     )
 
-    display = result.get("display") or []
-    if display:
-        _print_json_panel(out, "Display output", display, pretty=pretty, border_style="green")
+    if result.display:
+        _print_json_panel(out, "Display output", result.display, pretty=pretty, border_style="green")
 
-    variables = result.get("variables") or {}
-    if isinstance(variables, dict) and variables and status != "ifc_failed":
-        _print_json_panel(out, "Final variables", variables, pretty=pretty, border_style="green", truncate=2200)
+    if result.variables and result.succeeded:
+        _print_json_panel(out, "Final variables", result.variables, pretty=pretty, border_style="green", truncate=2200)
 
 
 def print_cli_exception(

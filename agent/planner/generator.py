@@ -6,6 +6,7 @@ from typing import Any
 
 from agent.abstract_tools import ToolSet
 from agent.generators import SupportsGenerate
+from agent.utils import parse_json_response
 
 from .models import DSLPlan
 from .prompts import format_dsl_planner_prompt
@@ -29,40 +30,12 @@ class DSLPlanner:
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        tools_json = json.dumps(tools.to_dict(), indent=2)
-        artifacts = persisted_artifacts or []
-        artifacts_json = json.dumps(artifacts, indent=2)
-        examples_json = json.dumps(examples or [], indent=2)
         return format_dsl_planner_prompt(
-            artifacts_json=artifacts_json,
-            tools_json=tools_json,
+            artifacts_json=json.dumps(persisted_artifacts or [], indent=2),
+            tools_json=json.dumps(tools.to_dict(), indent=2),
             cleaned_query=cleaned_query,
-            examples_json=examples_json,
+            examples_json=json.dumps(examples or [], indent=2),
         )
-
-    def _parse_response_json(self, raw_response: str) -> dict[str, Any]:
-        cleaned = raw_response.strip()
-        if not cleaned:
-            raise ValueError("model returned an empty response")
-
-        if cleaned.startswith("```"):
-            lines = cleaned.splitlines()
-            if lines and lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].strip() == "```":
-                lines = lines[:-1]
-            cleaned = "\n".join(lines).strip()
-            if cleaned.lower().startswith("json"):
-                cleaned = cleaned[4:].strip()
-
-        try:
-            data = json.loads(cleaned)
-        except json.JSONDecodeError as exc:
-            raise ValueError("model response is not valid JSON") from exc
-
-        if not isinstance(data, dict):
-            raise ValueError("model response JSON must be an object")
-        return data
 
     def generate(
         self,
@@ -80,5 +53,5 @@ class DSLPlanner:
             examples=examples,
         )
         raw_response = self.model.generate(prompt, **kwargs)
-        parsed = self._parse_response_json(raw_response)
+        parsed = parse_json_response(raw_response)
         return DSLPlan.from_dict(parsed)

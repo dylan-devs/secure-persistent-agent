@@ -6,6 +6,7 @@ from agent.abstract_tools import ToolSchema, ToolSet
 from agent.execution import AgentExecutor
 from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
+from dsl.types import DSLRuntimeResult, IFCResult
 
 from .tool_impls import concat_text
 
@@ -355,3 +356,35 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
     persisted = executor.persistence.get("profile:step_profile")
     assert persisted.metadata["schema"]["properties"]["full_name"]["type"] == "string"
     assert persisted.metadata["concrete_schema"]["properties"]["profile_text"]["type"] == "string"
+
+
+def test_label_for_variable_returns_none_when_runtime_assigns_no_label() -> None:
+    executor = AgentExecutor(tools={"concat_text": concat_text}, persistence=InMemoryPersistence())
+    runtime_result = DSLRuntimeResult(
+        status="executed",
+        ifc=IFCResult(passed=True, labels={}),
+        outputs={},
+    )
+    assert executor._label_for_variable("any_var", runtime_result) is None
+
+
+def test_artifact_without_ifc_label_is_not_persisted(monkeypatch: pytest.MonkeyPatch) -> None:
+    executor = AgentExecutor(tools={"concat_text": concat_text}, persistence=InMemoryPersistence())
+    monkeypatch.setattr(executor, "_label_for_variable", lambda var, rt: None)
+
+    steps = [
+        {
+            "type": "tool",
+            "step_id": "step_joined",
+            "tool_name": "concat_text",
+            "inputs": {"left": "a", "right": "b"},
+            "output": "joined",
+            "intent": "join values",
+            "output_semantics": "joined text",
+        }
+    ]
+
+    result = executor.execute(steps)
+
+    assert result.variables["joined"] == {"text": "ab"}
+    assert not executor.persistence.has("joined:step_joined")
