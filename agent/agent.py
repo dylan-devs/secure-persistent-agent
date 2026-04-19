@@ -17,6 +17,7 @@ from .persistence import InMemoryPersistence
 from .loading import load_ifc_config
 
 # Progress phase constants emitted to Agent.on_progress for CLI and telemetry.
+AGENT_PROGRESS_ARTIFACT_STORE = "artifact_store"
 AGENT_PROGRESS_CONCRETE_PLAN = "concrete_plan"
 AGENT_PROGRESS_ABSTRACT_TOOLS = "abstract_tools"
 AGENT_PROGRESS_TOOL_MAPPINGS = "tool_mappings"
@@ -198,6 +199,10 @@ class Agent:
     # ------------------------------------------------------------------
 
     def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> AgentResult:
+        self._emit(
+            AGENT_PROGRESS_ARTIFACT_STORE,
+            {"artifacts": self.persistence.artifacts_for_planner()},
+        )
         plan = self.plan(query, **kwargs)
 
         self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})

@@ -13,6 +13,7 @@ from rich.text import Text
 
 from agent.agent import (
     AGENT_PROGRESS_ABSTRACT_TOOLS,
+    AGENT_PROGRESS_ARTIFACT_STORE,
     AGENT_PROGRESS_CONCRETE_PLAN,
     AGENT_PROGRESS_DSL_PLAN,
     AGENT_PROGRESS_EXECUTION_DONE,
@@ -102,6 +103,30 @@ def print_progress_phase(
 ) -> None:
     """Live updates as planning / execution phases complete (agent-cli)."""
     console = rich_console(color_mode=color_mode, file=sys.stdout)
+
+    if phase == AGENT_PROGRESS_ARTIFACT_STORE:
+        artifacts = payload.get("artifacts", [])
+        n = len(artifacts) if isinstance(artifacts, list) else 0
+        if n == 0:
+            console.print(
+                Panel(
+                    Text("No persisted artifacts — starting fresh.", style="dim"),
+                    title="Artifact store",
+                    border_style="blue",
+                    box=box.ROUNDED,
+                )
+            )
+        else:
+            console.print(
+                Panel(
+                    Text(f"{n} persisted artifact(s) available to the planner.", style="bold blue"),
+                    title="Artifact store",
+                    border_style="blue",
+                    box=box.ROUNDED,
+                )
+            )
+            _print_json_panel(console, "Persisted artifacts (planner view)", artifacts, pretty=pretty, border_style="cyan", truncate=8000)
+        return
 
     if phase == AGENT_PROGRESS_CONCRETE_PLAN:
         plan = payload.get("plan")
