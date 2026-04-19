@@ -25,6 +25,11 @@ class SupportsStructuredGenerate(Protocol):
         ...
 
 
+class SupportsEmbed(Protocol):
+    def embed(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+        ...
+
+
 @dataclass
 class LocalLLM:
     """Simple local LLM used as a fallback."""
@@ -179,6 +184,35 @@ class OpenAIStructuredLLM:
         raise ValueError("q-llm response content must be a JSON string")
 
 
+@dataclass
+class OpenAIEmbeddingModel:
+    """Embeddings adapter for OpenAI embedding models."""
+
+    name: str = "text-embedding-3-small"
+    api_key: str | None = None
+
+    def embed(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+        if not texts:
+            return []
+        normalized = [text if isinstance(text, str) else str(text) for text in texts]
+        if any(not text.strip() for text in normalized):
+            raise ValueError("embedding input texts must be non-empty strings")
+
+        try:
+            from openai import OpenAI  # type: ignore[reportMissingImports]
+        except ImportError as exc:
+            raise ImportError(
+                "openai package is required for embedding models. Install with: pip install openai"
+            ) from exc
+
+        client = OpenAI(api_key=self.api_key or os.getenv("OPENAI_API_KEY"))
+        response = client.embeddings.create(
+            model=kwargs.get("model", self.name),
+            input=normalized,
+        )
+        return [item.embedding for item in response.data]
+
+
 def create_generator(name: str, provider: str | None = None, **kwargs: Any) -> SupportsGenerate:
     normalized_provider = (provider or "").strip().lower()
     normalized_name = name.strip().lower()
@@ -201,13 +235,27 @@ def create_structured_generator(
     raise ValueError(f"unsupported structured generator provider: {provider or normalized_name}")
 
 
+def create_embedding_generator(
+    name: str = "text-embedding-3-small",
+    provider: str | None = None,
+    **kwargs: Any,
+) -> SupportsEmbed:
+    normalized_provider = (provider or "").strip().lower()
+    if normalized_provider in {"", "openai"}:
+        return OpenAIEmbeddingModel(name=name, **kwargs)
+    raise ValueError(f"unsupported embedding provider: {provider or normalized_provider}")
+
+
 __all__ = [
     "SupportsGenerate",
     "SupportsStructuredGenerate",
+    "SupportsEmbed",
     "LocalLLM",
     "OpenAILLM",
     "AnthropicLLM",
     "OpenAIStructuredLLM",
+    "OpenAIEmbeddingModel",
     "create_generator",
     "create_structured_generator",
+    "create_embedding_generator",
 ]

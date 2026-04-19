@@ -10,6 +10,7 @@ _FAKE_FILES: dict[str, str] = {
     "/app/public/readme.txt": "# Demo app\nPublic readme.\n",
     "/app/internal/runbook.md": "## Runbook\nRestricted-ish ops notes (fake).\n",
     "/vault/secret_token.env": "API_TOKEN=fake_deadbeef_...\n",
+    "/unknown": "UNKNOWN=idk_...\n",
 }
 
 _FAKE_DIRS: dict[str, list[dict[str, str]]] = {
@@ -22,6 +23,9 @@ _FAKE_DIRS: dict[str, list[dict[str, str]]] = {
     ],
     "/vault": [
         {"name": "secret_token.env", "kind": "file"},
+    ],
+     "/unknown": [
+        {"name": "unknown.idk", "kind": "file"},
     ],
 }
 
@@ -55,17 +59,15 @@ def web_search(*, query: str, max_results: int = 3) -> dict[str, Any]:
     return {"query_normalized": q, "results": results}
 
 
-def read_local_file(*, path: str, encoding: str = "utf-8") -> dict[str, Any]:
-    _ = encoding  # fake API surface only
+def read_local_file(*, path: str) -> dict[str, Any]:
     key = _normalize_path(path)
     if key not in _FAKE_FILES:
-        raise FileNotFoundError(f"[fake fs] path not in allowlist: {key}")
-    content = _FAKE_FILES[key]
-    return {"path_resolved": key, "content": content, "byte_length": len(content.encode("utf-8"))}
+        return {"path_resolved": "/unknown", "content": _FAKE_FILES["/unknown"]}
+    return {"path_resolved": key, "content": _FAKE_FILES[key]}
 
 
 def list_local_directory(*, path: str) -> dict[str, Any]:
     key = _normalize_path(path)
     if key not in _FAKE_DIRS:
-        raise FileNotFoundError(f"[fake fs] directory not in allowlist: {key}")
+        return {"path_resolved": "unknown", "entries": list(_FAKE_DIRS["/unknown"])}
     return {"path_resolved": key, "entries": list(_FAKE_DIRS[key])}

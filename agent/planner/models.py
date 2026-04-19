@@ -82,8 +82,8 @@ def _validate_step(step: Any) -> None:
     body = step["body"]
     if not isinstance(body, list):
         raise ValueError("loop.body must be a list of steps")
-        for body_step in body:
-            _validate_step(body_step)
+    for body_step in body:
+        _validate_step(body_step)
 
 
 @dataclass(frozen=True)

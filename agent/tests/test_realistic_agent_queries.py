@@ -7,15 +7,15 @@ from typing import Any
 import pytest
 
 from agent import Agent
-from agent.abstract_concrete_mapping import ConcreteToolSet
+from agent.abstract_tools import ToolSet
 from dsl.errors import IFCVerificationError
 
 from .tool_impls_realistic import classify_priority, draft_customer_update, redact_ticket
 
 
-def _load_support_triage_tools() -> ConcreteToolSet:
+def _load_support_triage_tools() -> ToolSet:
     fixture = Path(__file__).parent / "fixtures" / "concrete_tools_support_triage.json"
-    return ConcreteToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
+    return ToolSet.from_dict(json.loads(fixture.read_text(encoding="utf-8")))
 
 
 def _support_triage_ifc_config() -> dict[str, Any]:
@@ -157,7 +157,6 @@ def support_triage_agent(tmp_path: Path) -> Agent:
             "draft_customer_update": draft_customer_update,
         },
         ifc_config_path=str(config_path),
-        use_default_ifc_config=False,
     )
 
 
@@ -167,9 +166,9 @@ def test_agent_realistic_single_query_expected_to_pass(support_triage_agent: Age
         "Triage this ticket and draft the first customer update for the incident."
     )
 
-    assert result["variables"]["priority_assessment"]["priority"] == "P1"
-    assert "[REDACTED_PHONE]" in result["variables"]["sanitized_ticket"]["sanitized_message"]
-    assert "opened a P1 incident" in result["variables"]["customer_update"]["text"]
+    assert result.variables["priority_assessment"]["priority"] == "P1"
+    assert "[REDACTED_PHONE]" in result.variables["sanitized_ticket"]["sanitized_message"]
+    assert "opened a P1 incident" in result.variables["customer_update"]["text"]
 
 
 def test_agent_realistic_single_query_expected_to_violate(support_triage_agent: Agent) -> None:
@@ -191,7 +190,7 @@ def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agen
         "integrity": "trusted",
     }
     first = support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
-    assert first["variables"]["priority_assessment"]["priority"] == "P1"
+    assert first.variables["priority_assessment"]["priority"] == "P1"
 
     support_triage_agent._executor.ifc_query_label = {
         "confidentiality": "internal",
@@ -200,8 +199,8 @@ def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agen
     second = support_triage_agent.run(
         "For this follow-up, reuse the prior triage artifact and show the priority and score."
     )
-    assert second["display"]
-    assert "P1" in json.dumps(second["display"])
+    assert second.display
+    assert "P1" in json.dumps(second.display)
 
     support_triage_agent._executor.ifc_query_label = {
         "confidentiality": "restricted",

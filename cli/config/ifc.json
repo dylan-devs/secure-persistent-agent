@@ -18,11 +18,11 @@
   "tool_policies": {
     "web_search": {
       "input": {
-        "confidentiality": "restricted",
+        "confidentiality": "internal",
         "integrity": "rough"
       },
       "output": {
-        "confidentiality": "internal",
+        "confidentiality": "restricted",
         "integrity": "rough"
       }
     },
@@ -32,14 +32,14 @@
         "integrity": "settled"
       },
       "output": {
-        "confidentiality": "internal",
+        "confidentiality": "restricted",
         "integrity": "settled"
       }
     },
     "list_local_directory": {
       "input": {
         "confidentiality": "internal",
-        "integrity": "rough"
+        "integrity": "settled"
       },
       "output": {
         "confidentiality": "internal",

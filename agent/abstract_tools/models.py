@@ -29,8 +29,8 @@ class JsonSchemaObject:
 
 
 @dataclass(frozen=True)
-class AbstractToolSchema:
-    """Abstract tool schema with normalized fields for planning."""
+class ToolSchema:
+    """Tool schema with normalized fields for planning and execution."""
 
     name: str
     description: str
@@ -38,7 +38,7 @@ class AbstractToolSchema:
     output_schema: JsonSchemaObject
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AbstractToolSchema":
+    def from_dict(cls, data: dict[str, Any]) -> "ToolSchema":
         name = str(data.get("name", "")).strip()
         description = str(data.get("description", "")).strip()
         if not name:
@@ -69,22 +69,34 @@ class AbstractToolSchema:
 
 
 @dataclass(frozen=True)
-class AbstractToolSet:
-    """Container for all abstract tools inferred from a user query."""
+class ToolSet:
+    """Container for tool schemas."""
 
-    tools: list[AbstractToolSchema]
+    tools: list[ToolSchema]
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AbstractToolSet":
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        *,
+        require_at_least_one_tool: bool = False,
+    ) -> "ToolSet":
         raw_tools = data.get("tools", [])
 
         if not isinstance(raw_tools, list):
             raise ValueError("tools must be a list")
-        if not raw_tools:
+        if require_at_least_one_tool and not raw_tools:
             raise ValueError("tools must contain at least one tool schema")
 
-        tools = [AbstractToolSchema.from_dict(item) for item in raw_tools]
+        tools = [ToolSchema.from_dict(item) for item in raw_tools]
         return cls(tools=tools)
 
     def to_dict(self) -> dict[str, Any]:
         return {"tools": [tool.to_dict() for tool in self.tools]}
+
+    def to_input_schemas(self) -> dict[str, dict[str, Any]]:
+        return {tool.name: tool.input_schema.to_dict() for tool in self.tools}
+
+    def to_output_schemas(self) -> dict[str, dict[str, Any]]:
+        return {tool.name: tool.output_schema.to_dict() for tool in self.tools}
+

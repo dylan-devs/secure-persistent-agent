@@ -20,3 +20,45 @@ def test_config_accepts_non_linear_lattice() -> None:
     loaded = load_runtime_config(config)
     assert "hr" in loaded.confidentiality_order
     assert "finance" in loaded.confidentiality_order
+
+
+def test_config_accepts_explicit_schema_registries() -> None:
+    config = make_config()
+    config["concrete_tool_input_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"left": {"type": "string"}, "right": {"type": "string"}},
+            "required": ["left", "right"],
+            "additionalProperties": False,
+        }
+    }
+    config["concrete_tool_output_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        }
+    }
+    config["abstract_tool_input_schemas"] = {
+        "lookup_profile": {
+            "type": "object",
+            "properties": {"person_name": {"type": "string"}},
+            "required": ["person_name"],
+            "additionalProperties": False,
+        }
+    }
+    config["abstract_tool_output_schemas"] = {
+        "lookup_profile": {
+            "type": "object",
+            "properties": {"full_name": {"type": "string"}},
+            "required": ["full_name"],
+            "additionalProperties": False,
+        }
+    }
+
+    loaded = load_runtime_config(config)
+    assert loaded.concrete_tool_input_schemas["concat_text"]["required"] == ["left", "right"]
+    assert loaded.concrete_tool_output_schemas["concat_text"]["required"] == ["text"]
+    assert loaded.abstract_tool_input_schemas["lookup_profile"]["required"] == ["person_name"]
+    assert loaded.abstract_tool_output_schemas["lookup_profile"]["required"] == ["full_name"]

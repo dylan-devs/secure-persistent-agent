@@ -1,9 +1,9 @@
 from .generator import AbstractToolGenerator
-from .models import AbstractToolSchema, AbstractToolSet, JsonSchemaObject
+from .models import JsonSchemaObject, ToolSchema, ToolSet
 
 __all__ = [
     "JsonSchemaObject",
-    "AbstractToolSchema",
-    "AbstractToolSet",
+    "ToolSchema",
+    "ToolSet",
     "AbstractToolGenerator",
 ]

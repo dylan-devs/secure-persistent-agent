@@ -1,100 +1,273 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Callable
 
-from agent.abstract_concrete_mapping import ConcreteToolSet
-from agent.generators import SupportsGenerate, SupportsStructuredGenerate
-from agent.planner import ConcretePlanner, DSLPlan
+from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
+from agent.abstract_tools import AbstractToolGenerator, ToolSet
+from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
+from agent.planner import DSLPlan, DSLPlanner
 from dsl.errors import IFCVerificationError
 from dsl.types import DSLRuntimeResult
 
+from dsl.executor import ExecutionResult
+
 from .execution import AgentExecutor
 from .persistence import InMemoryPersistence
-from .utils import load_ifc_config
+from .loading import load_ifc_config
+
+# Progress phase constants emitted to Agent.on_progress for CLI and telemetry.
+AGENT_PROGRESS_ARTIFACT_STORE = "artifact_store"
+AGENT_PROGRESS_CONCRETE_PLAN = "concrete_plan"
+AGENT_PROGRESS_ABSTRACT_TOOLS = "abstract_tools"
+AGENT_PROGRESS_TOOL_MAPPINGS = "tool_mappings"
+AGENT_PROGRESS_DSL_PLAN = "dsl_plan"
+AGENT_PROGRESS_EXECUTION_START = "execution_start"
+AGENT_PROGRESS_EXECUTION_DONE = "execution_done"
+AGENT_PROGRESS_EXECUTION_IFC_BLOCKED = "execution_ifc_blocked"
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    """The typed result of Agent.run().
+
+    ``status`` is ``"executed"`` on success or ``"ifc_failed"`` when the IFC
+    verifier blocked execution.  Check ``result.succeeded`` as a convenience.
+    """
+
+    plan: DSLPlan
+    display: list[Any]
+    variables: dict[str, Any]
+    trace: list[Any]
+    planning_mode: str
+    status: str
+    abstract_tools: ToolSet
+    tool_mappings: ToolMappingSet | None
+    error: str | None = None
+    ifc_violations: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def succeeded(self) -> bool:
+        return self.status == "executed"
+
 
 @dataclass
 class Agent:
-    """Minimal concrete-only planning agent with execution and persistence."""
+    """Planning agent supporting concrete and abstract planning modes.
+
+    In ``concrete`` mode the planner is given the real tool set directly.
+    In ``abstract`` mode the agent first synthesises abstract tool schemas,
+    maps them to concrete tools via embeddings + LLM, and then plans against
+    the abstract tools so the DSL runtime can apply the mapping at execution time.
+    """
 
     model: SupportsGenerate
-    concrete_tools: ConcreteToolSet
+    concrete_tools: ToolSet
     tool_implementations: dict[str, Any]
+
     persistence: InMemoryPersistence = field(default_factory=InMemoryPersistence)
     qllm_client: SupportsStructuredGenerate | None = None
+    embedding_model: SupportsEmbed | None = None
     ifc_config_path: str | None = None
-    use_default_ifc_config: bool = True
-    mode: str = "concrete_only"
+    mode: str = "concrete"
+    mapping_similarity_threshold: float = 0.5
+    mapping_max_candidates_per_abstract: int = 4
+    on_progress: Callable[[str, dict[str, Any]], None] | None = None
+
+    # Populated during abstract planning; exposed so callers can inspect results.
+    abstract_tools: ToolSet = field(default_factory=lambda: ToolSet(tools=[]))
+    tool_mappings: ToolMappingSet | None = None
 
     def __post_init__(self) -> None:
-        if self.mode != "concrete_only":
-            raise ValueError("only concrete_only mode is currently supported")
-        available = {tool.name for tool in self.concrete_tools.tools}
-        implemented = set(self.tool_implementations.keys())
-        missing = sorted(available - implemented)
-        if missing:
-            missing_str = ", ".join(missing)
-            raise ValueError(f"missing tool implementations for concrete tools: {missing_str}")
-
-        self._planner = ConcretePlanner(model=self.model)
-        tool_output_schemas = {tool.name: tool.output_schema.to_dict() for tool in self.concrete_tools.tools}
-        ifc_cfg = load_ifc_config(
-            ifc_config_path=self.ifc_config_path,
-            use_default_ifc_config=self.use_default_ifc_config,
+        self._validate_mode()
+        self._validate_tool_coverage()
+        ifc_lattice, ifc_tool_policies, ifc_query_label = self._load_ifc_components()
+        self._planner = DSLPlanner(model=self.model)
+        self._abstract_tool_generator = AbstractToolGenerator(model=self.model)
+        self._tool_mapper = ToolMapper(
+            model=self.model,
+            embedding_model=self.embedding_model,  # type: ignore[arg-type]
+            similarity_threshold=self.mapping_similarity_threshold,
+            max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
         )
-        ifc_lattice = ifc_cfg.get("lattice")
-        if ifc_lattice is not None and not isinstance(ifc_lattice, dict):
-            raise ValueError("ifc config 'lattice' must be an object")
-        ifc_tool_policies = ifc_cfg.get("tool_policies")
-        if ifc_tool_policies is not None and not isinstance(ifc_tool_policies, dict):
-            raise ValueError("ifc config 'tool_policies' must be an object")
-        ifc_query_label = ifc_cfg.get("query_label")
-        if ifc_query_label is not None and not isinstance(ifc_query_label, dict):
-            raise ValueError("ifc config 'query_label' must be an object")
         self._executor = AgentExecutor(
             tools=self.tool_implementations,
             persistence=self.persistence,
             qllm_client=self.qllm_client,
-            tool_output_schemas=tool_output_schemas,
+            concrete_tools=self.concrete_tools,
+            abstract_tools=self.abstract_tools,
             ifc_lattice=ifc_lattice,
             ifc_tool_policies=ifc_tool_policies,
             ifc_query_label=ifc_query_label,
+            planning_mode=self.mode,
         )
 
-    def plan(self, query: str, **kwargs: Any) -> DSLPlan:
-        return self._planner.generate(
+    # ------------------------------------------------------------------
+    # Validation helpers called from __post_init__
+    # ------------------------------------------------------------------
+
+    def _validate_mode(self) -> None:
+        if self.mode not in {"concrete", "abstract"}:
+            raise ValueError("mode must be one of: concrete, abstract")
+        if self.mode == "abstract" and self.embedding_model is None:
+            raise ValueError("embedding_model is required when mode='abstract'")
+
+    def _validate_tool_coverage(self) -> None:
+        available = {tool.name for tool in self.concrete_tools.tools}
+        implemented = set(self.tool_implementations.keys())
+        missing = sorted(available - implemented)
+        if missing:
+            raise ValueError(
+                f"missing tool implementations for concrete tools: {', '.join(missing)}"
+            )
+
+    def _load_ifc_components(
+        self,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+        """Load and validate the optional IFC config file.
+
+        Returns (lattice, tool_policies, query_label), each of which may be None
+        when not specified (the executor will apply its own defaults).
+        """
+        cfg = load_ifc_config(ifc_config_path=self.ifc_config_path)
+
+        lattice = cfg.get("lattice")
+        if lattice is not None and not isinstance(lattice, dict):
+            raise ValueError("ifc config 'lattice' must be an object")
+
+        tool_policies = cfg.get("tool_policies")
+        if tool_policies is not None and not isinstance(tool_policies, dict):
+            raise ValueError("ifc config 'tool_policies' must be an object")
+
+        query_label = cfg.get("query_label")
+        if query_label is not None and not isinstance(query_label, dict):
+            raise ValueError("ifc config 'query_label' must be an object")
+
+        return lattice, tool_policies, query_label
+
+    # ------------------------------------------------------------------
+    # Progress helper
+    # ------------------------------------------------------------------
+
+    def _emit(self, phase: str, payload: dict[str, Any]) -> None:
+        if self.on_progress:
+            self.on_progress(phase, payload)
+
+    # ------------------------------------------------------------------
+    # Planning
+    # ------------------------------------------------------------------
+
+    def _plan_concrete(self, query: str, **kwargs: Any) -> DSLPlan:
+        plan = self._planner.generate(
             query=query,
-            concrete_tools=self.concrete_tools,
+            tools=self.concrete_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             **kwargs,
         )
+        self._emit(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": plan.to_dict()})
+        return plan
 
-    def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> dict[str, Any]:
+    def _plan_abstract(self, query: str, **kwargs: Any) -> DSLPlan:
+        self.abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        self._emit(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": self.abstract_tools.to_dict()})
+
+        self.tool_mappings = self._tool_mapper.generate(
+            query=query,
+            abstract_tools=self.abstract_tools,
+            concrete_tools=self.concrete_tools,
+            plan=None,
+            **kwargs,
+        )
+        self._emit(AGENT_PROGRESS_TOOL_MAPPINGS, {"tool_mappings": self.tool_mappings.to_dict()})
+
+        plan = self._planner.generate(
+            query=query,
+            tools=self.abstract_tools,
+            persisted_artifacts=self.persistence.artifacts_for_planner(),
+            **kwargs,
+        )
+        self._emit(AGENT_PROGRESS_DSL_PLAN, {"plan": plan.to_dict()})
+        return plan
+
+    def plan(self, query: str, **kwargs: Any) -> DSLPlan:
+        if self.mode == "abstract":
+            return self._plan_abstract(query, **kwargs)
+        return self._plan_concrete(query, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Execution
+    # ------------------------------------------------------------------
+
+    def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> AgentResult:
+        self._emit(
+            AGENT_PROGRESS_ARTIFACT_STORE,
+            {"artifacts": self.persistence.artifacts_for_planner()},
+        )
         plan = self.plan(query, **kwargs)
+
+        self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
+
+        execute_kwargs = {}
+        if self.mode == "abstract":
+            execute_kwargs = {
+                "abstract_tools": self.abstract_tools,
+                "tool_mapping_registry": self.tool_mappings.as_runtime_registry() if self.tool_mappings else {},
+            }
+
         try:
-            execution = self._executor.execute(plan.steps)
+            execution = self._executor.execute(plan.steps, **execute_kwargs)
         except IFCVerificationError as exc:
+            self._emit(AGENT_PROGRESS_EXECUTION_IFC_BLOCKED, {"error": str(exc)})
             if raise_on_ifc_failure:
                 raise
-            violations: list[dict[str, Any]] = []
-            rt = self._executor.last_runtime_result
-            if rt is not None:
-                violations = [asdict(v) for v in rt.ifc.violations]
-            return {
-                "plan": plan.to_dict(),
-                "display": [],
-                "variables": {},
-                "trace": [],
-                "status": "ifc_failed",
-                "error": str(exc),
-                "ifc_violations": violations,
-            }
-        return {
-            "plan": plan.to_dict(),
-            "display": execution.display_outputs,
-            "variables": execution.variables,
-            "trace": execution.trace,
-        }
+            return self._build_ifc_failure_result(plan, exc)
+
+        self._emit(
+            AGENT_PROGRESS_EXECUTION_DONE,
+            {
+                "trace_steps": len(execution.trace),
+                "display_batches": len(execution.display_outputs),
+            },
+        )
+        return self._build_success_result(plan, execution)
+
+    # ------------------------------------------------------------------
+    # Result builders
+    # ------------------------------------------------------------------
+
+    def _build_success_result(self, plan: DSLPlan, execution: ExecutionResult) -> AgentResult:
+        return AgentResult(
+            plan=plan,
+            display=execution.display_outputs,
+            variables=execution.variables,
+            trace=execution.trace,
+            planning_mode=self.mode,
+            status="executed",
+            abstract_tools=self.abstract_tools,
+            tool_mappings=self.tool_mappings,
+        )
+
+    def _build_ifc_failure_result(self, plan: DSLPlan, exc: IFCVerificationError) -> AgentResult:
+        violations: list[dict[str, Any]] = []
+        rt = self._executor.last_runtime_result
+        if rt is not None:
+            violations = [asdict(v) for v in rt.ifc.violations]
+        return AgentResult(
+            plan=plan,
+            display=[],
+            variables={},
+            trace=[],
+            planning_mode=self.mode,
+            status="ifc_failed",
+            abstract_tools=self.abstract_tools,
+            tool_mappings=self.tool_mappings,
+            error=str(exc),
+            ifc_violations=violations,
+        )
+
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
 
     @property
     def last_runtime_result(self) -> DSLRuntimeResult | None:

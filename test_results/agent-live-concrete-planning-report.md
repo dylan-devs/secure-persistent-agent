@@ -14,10 +14,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Combine the two provided strings into a single text value before casing transformation.",
+      "intent": "Concatenate the two requested literal strings into one text value.",
       "output": "joined",
-      "output_semantics": "An object with a single field text containing the concatenated string 'hello world'. Reuse if the same exact pair of inputs must be joined again; otherwise recompute.",
-      "step_id": "oqi4nai3",
+      "output_semantics": "Object with a text field containing the concatenated string; reuse if the same concatenation result is needed, otherwise recompute from the literals.",
+      "step_id": "4247wzob",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -32,10 +32,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           }
         }
       },
-      "intent": "Transform the concatenated text to uppercase as the final processing step.",
+      "intent": "Convert the concatenated text to uppercase as requested.",
       "output": "uppercased",
-      "output_semantics": "An object with a single field text containing the uppercase version of the joined string. Reuse when the same joined text must be uppercased again; recompute if the input text differs.",
-      "step_id": "rqltaikd",
+      "output_semantics": "Object with a text field containing the uppercased string; reuse if the uppercase of this exact joined value is needed, otherwise recompute.",
+      "step_id": "ilk71sg2",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -50,7 +50,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           }
         }
       ],
-      "step_id": "xqlrfc0p",
+      "step_id": "q3my9y4j",
       "type": "display"
     }
   ]
@@ -82,15 +82,37 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ```json
 [
   {
+    "concrete_tool_name": "concat_text",
+    "inputs": {
+      "left": "hello ",
+      "right": "world"
+    },
     "output": "joined",
-    "step_id": "oqi4nai3",
+    "result": {
+      "text": "hello world"
+    },
+    "step_id": "4247wzob",
     "step_index": 0,
     "tool_name": "concat_text",
     "type": "tool"
   },
   {
+    "concrete_tool_name": "uppercase_text",
+    "inputs": {
+      "text": {
+        "attr": {
+          "path": [
+            "text"
+          ],
+          "var": "joined"
+        }
+      }
+    },
     "output": "uppercased",
-    "step_id": "rqltaikd",
+    "result": {
+      "text": "HELLO WORLD"
+    },
+    "step_id": "ilk71sg2",
     "step_index": 1,
     "tool_name": "uppercase_text",
     "type": "tool"
@@ -106,7 +128,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         }
       }
     ],
-    "step_id": "xqlrfc0p",
+    "step_id": "q3my9y4j",
     "step_index": 2,
     "type": "display"
   }
@@ -116,12 +138,25 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ## Persisted References (with labels)
 ```json
 {
-  "joined:oqi4nai3": {
+  "joined:4247wzob": {
     "abstract_metadata": {
-      "intent": "Combine the two provided strings into a single text value before casing transformation.",
-      "output_semantics": "An object with a single field text containing the concatenated string 'hello world'. Reuse if the same exact pair of inputs must be joined again; otherwise recompute.",
+      "concrete_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Joined text output.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "intent": "Concatenate the two requested literal strings into one text value.",
+      "output_semantics": "Object with a text field containing the concatenated string; reuse if the same concatenation result is needed, otherwise recompute from the literals.",
       "output_var": "joined",
-      "reference": "joined:oqi4nai3",
+      "reference": "joined:4247wzob",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -136,7 +171,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "oqi4nai3"
+      "step_id": "4247wzob"
     },
     "label": {
       "confidentiality": "public",
@@ -146,12 +181,25 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
       "text": "hello world"
     }
   },
-  "uppercased:rqltaikd": {
+  "uppercased:ilk71sg2": {
     "abstract_metadata": {
-      "intent": "Transform the concatenated text to uppercase as the final processing step.",
-      "output_semantics": "An object with a single field text containing the uppercase version of the joined string. Reuse when the same joined text must be uppercased again; recompute if the input text differs.",
+      "concrete_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Uppercased text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "intent": "Convert the concatenated text to uppercase as requested.",
+      "output_semantics": "Object with a text field containing the uppercased string; reuse if the uppercase of this exact joined value is needed, otherwise recompute.",
       "output_var": "uppercased",
-      "reference": "uppercased:rqltaikd",
+      "reference": "uppercased:ilk71sg2",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -166,7 +214,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "rqltaikd"
+      "step_id": "ilk71sg2"
     },
     "label": {
       "confidentiality": "public",

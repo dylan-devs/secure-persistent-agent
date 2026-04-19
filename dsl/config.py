@@ -90,14 +90,26 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     if not tool_registry:
         raise DSLConfigError("config.tool_registry cannot be empty")
 
-    tool_output_schemas_cfg = data.get("tool_output_schemas", {})
-    if not isinstance(tool_output_schemas_cfg, dict):
-        raise DSLConfigError("config.tool_output_schemas must be an object")
-    tool_output_schemas: dict[str, dict[str, Any]] = {}
-    for tool_name, schema in tool_output_schemas_cfg.items():
-        if not isinstance(schema, dict):
-            raise DSLConfigError(f"tool_output_schemas['{tool_name}'] must be an object")
-        tool_output_schemas[str(tool_name)] = schema
+    def _parse_schema_registry(field_name: str) -> dict[str, dict[str, Any]]:
+        registry_cfg = data.get(field_name, {})
+        if not isinstance(registry_cfg, dict):
+            raise DSLConfigError(f"config.{field_name} must be an object")
+        registry: dict[str, dict[str, Any]] = {}
+        for tool_name, schema in registry_cfg.items():
+            if not isinstance(schema, dict):
+                raise DSLConfigError(f"{field_name}['{tool_name}'] must be an object")
+            registry[str(tool_name)] = schema
+        return registry
+
+    concrete_tool_input_schemas = _parse_schema_registry("concrete_tool_input_schemas")
+    concrete_tool_output_schemas = _parse_schema_registry("concrete_tool_output_schemas")
+    abstract_tool_input_schemas = _parse_schema_registry("abstract_tool_input_schemas")
+    abstract_tool_output_schemas = _parse_schema_registry("abstract_tool_output_schemas")
+
+    # Backwards compatibility for callers still using the old key.
+    legacy_tool_output_schemas = _parse_schema_registry("tool_output_schemas")
+    if legacy_tool_output_schemas and not concrete_tool_output_schemas:
+        concrete_tool_output_schemas = dict(legacy_tool_output_schemas)
 
     qllm_cfg = data.get("quarantine_llm")
     if not isinstance(qllm_cfg, dict):
@@ -111,6 +123,19 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     if not isinstance(references_cfg, dict):
         raise DSLConfigError("config.references must be an object")
     references = ReferenceStore.from_dict(references_cfg)
+
+    planning_mode = str(data.get("planning_mode", "concrete")).strip().lower() or "concrete"
+    if planning_mode not in {"concrete", "abstract"}:
+        raise DSLConfigError("config.planning_mode must be 'concrete' or 'abstract'")
+
+    tool_mapping_registry_cfg = data.get("tool_mapping_registry", {})
+    if not isinstance(tool_mapping_registry_cfg, dict):
+        raise DSLConfigError("config.tool_mapping_registry must be an object")
+    tool_mapping_registry: dict[str, dict[str, Any]] = {}
+    for tool_name, mapping in tool_mapping_registry_cfg.items():
+        if not isinstance(mapping, dict):
+            raise DSLConfigError(f"tool_mapping_registry['{tool_name}'] must be an object")
+        tool_mapping_registry[str(tool_name)] = mapping
 
     known_conf = set(confidentiality_order)
     known_int = set(integrity_order)
@@ -140,7 +165,11 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
         integrity_order=integrity_order,
         tool_policies=policy_store.policies,
         tool_registry={str(k): str(v) for k, v in tool_registry.items()},
-        tool_output_schemas=tool_output_schemas,
+        concrete_tool_input_schemas=concrete_tool_input_schemas,
+        concrete_tool_output_schemas=concrete_tool_output_schemas,
+        abstract_tool_input_schemas=abstract_tool_input_schemas,
+        abstract_tool_output_schemas=abstract_tool_output_schemas,
+        tool_output_schemas=concrete_tool_output_schemas,
         qllm=QLLMConfig(
             provider=provider,
             model=model,
@@ -148,4 +177,6 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
             options=qllm_cfg.get("options", {}) if isinstance(qllm_cfg.get("options"), dict) else {},
         ),
         references=references.artifacts,
+        planning_mode=planning_mode,
+        tool_mapping_registry=tool_mapping_registry,
     )

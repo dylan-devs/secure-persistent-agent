@@ -18,8 +18,6 @@ def _require_fields(step: dict[str, Any], required: set[str], *, step_type: str)
 def _read_var_refs(value: Any) -> set[str]:
     refs: set[str] = set()
     if isinstance(value, str):
-        if value.startswith("$"):
-            refs.add(value[1:])
         return refs
     if isinstance(value, list):
         for item in value:

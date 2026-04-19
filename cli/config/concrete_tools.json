@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "web_search",
-      "description": "Fake web search: returns deterministic snippet-style results for a query (no network).",
+      "description": "Web search tool.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -12,7 +12,7 @@
           },
           "max_results": {
             "type": "integer",
-            "description": "Maximum number of fake results to return (1–5).",
+            "description": "Maximum number of results.",
             "minimum": 1,
             "maximum": 5
           }
@@ -23,7 +23,10 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "query_normalized": { "type": "string" },
+          "query_normalized": {
+            "type": "string",
+            "description": "Whitespace-normalized query string used for the fake search."
+          },
           "results": {
             "type": "array",
             "items": {
@@ -44,18 +47,13 @@
     },
     {
       "name": "read_local_file",
-      "description": "Fake local file read: returns canned content for a small allowlist of paths only (no real disk IO).",
+      "description": "Reads a local file given a path.",
       "input_schema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute or project-relative path string (fake resolver)."
-          },
-          "encoding": {
-            "type": "string",
-            "description": "Ignored in the fake; reserved for a real implementation.",
-            "default": "utf-8"
+            "description": "Absolute or project-relative path string."
           }
         },
         "required": ["path"],
@@ -65,22 +63,21 @@
         "type": "object",
         "properties": {
           "path_resolved": { "type": "string" },
-          "content": { "type": "string" },
-          "byte_length": { "type": "integer" }
+          "content": { "type": "string" }
         },
-        "required": ["path_resolved", "content", "byte_length"],
+        "required": ["path_resolved", "content"],
         "additionalProperties": false
       }
     },
     {
       "name": "list_local_directory",
-      "description": "Fake directory listing: returns canned entries for a small allowlist of directories (no real disk IO).",
+      "description": "Lists the files and directories in a path.",
       "input_schema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "Directory path string (fake resolver)."
+            "description": "Directory path string."
           }
         },
         "required": ["path"],

@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import argparse
-import json
-import sys
 from typing import Any
 
 from dotenv import load_dotenv
 
 from agent import Agent
-from agent.generators import create_generator, create_structured_generator
+from agent.generators import create_embedding_generator, create_generator, create_structured_generator
 from agent.loading import load_concrete_tool_set, load_tool_implementations
-from cli.runtime_io import print_display, write_dump_file
+from cli.runtime_io import print_agent_cli_result, print_cli_exception, print_progress_phase, write_dump_file
 from cli.seed import seed_persistence
+from cli.terminal import ColorMode
+from dsl.errors import DSLRuntimeError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,18 +26,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--concrete-tools-file",
-        default="agent/tests/fixtures/concrete_tools.json",
+        default="cli/config/concrete_tools.json",
         help="Path to concrete tool schemas JSON file.",
     )
     parser.add_argument(
         "--tool-impl-module",
-        default="tool_impls",
+        default="cli.config.tool_impls",
         help="Import path for tool implementations (default: tool_impls).",
     )
     parser.add_argument(
         "--tool-impl-file",
         default=None,
         help="Optional python file path for tool implementations; overrides --tool-impl-module.",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["concrete", "abstract"],
+        default="concrete",
+        help="Planning mode: concrete | abstract.",
     )
     parser.add_argument(
         "--model",
@@ -67,6 +73,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional q-llm model name (enables q-llm execution support).",
     )
     parser.add_argument(
+        "--embedding-model",
+        default="text-embedding-3-small",
+        help="Embedding model used for abstract->concrete similarity filtering.",
+    )
+    parser.add_argument(
+        "--embedding-provider",
+        default="openai",
+        help="Embedding provider override (currently supports openai).",
+    )
+    parser.add_argument(
         "--qllm-provider",
         default="openai",
         help="q-llm provider override for structured generator.",
@@ -79,14 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--ifc-config-path",
-        default=None,
+        default="cli/config/ifc.json",
         help="Optional IFC config JSON file path.",
-    )
-    parser.add_argument(
-        "--use-default-ifc-config",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Whether to auto-load configuration/default.json when present.",
     )
     parser.add_argument(
         "--seed-artifacts-file",
@@ -105,9 +115,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pretty-print display output and dump JSON.",
     )
     parser.add_argument(
-        "--interactive",
+        "--color",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Terminal colors and boxes: auto (TTY + NO_COLOR), always, or never.",
+    )
+    parser.add_argument(
+        "--no-step-progress",
         action="store_true",
-        help="Start interactive mode and enter queries in a loop.",
+        help="Disable live phase panels (abstract tools, mapping, plan, execution). Final summary unchanged.",
     )
     return parser
 
@@ -119,25 +135,29 @@ def _run_query(
     dump_file: str,
     model_kwargs: dict[str, Any],
     pretty: bool,
+    color_mode: ColorMode,
 ) -> bool:
-    """Run one query. Returns False if IFC verification blocked execution."""
-    result = agent.run(query, raise_on_ifc_failure=False, **model_kwargs)
+    """Run one query. Returns False on IFC failure, parse/validation errors, or bad model output."""
+    try:
+        result = agent.run(query, raise_on_ifc_failure=False, **model_kwargs)
+    except (DSLRuntimeError, ValueError) as exc:
+        print_cli_exception(query=query, exc=exc, color_mode=color_mode)
+        write_dump_file(
+            dump_file=dump_file,
+            query=query,
+            agent_result={"status": "error", "error": str(exc), "exception": exc.__class__.__name__},
+            pretty=pretty,
+        )
+        return False
+
     write_dump_file(
         dump_file=dump_file,
         query=query,
-        run_result=result,
-        runtime_result=agent.last_runtime_result,
-        persistence_payload=agent.persistence.to_reference_payload(),
+        agent_result=result,
         pretty=pretty,
     )
-    if result.get("status") == "ifc_failed":
-        print(f"IFC verification failed: {result.get('error', '')}", file=sys.stderr)
-        violations = result.get("ifc_violations") or []
-        if violations:
-            print(json.dumps(violations, indent=2 if pretty else None), file=sys.stderr)
-        return False
-    print_display(result.get("display", []), pretty=pretty)
-    return True
+    print_agent_cli_result(query=query, result=result, pretty=pretty, color_mode=color_mode)
+    return result.succeeded
 
 
 def main() -> int:
@@ -156,6 +176,7 @@ def main() -> int:
         module_file=args.tool_impl_file,
     )
     qllm_client = None
+    embedding_model = None
     if args.qllm_model:
         provider = args.qllm_provider.strip().lower()
         qllm_client = create_structured_generator(
@@ -163,13 +184,26 @@ def main() -> int:
             provider=provider,
             temperature=args.qllm_temperature,
         )
+    if args.mode == "abstract":
+        embedding_model = create_embedding_generator(
+            name=args.embedding_model,
+            provider=args.embedding_provider,
+        )
+
+    color_mode: ColorMode = args.color  # type: ignore[assignment]
+
+    def _on_progress(phase: str, payload: dict[str, Any]) -> None:
+        print_progress_phase(color_mode=color_mode, phase=phase, payload=payload, pretty=args.pretty)
+
     agent = Agent(
         model=model,
         concrete_tools=concrete_tools,
         tool_implementations=tool_implementations,
         qllm_client=qllm_client,
+        embedding_model=embedding_model,
         ifc_config_path=args.ifc_config_path,
-        use_default_ifc_config=args.use_default_ifc_config,
+        mode=args.mode,
+        on_progress=None if args.no_step_progress else _on_progress,
     )
     seed_persistence(agent, args.seed_artifacts_file)
 
@@ -177,8 +211,7 @@ def main() -> int:
     if args.max_tokens is not None:
         model_kwargs["max_tokens"] = args.max_tokens
 
-    interactive_mode = args.interactive or not args.query
-    if interactive_mode:
+    if not args.query:
         while True:
             user_query = input("> ").strip()
             if not user_query:
@@ -191,6 +224,7 @@ def main() -> int:
                 dump_file=args.dump_file,
                 model_kwargs=model_kwargs,
                 pretty=args.pretty,
+                color_mode=color_mode,
             )
         return 0
 
@@ -200,6 +234,7 @@ def main() -> int:
         dump_file=args.dump_file,
         model_kwargs=model_kwargs,
         pretty=args.pretty,
+        color_mode=color_mode,
     )
     return 0 if ok else 1
 

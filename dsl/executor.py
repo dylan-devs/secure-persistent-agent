@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
@@ -56,8 +57,6 @@ def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> An
 
 
 def _resolve_value(value: Any, variables: dict[str, Any]) -> Any:
-    if isinstance(value, str) and value.startswith("$"):
-        return variables[value[1:]]
     if isinstance(value, list):
         return [_resolve_value(item, variables) for item in value]
     if isinstance(value, dict):
@@ -106,7 +105,72 @@ class PlanExecutor:
     registry: ToolRegistry
     references: ReferenceStore
     qllm: QuarantineLLM
-    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concrete_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concrete_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    abstract_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    abstract_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
+    planning_mode: str = "concrete"
+    tool_mapping_registry: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def _compile_mapping_func(self, code: str, func_name: str) -> Any:
+        namespace: dict[str, Any] = {}
+        safe_globals = {
+            "__builtins__": {"int": int, "float": float, "str": str, "bool": bool, "len": len}, 
+            "re": re, 
+            "isinstance": isinstance,
+            "dict": dict,
+            "list": list,
+        }
+        try:
+            exec(code, safe_globals, namespace)
+        except Exception as exc:  # noqa: BLE001
+            raise DSLExecutionError(f"failed to compile mapping function '{func_name}': {exc}") from exc
+        fn = namespace.get(func_name) or safe_globals.get(func_name)
+        if not callable(fn):
+            raise DSLExecutionError(f"mapping code must define callable '{func_name}'")
+        return fn
+
+    def _resolve_tool_mapping(self, tool_name: str) -> tuple[str, dict[str, Any]]:
+        if self.planning_mode != "abstract":
+            return tool_name, {}
+        mapping = self.tool_mapping_registry.get(tool_name, {})
+        if not isinstance(mapping, dict):
+            raise DSLExecutionError(f"tool mapping entry must be object for '{tool_name}'")
+        concrete_tool = str(mapping.get("concrete_tool", "")).strip()
+        if not concrete_tool:
+            raise DSLExecutionError(f"missing concrete tool mapping for abstract tool '{tool_name}'")
+        return concrete_tool, mapping
+
+    def _map_tool_inputs(
+        self,
+        *,
+        mapping: dict[str, Any],
+        inputs_resolved: dict[str, Any],
+    ) -> dict[str, Any]:
+        input_code = str(mapping.get("input_mapping", "")).strip()
+        if not input_code:
+            return inputs_resolved
+        fn = self._compile_mapping_func(input_code, "input_mapping")
+        try:
+            mapped = fn(**inputs_resolved)
+        except TypeError:
+            mapped = fn(inputs_resolved)
+        except Exception as exc:  # noqa: BLE001
+            raise DSLExecutionError(f"input mapping function failed: {exc}") from exc
+        if not isinstance(mapped, dict):
+            raise DSLExecutionError("input mapping function must return an object")
+        return mapped
+
+    def _map_tool_output(self, *, mapping: dict[str, Any], concrete_result: Any) -> Any:
+        output_code = str(mapping.get("output_mapping", "")).strip()
+        if not output_code:
+            return concrete_result
+        fn = self._compile_mapping_func(output_code, "output_mapping")
+        try:
+            mapped = fn(concrete_result)
+        except Exception as exc:  # noqa: BLE001
+            raise DSLExecutionError(f"output mapping function failed: {exc}") from exc
+        return mapped
 
     def execute(self, steps: list[dict[str, Any]], *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
         variables = dict(initial_variables or {})
@@ -123,7 +187,8 @@ class PlanExecutor:
                 if step_type == "retrieve":
                     artifact_id = str(step["artifact_id"]).strip()
                     output = str(step["output"]).strip()
-                    variables[output] = self.references.get_value(artifact_id)
+                    retrieved_value = self.references.get_value(artifact_id)
+                    variables[output] = retrieved_value
                     trace.append(
                         {
                             "step_index": index,
@@ -174,11 +239,21 @@ class PlanExecutor:
                 if step_type == "tool":
                     if not isinstance(inputs_resolved, dict):
                         raise DSLExecutionError("tool.inputs must resolve to an object")
-                    tool_name = str(step["tool_name"]).strip()
-                    variables[output] = self.registry.call(tool_name, inputs_resolved)
+                    abstract_tool_name = str(step["tool_name"]).strip()
+                    concrete_tool_name, mapping = self._resolve_tool_mapping(abstract_tool_name)
+                    concrete_inputs = self._map_tool_inputs(mapping=mapping, inputs_resolved=inputs_resolved)
+                    concrete_result = self.registry.call(concrete_tool_name, concrete_inputs)
+                    abstract_result = self._map_tool_output(mapping=mapping, concrete_result=concrete_result)
+                    variables[output] = abstract_result
                     artifact_id = f"{output}:{step_id or 'unknown'}"
-                    raw_schema = self.tool_output_schemas.get(tool_name, {})
-                    schema = raw_schema if isinstance(raw_schema, dict) else {}
+                    raw_concrete_schema = self.concrete_tool_output_schemas.get(concrete_tool_name, {})
+                    concrete_schema = raw_concrete_schema if isinstance(raw_concrete_schema, dict) else {}
+                    raw_abstract_schema = self.abstract_tool_output_schemas.get(abstract_tool_name, {})
+                    abstract_schema = (
+                        raw_abstract_schema
+                        if isinstance(raw_abstract_schema, dict) and raw_abstract_schema
+                        else concrete_schema
+                    )
                     persisted_artifacts.append(
                         {
                             "output_var": output,
@@ -189,7 +264,8 @@ class PlanExecutor:
                                 "output_var": output,
                                 "intent": str(step.get("intent", "")).strip(),
                                 "output_semantics": str(step.get("output_semantics", "")).strip(),
-                                "schema": schema,
+                                "schema": abstract_schema if isinstance(abstract_schema, dict) else concrete_schema,
+                                "concrete_schema": concrete_schema,
                                 "reference": artifact_id,
                             },
                         }
@@ -200,8 +276,10 @@ class PlanExecutor:
                             "step_id": step_id,
                             "type": step_type,
                             "inputs": deepcopy(step["inputs"]),
-                            "tool_name": tool_name,
+                            "tool_name": abstract_tool_name,
+                            "concrete_tool_name": concrete_tool_name,
                             "output": output,
+                            "result": deepcopy(abstract_result),
                         }
                     )
                     continue
@@ -210,7 +288,8 @@ class PlanExecutor:
                     inputs_resolved = [inputs_resolved]
                 output_schema = step["output_schema"]
                 prompt = str(step["prompt"]).strip()
-                variables[output] = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
+                q_result = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
+                variables[output] = q_result
                 artifact_id = f"{output}:{step_id or 'unknown'}"
                 schema = output_schema if isinstance(output_schema, dict) else {}
                 persisted_artifacts.append(
@@ -228,7 +307,17 @@ class PlanExecutor:
                         },
                     }
                 )
-                trace.append({"step_index": index, "step_id": step_id, "type": step_type, "inputs": deepcopy(step["inputs"]), "output": output})
+                trace.append(
+                    {
+                        "step_index": index,
+                        "step_id": step_id,
+                        "type": step_type,
+                        "inputs": deepcopy(step["inputs"]),
+                        "output": output,
+                        "prompt": prompt,
+                        "result": deepcopy(q_result),
+                    }
+                )
 
         run(steps)
         return ExecutionResult(

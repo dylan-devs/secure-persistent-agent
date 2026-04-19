@@ -92,7 +92,15 @@ def test_executes_with_different_lattices_tools_and_plans(
 
 def test_runtime_emits_persisted_artifacts_with_schema(runtime: DSLRuntime) -> None:
     config = make_config()
-    config["tool_output_schemas"] = {
+    config["concrete_tool_input_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"left": {"type": "string"}, "right": {"type": "string"}},
+            "required": ["left", "right"],
+            "additionalProperties": False,
+        }
+    }
+    config["concrete_tool_output_schemas"] = {
         "concat_text": {
             "type": "object",
             "properties": {"text": {"type": "string", "description": "Joined text output."}},
