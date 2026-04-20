@@ -38,10 +38,29 @@ class Predicate:
 
 @dataclass(frozen=True)
 class PlanStep:
-    """Typed step wrapper while preserving original payload."""
+    """Typed step wrapper.
+
+    Leaf fields (tool name, output, inputs, etc.) are in ``payload``.
+    Nested steps for ``condition`` and ``loop`` steps are in the typed
+    ``true_branch``, ``false_branch``, and ``body`` fields — never as raw
+    dicts inside ``payload``.
+    """
 
     step_type: str
     payload: dict[str, Any]
+    true_branch: tuple[PlanStep, ...] = ()
+    false_branch: tuple[PlanStep, ...] = ()
+    body: tuple[PlanStep, ...] = ()
+
+
+def _step_to_dict(step: PlanStep) -> dict[str, Any]:
+    result = dict(step.payload)
+    if step.step_type == "condition":
+        result["true_branch"] = [_step_to_dict(s) for s in step.true_branch]
+        result["false_branch"] = [_step_to_dict(s) for s in step.false_branch]
+    elif step.step_type == "loop":
+        result["body"] = [_step_to_dict(s) for s in step.body]
+    return result
 
 
 @dataclass(frozen=True)
@@ -51,7 +70,7 @@ class DSLPlan:
     steps: list[PlanStep]
 
     def to_dict(self) -> dict[str, Any]:
-        return {"steps": [step.payload for step in self.steps]}
+        return {"steps": [_step_to_dict(step) for step in self.steps]}
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -7,7 +8,7 @@ from dsl.attr_path import parse_attr_path
 from dsl.errors import IFCViolation, IFCVerificationError
 from dsl.ifc.lattice import Lattice
 from dsl.ifc.policies import ToolPolicyStore
-from dsl.types import DSLPlan, IFCResult, SecurityLabel
+from dsl.types import DSLPlan, IFCResult, PlanStep, SecurityLabel
 
 
 def _resolve_refs(value: Any) -> set[str]:
@@ -91,16 +92,17 @@ def verify_plan_ifc(
     labels = dict(initial_labels)
     violations: list[IFCViolation] = []
 
-    def walk_steps(steps: list[dict[str, Any]], pc: SecurityLabel) -> bool:
+    def walk_steps(steps: Sequence[PlanStep], pc: SecurityLabel) -> bool:
         nonlocal labels
 
         for index, step in enumerate(steps):
-            step_type = str(step.get("type", "")).strip()
-            step_id = str(step.get("step_id", "")).strip() or None
+            payload = step.payload
+            step_type = step.step_type
+            step_id = str(payload.get("step_id", "")).strip() or None
 
             if step_type == "retrieve":
-                output = str(step["output"])
-                source_var = str(step["artifact_id"])
+                output = str(payload["output"])
+                source_var = str(payload["artifact_id"])
                 if source_var not in labels:
                     violations.append(
                         IFCViolation(
@@ -119,23 +121,23 @@ def verify_plan_ifc(
                 continue
 
             if step_type == "condition":
-                predicate_label = _eval_predicate_ref_labels(step["predicate"], labels, pc, lattice)
+                predicate_label = _eval_predicate_ref_labels(payload["predicate"], labels, pc, lattice)
                 nested_pc = lattice.label_join(pc, predicate_label)
-                if not walk_steps(step["true_branch"], nested_pc):
+                if not walk_steps(step.true_branch, nested_pc):
                     return False
-                if not walk_steps(step["false_branch"], nested_pc):
+                if not walk_steps(step.false_branch, nested_pc):
                     return False
                 continue
 
             if step_type == "loop":
-                collection_refs = _resolve_refs(step["collection"])
+                collection_refs = _resolve_refs(payload["collection"])
                 loop_pc = _input_effective_label(collection_refs, labels, pc, lattice)
-                item_var = str(step.get("item_var", "")).strip()
+                item_var = str(payload.get("item_var", "")).strip()
                 had_item_var = item_var in labels
                 previous_item_label = labels.get(item_var)
                 if item_var:
                     labels[item_var] = loop_pc
-                if not walk_steps(step["body"], loop_pc):
+                if not walk_steps(step.body, loop_pc):
                     return False
                 if item_var:
                     if had_item_var and previous_item_label is not None:
@@ -144,16 +146,16 @@ def verify_plan_ifc(
                         labels.pop(item_var, None)
                 continue
 
-            refs = _resolve_refs(step.get("inputs"))
+            refs = _resolve_refs(payload.get("inputs"))
             effective = _input_effective_label(refs, labels, pc, lattice)
-            output = str(step["output"]).strip()
+            output = str(payload["output"]).strip()
 
             if step_type == "q-llm":
                 # q-llm is treated as a conservative transform with pc/influence only.
                 labels[output] = effective
                 continue
 
-            tool_name = str(step["tool_name"]).strip()
+            tool_name = str(payload["tool_name"]).strip()
             policy = policies.get(tool_name)
 
             if not lattice.confidentiality.leq(effective.confidentiality, policy.input_label.confidentiality):
@@ -199,5 +201,5 @@ def verify_plan_ifc(
 
         return True
 
-    passed = walk_steps([s.payload for s in plan.steps], query_label)
+    passed = walk_steps(plan.steps, query_label)
     return IFCResult(passed=passed, labels=labels, violations=violations)

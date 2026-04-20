@@ -173,9 +173,6 @@ class PlanExecutor:
             raise DSLExecutionError(f"output mapping function failed: {exc}") from exc
         return mapped
 
-    def _to_plan_steps(self, raw_steps: list[dict[str, Any]]) -> list[PlanStep]:
-        return [PlanStep(step_type=str(step.get("type", "")).strip(), payload=step) for step in raw_steps]
-
     def execute(self, plan: DSLPlan, *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
         variables = dict(initial_variables or {})
         display_outputs: list[Any] = []
@@ -219,11 +216,11 @@ class PlanExecutor:
                     continue
 
                 if step_type == "condition":
-                    branch = step["true_branch"] if _evaluate_predicate(step["predicate"], variables) else step["false_branch"]
+                    branch = step_wrapper.true_branch if _evaluate_predicate(step["predicate"], variables) else step_wrapper.false_branch
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "branch_size": len(branch)}
                     )
-                    run(self._to_plan_steps(branch))
+                    run(list(branch))
                     continue
 
                 if step_type == "loop":
@@ -233,7 +230,7 @@ class PlanExecutor:
                         raise DSLExecutionError("loop.collection must resolve to a list")
                     for item in collection:
                         variables[item_var] = item
-                        run(self._to_plan_steps(step["body"]))
+                        run(list(step_wrapper.body))
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "iterations": len(collection)}
                     )

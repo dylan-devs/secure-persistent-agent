@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,7 +83,7 @@ class ValidationSummary:
 
 
 def _validate_step_list(
-    steps: list[PlanStep],
+    steps: Sequence[PlanStep],
     *,
     defined_vars: set[str],
     assigned_vars: set[str],
@@ -163,41 +164,21 @@ def _validate_step_list(
             continue
 
         if step_type == "condition":
-            _require_fields(payload, {"type", "predicate", "true_branch", "false_branch"}, step_type=step_type)
-            true_branch = payload["true_branch"]
-            false_branch = payload["false_branch"]
-            if not isinstance(true_branch, list) or not isinstance(false_branch, list):
-                raise DSLValidationError("condition branches must be lists of steps")
-
+            _require_fields(payload, {"type", "predicate"}, step_type=step_type)
             _validate_predicate(payload["predicate"], branch_defined)
-
-            true_steps = [PlanStep(step_type=str(s.get("type", "")).strip(), payload=s) for s in true_branch]
-            false_steps = [PlanStep(step_type=str(s.get("type", "")).strip(), payload=s) for s in false_branch]
-            _validate_step_list(
-                true_steps,
-                defined_vars=set(branch_defined),
-                assigned_vars=set(assigned_vars),
-            )
-            _validate_step_list(
-                false_steps,
-                defined_vars=set(branch_defined),
-                assigned_vars=set(assigned_vars),
-            )
+            _validate_step_list(step.true_branch, defined_vars=set(branch_defined), assigned_vars=set(assigned_vars))
+            _validate_step_list(step.false_branch, defined_vars=set(branch_defined), assigned_vars=set(assigned_vars))
             continue
 
-        _require_fields(payload, {"type", "collection", "item_var", "body"}, step_type=step_type)
-        body = payload["body"]
+        _require_fields(payload, {"type", "collection", "item_var"}, step_type=step_type)
         item_var = str(payload.get("item_var", "")).strip()
         refs = _read_var_refs(payload.get("collection"))
         _ensure_defined(refs, branch_defined, context="loop.collection")
-        if not isinstance(body, list):
-            raise DSLValidationError("loop.body must be a list of steps")
         if not item_var:
             raise DSLValidationError("loop.item_var must be a non-empty string")
         inner_defined = set(branch_defined)
         inner_defined.add(item_var)
-        body_steps = [PlanStep(step_type=str(s.get("type", "")).strip(), payload=s) for s in body]
-        _validate_step_list(body_steps, defined_vars=inner_defined, assigned_vars=set(assigned_vars))
+        _validate_step_list(step.body, defined_vars=inner_defined, assigned_vars=set(assigned_vars))
 
     return branch_defined
 
