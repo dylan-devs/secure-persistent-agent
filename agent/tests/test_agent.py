@@ -115,6 +115,7 @@ def _permissive_ifc_cfg() -> dict[str, Any]:
                 "output": {"confidentiality": "public", "integrity": "trusted"},
             },
         },
+        "display_policy": {"confidentiality": "public", "integrity": "trusted"},
         "query_label": {"confidentiality": "public", "integrity": "trusted"},
     }
 
@@ -132,6 +133,10 @@ def test_agent_loads_ifc_config_from_file(tmp_path: Path) -> None:
         confidentiality=cfg["query_label"]["confidentiality"],
         integrity=cfg["query_label"]["integrity"],
     )
+    assert agent._executor.ifc_display_policy == SecurityLabel(
+        confidentiality=cfg["display_policy"]["confidentiality"],
+        integrity=cfg["display_policy"]["integrity"],
+    )
 
 
 def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:
@@ -142,6 +147,10 @@ def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:
     agent = _make_agent(ifc_config_path=str(cfg_path))
 
     assert agent._executor.ifc_lattice == cfg["lattice"]
+    assert agent._executor.ifc_display_policy == SecurityLabel(
+        confidentiality=cfg["display_policy"]["confidentiality"],
+        integrity=cfg["display_policy"]["integrity"],
+    )
 
 
 def test_agent_rejects_invalid_ifc_config_json(tmp_path: Path) -> None:
@@ -152,6 +161,18 @@ def test_agent_rejects_invalid_ifc_config_json(tmp_path: Path) -> None:
         _make_agent(ifc_config_path=str(cfg_path))
 
 
+def test_agent_defaults_display_policy_to_query_label_when_missing(tmp_path: Path) -> None:
+    cfg = _permissive_ifc_cfg()
+    cfg.pop("display_policy")
+    cfg_path = tmp_path / "ifc.json"
+    _write_ifc_config(cfg_path, cfg)
+    agent = _make_agent(ifc_config_path=str(cfg_path))
+    assert agent._executor.ifc_display_policy == SecurityLabel(
+        confidentiality=cfg["query_label"]["confidentiality"],
+        integrity=cfg["query_label"]["integrity"],
+    )
+
+
 def test_agent_uses_executor_defaults_when_no_ifc_config() -> None:
     agent = _make_agent(ifc_config_path=None)
 
@@ -160,6 +181,7 @@ def test_agent_uses_executor_defaults_when_no_ifc_config() -> None:
         "integrity": {"labels": ["trusted"], "flows_to": []},
     }
     assert agent._executor.ifc_query_label == SecurityLabel(confidentiality="public", integrity="trusted")
+    assert agent._executor.ifc_display_policy == SecurityLabel(confidentiality="public", integrity="trusted")
 
 
 def test_agent_uses_executor_defaults_when_config_path_does_not_exist() -> None:
@@ -221,6 +243,7 @@ def _confidential_ifc_cfg() -> dict[str, Any]:
                 "output": {"confidentiality": "public", "integrity": "trusted"},
             },
         },
+        "display_policy": {"confidentiality": "confidential", "integrity": "trusted"},
         "query_label": {"confidentiality": "confidential", "integrity": "trusted"},
     }
 

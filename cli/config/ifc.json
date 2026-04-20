@@ -47,6 +47,10 @@
       }
     }
   },
+  "display_policy": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  },
   "query_label": {
     "confidentiality": "unclassified",
     "integrity": "verified"

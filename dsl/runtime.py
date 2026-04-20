@@ -23,6 +23,42 @@ class DSLRuntime:
 
     qllm_client: SupportsQuarantineGenerate
 
+    def _apply_display_rewrite_step(self, original: PlanStep, rewritten: PlanStep) -> PlanStep:
+        if original.step_type != rewritten.step_type:
+            return original
+        if original.step_type == "display":
+            merged_payload = dict(original.payload)
+            if "items" in rewritten.payload:
+                merged_payload["items"] = rewritten.payload["items"]
+            if "ifc_redactions" in rewritten.payload:
+                merged_payload["ifc_redactions"] = rewritten.payload["ifc_redactions"]
+            return PlanStep(step_type=original.step_type, payload=merged_payload)
+        if original.step_type == "condition":
+            if len(original.true_branch) != len(rewritten.true_branch):
+                return original
+            if len(original.false_branch) != len(rewritten.false_branch):
+                return original
+            true_branch = tuple(self._apply_display_rewrite_step(o, r) for o, r in zip(original.true_branch, rewritten.true_branch))
+            false_branch = tuple(self._apply_display_rewrite_step(o, r) for o, r in zip(original.false_branch, rewritten.false_branch))
+            return PlanStep(
+                step_type=original.step_type,
+                payload=original.payload,
+                true_branch=true_branch,
+                false_branch=false_branch,
+            )
+        if original.step_type == "loop":
+            if len(original.body) != len(rewritten.body):
+                return original
+            body = tuple(self._apply_display_rewrite_step(o, r) for o, r in zip(original.body, rewritten.body))
+            return PlanStep(step_type=original.step_type, payload=original.payload, body=body)
+        return original
+
+    def _merge_display_rewrites(self, original: DSLPlan, rewritten: DSLPlan) -> DSLPlan:
+        if len(original.steps) != len(rewritten.steps):
+            return original
+        merged_steps = [self._apply_display_rewrite_step(o, r) for o, r in zip(original.steps, rewritten.steps)]
+        return DSLPlan(steps=merged_steps)
+
     def _rewrite_tool_names(
         self, plan: DSLPlan, tool_mapping_registry: dict[str, dict[str, Any]]
     ) -> DSLPlan:
@@ -82,6 +118,7 @@ class DSLRuntime:
             policies=policies,
             initial_labels=initial_labels,
             query_label=query_label,
+            display_policy=runtime_cfg.display_policy,
         )
         if not ifc.passed:
             first_violation = ifc.violations[0]
@@ -110,14 +147,27 @@ class DSLRuntime:
             planning_mode=runtime_cfg.planning_mode,
             tool_mapping_registry=runtime_cfg.tool_mapping_registry,
         )
-        execution = executor.execute(parsed_plan)
+        execution_plan = parsed_plan
+        if ifc.rewritten_plan is not None:
+            if runtime_cfg.planning_mode == "abstract":
+                execution_plan = self._merge_display_rewrites(parsed_plan, ifc.rewritten_plan)
+            else:
+                execution_plan = ifc.rewritten_plan
+        execution = executor.execute(execution_plan)
+        ifc_trace = [{"type": "ifc_display_redaction", **event} for event in ifc.display_redactions]
         return DSLRuntimeResult(
             status="executed",
-            ifc=IFCResult(passed=True, labels=ifc.labels, violations=[]),
+            ifc=IFCResult(
+                passed=True,
+                labels=ifc.labels,
+                violations=[],
+                display_redactions=ifc.display_redactions,
+            ),
             outputs={
                 "display": execution.display_outputs,
                 "variables": execution.variables,
                 "persisted_artifacts": execution.persisted_artifacts,
+                "ifc_display_redactions": ifc.display_redactions,
             },
-            trace=execution.trace,
+            trace=ifc_trace + execution.trace,
         )

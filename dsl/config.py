@@ -6,7 +6,7 @@ from .errors import DSLConfigError
 from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
 from .references import ReferenceStore
-from .types import DSLRuntimeConfig, QLLMConfig
+from .types import DSLRuntimeConfig, QLLMConfig, SecurityLabel
 
 
 def _parse_lattice_dimension(data: Any, *, field_name: str) -> dict[str, set[str]]:
@@ -123,6 +123,19 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
 
     known_conf = set(confidentiality_order)
     known_int = set(integrity_order)
+
+    display_policy_cfg = data.get("display_policy")
+    if not isinstance(display_policy_cfg, dict):
+        raise DSLConfigError("config.display_policy must be an object")
+    display_conf = str(display_policy_cfg.get("confidentiality", "")).strip()
+    display_int = str(display_policy_cfg.get("integrity", "")).strip()
+    if not display_conf or not display_int:
+        raise DSLConfigError("display_policy.confidentiality and display_policy.integrity are required")
+    if display_conf not in known_conf:
+        raise DSLConfigError(f"unknown confidentiality label in display policy: {display_conf}")
+    if display_int not in known_int:
+        raise DSLConfigError(f"unknown integrity label in display policy: {display_int}")
+
     for policy in policy_store.policies.values():
         for label in [policy.input_label, policy.output_label]:
             if label.confidentiality not in known_conf:
@@ -148,6 +161,7 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
         confidentiality_order=confidentiality_order,
         integrity_order=integrity_order,
         tool_policies=policy_store.policies,
+        display_policy=SecurityLabel(confidentiality=display_conf, integrity=display_int),
         tool_registry={str(k): str(v) for k, v in tool_registry.items()},
         concrete_tool_input_schemas=concrete_tool_input_schemas,
         concrete_tool_output_schemas=concrete_tool_output_schemas,
