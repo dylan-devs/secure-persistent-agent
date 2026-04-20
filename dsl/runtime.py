@@ -8,12 +8,12 @@ from .executor import PlanExecutor
 from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
 from .ifc.verifier import DualLattice, verify_plan_ifc
-from .plan.parser import parse_plan
+from .parser import parse_plan
 from .qllm import QuarantineLLM, SupportsQuarantineGenerate
 from .references import ReferenceStore
 from .registry import ToolRegistry
 from .types import DSLPlan, DSLRuntimeResult, IFCResult, PlanStep, SecurityLabel
-from .plan.validator import validate_plan
+from .validator import validate_plan
 
 
 @dataclass

@@ -8,7 +8,7 @@ from agent.execution import AgentExecutor
 from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
 from dsl.ifc.policies import ToolPolicyStore
-from dsl.plan.parser import parse_plan
+from dsl.parser import parse_plan
 from dsl.types import DSLRuntimeResult, IFCResult
 from dsl.types import SecurityLabel
 
