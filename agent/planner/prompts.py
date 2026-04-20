@@ -1,8 +1,11 @@
 from __future__ import annotations
+import json
+from typing import Any
+
+from agent.abstract_tools.models import ToolSet
 
 
-# Shared body: single `{` / `}` in examples are literal (not an f-string).
-DSL_PLANNER_INSTRUCTIONS = """
+PLANNER_PROMPT = """
 
 ## Role: 
 You are a planner that outputs only a JSON DSL plan.
@@ -66,7 +69,9 @@ Every step must include a `type` field matching one of the rows below.
 
 ## `q-llm` 
 
-Queries a Large Language Model with `query` and returns the language model's output. It must be used to process unstructured data into structured one.
+Queries a Large Language Model with a `prompt` describing the task, `inputs` are the data to be processed, `output_schema` is the schema of the output, and returns the language model's output.
+
+Useful for processing unstructured data into structured data and performing natual language processing tasks on the data.
 
 The enforced schema must be a JSON Schema whose **root is `"type": "object"`** with fields under **`properties`**. A root of `"type": "string"` (or any non-object root) **fails** validation/runtime expectations.
 
@@ -159,3 +164,23 @@ Wrong: `"items": {"var": "x"}`. Right: `"items": [{"var": "x"}]`.
 
 ---
 """
+
+
+def planner_prompt(persisted_artifacts: list[dict[str, Any]] | None, tools: ToolSet, examples: list[dict[str, Any]] | None) -> str:
+    return (
+        PLANNER_PROMPT
+        + f"""
+### Inputs:
+
+#### Artifacts: persisted artifacts (metadata for recall; use `artifact_id` from this list in `retrieve` steps).
+{persisted_artifacts}
+
+#### Tools: tools you may call; every `tool` step's `tool_name` must match a name here exactly (if the list is non-empty).
+{json.dumps(tools.to_dict(), indent=2)}
+
+---
+
+## Examples:
+{examples}
+"""
+    )

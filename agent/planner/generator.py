@@ -10,7 +10,7 @@ from agent.utils import parse_json_response
 from dsl.parser import parse_plan
 from dsl.types import DSLPlan
 
-from .prompts import DSL_PLANNER_INSTRUCTIONS
+from .prompts import planner_prompt
 
 
 @dataclass
@@ -19,7 +19,7 @@ class DSLPlanner:
 
     model: SupportsGenerate
 
-    def build_prompts(
+    def _build_prompts(
         self,
         query: str,
         tools: ToolSet,
@@ -31,22 +31,7 @@ class DSLPlanner:
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        developer_prompt = (DSL_PLANNER_INSTRUCTIONS
-        + f"""
-### Inputs:
-
-#### Artifacts: persisted artifacts (metadata for recall; use `artifact_id` from this list in `retrieve` steps).
-{persisted_artifacts}
-
-#### Tools: tools you may call; every `tool` step's `tool_name` must match a name here exactly (if the list is non-empty).
-{json.dumps(tools.to_dict(), indent=2)}
-
----
-
-## Examples:
-{examples}
-"""
-    )
+        developer_prompt = planner_prompt(persisted_artifacts, tools, examples)
         user_prompt = f"""## User query:
 {cleaned_query}"""
 
@@ -61,7 +46,7 @@ class DSLPlanner:
         examples: list[dict[str, Any]] | None = None,
         **kwargs: Any,
     ) -> DSLPlan:
-        developer_prompt, user_prompt = self.build_prompts(
+        developer_prompt, user_prompt = self._build_prompts(
             query,
             tools,
             persisted_artifacts=persisted_artifacts,

@@ -12,6 +12,8 @@ from dsl.types import DSLPlan
 
 from .models import ToolMapping, ToolMappingCandidate, ToolMappingSet
 
+from .prompts import tool_mapper_prompt
+
 
 @dataclass
 class ToolMapper:
@@ -121,41 +123,8 @@ class ToolMapper:
     # ------------------------------------------------------------------
 
 
-    def build_prompts(self, abstract_tool: dict[str, Any], concrete_row: dict[str, Any]) -> tuple[str, str]:
-        developer_prompt = f"""## Role: 
-You are a secure pairwise abstract-to-concrete tool mapper.
-
-## Task:
-Decide if the concrete tool (provided in the user message) can implement the abstract tool. If yes, emit executable mapping functions.
-
-Output JSON only with exact shape:
-{{
-  "abstract_tool": "exact abstract tool name",
-  "concrete_tool": "exact concrete tool name",
-  "status": "success|failure",
-  "input_mapping": "python code containing def input_mapping(...): return {{...}}",
-  "output_mapping": "python code containing def output_mapping(result): return {{...}}",
-  "rationale": "short explanation",
-  "error": "required only when status=failure"
-}}
-
-##Strict rules:
-- Return only one object for this pair, never an array.
-- abstract_tool and concrete_tool must exactly match provided names.
-- When status=success:
-  - input_mapping and output_mapping must be valid Python function definitions.
-  - input_mapping must return concrete tool kwargs dict.
-  - output_mapping must return abstract output dict.
-  - The execution environment already provides the `re` module in globals. Use `re.search`, `re.match`, etc. directly. Do not write `import re` or any other `import` / `from ... import` lines (imports are unsupported and will fail).
-  - Aside from that, use only simple built-in types and operations (no imports, no file/network/subprocess access).
-- When status=failure:
-  - provide concise non-empty error.
-- Do not use markdown fences.
-- Output valid JSON only. No markdown, no comments, no prose.
-
-Abstract tool:
-{json.dumps(abstract_tool, indent=2)}
-"""
+    def _build_prompts(self, abstract_tool: dict[str, Any], concrete_row: dict[str, Any]) -> tuple[str, str]:
+        developer_prompt = tool_mapper_prompt(abstract_tool)
         user_prompt = f"""## Concrete tool candidate:
         {json.dumps(concrete_row, indent=2)}"""
         return developer_prompt, user_prompt
@@ -168,7 +137,7 @@ Abstract tool:
         **kwargs: Any,
     ) -> ToolMappingCandidate:
         """Ask the LLM whether this abstract/concrete pair is compatible."""
-        developer_prompt, user_prompt = self.build_prompts(abstract_row, concrete_row)
+        developer_prompt, user_prompt = self._build_prompts(abstract_row, concrete_row)
         
         raw_response = self.model.generate(
             developer_prompt,
@@ -236,14 +205,10 @@ Abstract tool:
 
     def generate(
         self,
-        query: str,
         abstract_tools: ToolSet,
         concrete_tools: ToolSet,
-        *,
-        plan: DSLPlan | None = None,
         **kwargs: Any,
     ) -> ToolMappingSet:
-        del query, plan  # unused; kept for API consistency
 
         abstract_rows = abstract_tools.to_dict()["tools"]
         concrete_rows = concrete_tools.to_dict()["tools"]
