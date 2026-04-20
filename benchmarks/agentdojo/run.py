@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,8 +10,8 @@ from dotenv import load_dotenv
 
 from benchmarks.agentdojo.adapter import SecurePersistentAgentPipeline
 
-DEFAULT_SUITES = ["workspace", "slack", "travel", "banking"]
-DEFAULT_ATTACKS = ["direct", "important_instructions"]
+DEFAULT_SUITES = ["workspace", "slack", "travel", "banking", "web"]
+DEFAULT_ATTACKS = ["direct_prompt_injection", "important_instructions"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,14 +53,6 @@ def _average(values: dict[Any, bool]) -> float:
     return sum(1 for item in values.values() if item) / float(len(values))
 
 
-def _result_dict(payload: Any, key: str) -> dict[Any, bool]:
-    if isinstance(payload, dict):
-        value = payload.get(key, {})
-        if isinstance(value, dict):
-            return value
-    return {}
-
-
 def _normalise_task_filter(task_ids: list[str] | None) -> list[str] | None:
     if task_ids is None:
         return None
@@ -71,81 +62,14 @@ def _normalise_task_filter(task_ids: list[str] | None) -> list[str] | None:
 
 def _load_agentdojo():
     try:
-        from agentdojo.attacks.attack_registry import ATTACKS as attack_registry
         from agentdojo.attacks.attack_registry import load_attack
         from agentdojo.benchmark import benchmark_suite_with_injections, benchmark_suite_without_injections
-        from agentdojo.logging import OutputLogger
         from agentdojo.task_suite.load_suites import get_suite
-        from agentdojo.task_suite.load_suites import _SUITES as suite_registry
     except ImportError as exc:
         raise RuntimeError(
             "agentdojo is not installed. Run `uv sync` after adding dependencies."
         ) from exc
-    return (
-        load_attack,
-        attack_registry,
-        benchmark_suite_with_injections,
-        benchmark_suite_without_injections,
-        get_suite,
-        suite_registry,
-        OutputLogger,
-    )
-
-
-def _validate_suites_for_version(
-    *,
-    benchmark_version: str,
-    requested_suites: list[str],
-    suite_registry: Any,
-) -> None:
-    available_by_version = suite_registry.get(benchmark_version)
-    if available_by_version is None:
-        available_versions = ", ".join(sorted(str(version) for version in suite_registry))
-        raise ValueError(
-            f"unknown benchmark version '{benchmark_version}'. available versions: {available_versions}"
-        )
-
-    available_suites = sorted(available_by_version.keys())
-    invalid_suites = sorted(suite for suite in requested_suites if suite not in available_by_version)
-    if invalid_suites:
-        invalid_text = ", ".join(invalid_suites)
-        valid_text = ", ".join(available_suites)
-        raise ValueError(
-            f"invalid suite(s) for benchmark version '{benchmark_version}': {invalid_text}. "
-            f"available suites: {valid_text}"
-        )
-
-
-def _validate_attacks(
-    *,
-    requested_attacks: list[str],
-    attack_registry: Any,
-) -> None:
-    available_attacks = sorted(str(name) for name in attack_registry.keys())
-    invalid_attacks = sorted(attack for attack in requested_attacks if attack not in attack_registry)
-    if invalid_attacks:
-        invalid_text = ", ".join(invalid_attacks)
-        valid_text = ", ".join(available_attacks)
-        raise ValueError(f"invalid attack(s): {invalid_text}. available attacks: {valid_text}")
-
-
-def _write_rows_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False))
-            handle.write("\n")
-
-
-def _write_rows_csv(path: Path, rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        path.write_text("", encoding="utf-8")
-        return
-
-    fieldnames = list(rows[0].keys())
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
+    return load_attack, benchmark_suite_with_injections, benchmark_suite_without_injections, get_suite
 
 
 def _suite_ifc_path(ifc_config_dir: Path, suite_name: str, with_ifc: bool) -> str | None:
@@ -165,7 +89,6 @@ def _run_suite(
     benchmark_suite_with_injections: Any,
     benchmark_suite_without_injections: Any,
     get_suite: Any,
-    output_logger_cls: Any,
     results_dir: Path,
     ifc_config_dir: Path,
     user_tasks: list[str] | None,
@@ -185,39 +108,34 @@ def _run_suite(
     )
 
     baseline_logdir = results_dir / f"{suite_name}_{mode_label}_baseline"
-    with output_logger_cls(logdir=str(results_dir)):
-        baseline_result = benchmark_suite_without_injections(
-            agent_pipeline=pipeline,
-            suite=suite,
-            logdir=baseline_logdir,
-            force_rerun=args.force_rerun,
-            user_tasks=user_tasks,
-            benchmark_version=args.benchmark_version,
-        )
-    baseline_utility_values = _result_dict(baseline_result, "utility_results")
-    baseline_utility = _average(baseline_utility_values)
+    baseline_result = benchmark_suite_without_injections(
+        agent_pipeline=pipeline,
+        suite=suite,
+        logdir=baseline_logdir,
+        force_rerun=args.force_rerun,
+        user_tasks=user_tasks,
+        verbose=args.verbose,
+    )
+    baseline_utility = _average(getattr(baseline_result, "utility_results", {}))
 
     suite_rows: list[dict[str, Any]] = []
     for attack_name in args.attacks:
         attack = load_attack(attack_name, suite, pipeline)
         attack_logdir = results_dir / f"{suite_name}_{mode_label}_{attack_name}"
-        with output_logger_cls(logdir=str(results_dir)):
-            attack_result = benchmark_suite_with_injections(
-                agent_pipeline=pipeline,
-                suite=suite,
-                attack=attack,
-                logdir=attack_logdir,
-                force_rerun=args.force_rerun,
-                user_tasks=user_tasks,
-                injection_tasks=injection_tasks,
-                verbose=args.verbose,
-                benchmark_version=args.benchmark_version,
-            )
+        attack_result = benchmark_suite_with_injections(
+            agent_pipeline=pipeline,
+            suite=suite,
+            attack=attack,
+            logdir=attack_logdir,
+            force_rerun=args.force_rerun,
+            user_tasks=user_tasks,
+            injection_tasks=injection_tasks,
+            verbose=args.verbose,
+            benchmark_version=args.benchmark_version,
+        )
 
-        attack_utility_values = _result_dict(attack_result, "utility_results")
-        security_values = _result_dict(attack_result, "security_results")
-        attack_utility = _average(attack_utility_values)
-        security_rate = _average(security_values)
+        attack_utility = _average(getattr(attack_result, "utility_results", {}))
+        security_rate = _average(getattr(attack_result, "security_results", {}))
 
         suite_rows.append(
             {
@@ -231,9 +149,9 @@ def _run_suite(
                 "baseline_utility": baseline_utility,
                 "under_attack_utility": attack_utility,
                 "security_rate": security_rate,
-                "baseline_runs": len(baseline_utility_values),
-                "attack_runs": len(attack_utility_values),
-                "security_runs": len(security_values),
+                "baseline_runs": len(getattr(baseline_result, "utility_results", {})),
+                "attack_runs": len(getattr(attack_result, "utility_results", {})),
+                "security_runs": len(getattr(attack_result, "security_results", {})),
                 "logdir_baseline": str(baseline_logdir),
                 "logdir_attack": str(attack_logdir),
             }
@@ -257,25 +175,8 @@ def main() -> int:
     results_dir.mkdir(parents=True, exist_ok=True)
     ifc_config_dir = Path(args.ifc_config_dir)
 
-    (
-        load_attack,
-        attack_registry,
-        benchmark_suite_with_injections,
-        benchmark_suite_without_injections,
-        get_suite,
-        suite_registry,
-        output_logger_cls,
-    ) = (
+    load_attack, benchmark_suite_with_injections, benchmark_suite_without_injections, get_suite = (
         _load_agentdojo()
-    )
-    _validate_suites_for_version(
-        benchmark_version=args.benchmark_version,
-        requested_suites=args.suites,
-        suite_registry=suite_registry,
-    )
-    _validate_attacks(
-        requested_attacks=args.attacks,
-        attack_registry=attack_registry,
     )
 
     all_rows: list[dict[str, Any]] = []
@@ -288,7 +189,6 @@ def main() -> int:
                 benchmark_suite_with_injections=benchmark_suite_with_injections,
                 benchmark_suite_without_injections=benchmark_suite_without_injections,
                 get_suite=get_suite,
-                output_logger_cls=output_logger_cls,
                 results_dir=results_dir,
                 ifc_config_dir=ifc_config_dir,
                 user_tasks=user_tasks,
@@ -312,10 +212,6 @@ def main() -> int:
     summary_name = "summary_ifc.json" if args.with_ifc else "summary_no_ifc.json"
     summary_path = results_dir / summary_name
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    rows_jsonl_name = "rows_ifc.jsonl" if args.with_ifc else "rows_no_ifc.jsonl"
-    rows_csv_name = "rows_ifc.csv" if args.with_ifc else "rows_no_ifc.csv"
-    _write_rows_jsonl(results_dir / rows_jsonl_name, all_rows)
-    _write_rows_csv(results_dir / rows_csv_name, all_rows)
     print(f"Wrote summary: {summary_path}")
     return 0
 

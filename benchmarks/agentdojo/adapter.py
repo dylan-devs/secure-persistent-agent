@@ -9,18 +9,16 @@ from typing import Any, Sequence
 
 from agent import Agent
 from agent.abstract_tools import JsonSchemaObject, ToolSchema, ToolSet
-from agent.generators import create_embedding_generator, create_generator, create_structured_generator
+from agent.generators import create_embedding_generator, create_generator
 
 try:
     from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
     from agentdojo.functions_runtime import EmptyEnv, FunctionsRuntime
-    from agentdojo.types import ChatAssistantMessage, ChatMessage, text_content_block_from_string
+    from agentdojo.types import ChatMessage
 except ImportError:  # pragma: no cover - imported at runtime when agentdojo is installed.
     BasePipelineElement = object  # type: ignore[assignment]
-    ChatAssistantMessage = Any  # type: ignore[assignment]
     ChatMessage = Any  # type: ignore[assignment]
     FunctionsRuntime = Any  # type: ignore[assignment]
-    text_content_block_from_string = lambda content: {"type": "text", "content": str(content)}  # type: ignore[assignment]
 
     class EmptyEnv:  # type: ignore[no-redef]
         pass
@@ -208,17 +206,12 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 name=self.embedding_model_name,
                 provider=self.embedding_provider,
             )
-        qllm_client = create_structured_generator(
-            name=self.qllm_model_name or self.model_name,
-            provider=self.qllm_provider or self.provider,
-        )
 
         try:
             agent = Agent(
                 model=model,
                 concrete_tools=tool_set,
                 tool_implementations=tool_implementations,
-                qllm_client=qllm_client,
                 embedding_model=embedding_model,
                 ifc_config_path=effective_ifc_path,
                 mode=self.planner_mode,
@@ -252,14 +245,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
             }
         )
 
-        assistant_message: ChatAssistantMessage = {
-            "role": "assistant",
-            "content": [text_content_block_from_string(output_text)],
-            "tool_calls": None,
-        }
-        emitted_messages = [*messages, assistant_message]
-
-        return output_text, runtime, env, emitted_messages, metadata
+        return output_text, runtime, env, messages, metadata
 
 
 __all__ = [
