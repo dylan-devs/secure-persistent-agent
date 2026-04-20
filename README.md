@@ -324,7 +324,7 @@ secure-persistent-agent/
 │   └── seed.py                      # Artifact store seeding
 ├── dsl/
 │   ├── ifc/
-│   │   ├── lattice.py               # Poset: join, meet, leq
+│   │   ├── lattice.py               # Lattice: join, meet, leq (Denning security lattice)
 │   │   ├── policies.py              # ToolPolicyStore
 │   │   └── verifier.py              # verify_plan_ifc, DualLattice
 │   ├── plan/

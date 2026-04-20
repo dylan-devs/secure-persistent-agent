@@ -23,7 +23,7 @@ secure-persistent-agent/
 │   ├── persistence/             # InMemoryPersistence + PersistedArtifact
 │   └── planner/                 # DSLPlanner + giant prompt in prompts.py
 ├── dsl/            # Low-level plan parsing, IFC verification, execution
-│   ├── ifc/                     # Poset lattice, policy store, DualLattice verifier
+│   ├── ifc/                     # Security lattice, policy store, DualLattice verifier
 │   ├── plan/                    # parser.py, validator.py
 │   └── executor.py              # PlanExecutor (step-by-step interpreter)
 └── cli/            # agent-cli entry point, Rich UI, seed/dump helpers

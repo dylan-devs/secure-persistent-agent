@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .errors import DSLConfigError
-from .ifc.lattice import Poset
+from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
 from .references import ReferenceStore
 from .types import DSLRuntimeConfig, QLLMConfig
@@ -43,21 +43,10 @@ def _parse_lattice_dimension(data: Any, *, field_name: str) -> dict[str, set[str
             raise DSLConfigError(f"{field_name}.flows_to[{idx}] references unknown labels")
         parsed[higher].add(lower)
 
-    poset = Poset.from_order(parsed)
-    labels_set = set(parsed)
-    for left in labels_set:
-        for right in labels_set:
-            # Antisymmetry: if left <= right and right <= left, they must be equal.
-            if left != right and poset.leq(left, right) and poset.leq(right, left):
-                raise DSLConfigError(f"{field_name} order is not antisymmetric")
-
-    for left in labels_set:
-        for right in labels_set:
-            try:
-                poset.join(left, right)
-                poset.meet(left, right)
-            except DSLConfigError as exc:
-                raise DSLConfigError(f"{field_name} is not a valid lattice: {exc}") from exc
+    try:
+        Lattice.from_order(parsed)
+    except DSLConfigError as exc:
+        raise DSLConfigError(f"{field_name}: {exc}") from exc
 
     return parsed
 

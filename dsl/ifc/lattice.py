@@ -39,17 +39,46 @@ def _transitive_closure(order: dict[str, set[str]]) -> dict[str, set[str]]:
 
 
 @dataclass(frozen=True)
-class Poset:
-    """Finite partially ordered set represented by closure."""
+class Lattice:
+    """Finite lattice represented by its transitive closure.
+
+    Every instance is guaranteed to satisfy the lattice axioms (reflexivity,
+    antisymmetry, transitivity, and the existence of unique joins and meets for
+    every pair of elements), as required by Denning's security lattice model.
+    Use ``Lattice.from_order`` to construct; direct instantiation bypasses the
+    validity checks and should not be used outside of tests.
+    """
 
     closure: dict[str, set[str]]
 
     @classmethod
-    def from_order(cls, raw_order: dict[str, set[str]]) -> "Poset":
+    def from_order(cls, raw_order: dict[str, set[str]]) -> "Lattice":
+        """Build and validate a lattice from a partial-order adjacency dict.
+
+        Raises ``DSLConfigError`` if the structure is not a valid lattice.
+        """
         if not raw_order:
             raise DSLConfigError("lattice order cannot be empty")
         normalized = _normalize_order(raw_order)
-        return cls(closure=_transitive_closure(normalized))
+        instance = cls(closure=_transitive_closure(normalized))
+
+        labels = set(normalized)
+        for left in labels:
+            for right in labels:
+                if left != right and instance.leq(left, right) and instance.leq(right, left):
+                    raise DSLConfigError(
+                        f"lattice order is not antisymmetric: '{left}' and '{right}' are mutually ≤"
+                    )
+
+        for left in labels:
+            for right in labels:
+                try:
+                    instance.join(left, right)
+                    instance.meet(left, right)
+                except DSLConfigError as exc:
+                    raise DSLConfigError(f"structure is not a valid lattice: {exc}") from exc
+
+        return instance
 
     def leq(self, left: str, right: str) -> bool:
         """Return whether left <= right in this order."""

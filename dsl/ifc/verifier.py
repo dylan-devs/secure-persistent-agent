@@ -5,7 +5,7 @@ from typing import Any
 
 from dsl.attr_path import parse_attr_path
 from dsl.errors import IFCViolation, IFCVerificationError
-from dsl.ifc.lattice import Poset
+from dsl.ifc.lattice import Lattice
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.types import DSLPlan, IFCResult, SecurityLabel
 
@@ -41,8 +41,8 @@ def _resolve_refs(value: Any) -> set[str]:
 
 @dataclass(frozen=True)
 class DualLattice:
-    confidentiality: Poset
-    integrity: Poset
+    confidentiality: Lattice
+    integrity: Lattice
 
     def label_join(self, left: SecurityLabel, right: SecurityLabel) -> SecurityLabel:
         return SecurityLabel(

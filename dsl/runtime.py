@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from .config import load_runtime_config
 from .executor import PlanExecutor
-from .ifc.lattice import Poset
+from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
 from .ifc.verifier import DualLattice, verify_plan_ifc
 from .plan.parser import parse_plan
@@ -66,8 +66,8 @@ class DSLRuntime:
             ifc_plan = parse_plan(rewritten)
 
         lattice = DualLattice(
-            confidentiality=Poset.from_order(runtime_cfg.confidentiality_order),
-            integrity=Poset.from_order(runtime_cfg.integrity_order),
+            confidentiality=Lattice.from_order(runtime_cfg.confidentiality_order),
+            integrity=Lattice.from_order(runtime_cfg.integrity_order),
         )
         policies = ToolPolicyStore(policies=runtime_cfg.tool_policies)
         references = ReferenceStore(artifacts=runtime_cfg.references)
