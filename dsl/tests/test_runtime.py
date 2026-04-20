@@ -4,7 +4,17 @@ from dataclasses import asdict, is_dataclass
 import json
 import pytest
 
-from dsl.errors import IFCVerificationError, DSLValidationError
+from dsl.errors import (
+    AbstractToolInputSchemaError,
+    AbstractToolOutputSchemaError,
+    ConcreteToolInputSchemaError,
+    ConcreteToolOutputSchemaError,
+    IFCVerificationError,
+    DSLValidationError,
+    ToolExecutionError,
+    ToolMappingInputError,
+    ToolMappingOutputError,
+)
 from dsl.runtime import DSLRuntime
 from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
@@ -127,3 +137,206 @@ def test_runtime_emits_persisted_artifacts_with_schema(runtime: DSLRuntime) -> N
         "properties": {"summary": {"type": "string"}},
         "required": ["summary"],
     }
+
+
+def _plan_single_tool_step(*, tool_name: str) -> dict:
+    return {
+        "steps": [
+            {"type": "retrieve", "artifact_id": "artifact_a", "output": "seed"},
+            {
+                "type": "tool",
+                "step_id": "tool_step_1",
+                "tool_name": tool_name,
+                "inputs": {
+                    "left": {"attr": {"var": "seed", "path": ["left"]}},
+                    "right": {"attr": {"var": "seed", "path": ["right"]}},
+                },
+                "output": "joined",
+                "intent": "build phrase",
+                "output_semantics": "phrase value",
+            },
+        ]
+    }
+
+
+def _abstract_mapping(*, input_mapping: str = "", output_mapping: str = "") -> dict:
+    mapping: dict[str, str] = {"concrete_tool": "concat_text"}
+    if input_mapping:
+        mapping["input_mapping"] = input_mapping
+    if output_mapping:
+        mapping["output_mapping"] = output_mapping
+    return mapping
+
+
+def test_runtime_raises_abstract_tool_input_schema_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["planning_mode"] = "abstract"
+    config["tool_mapping_registry"] = {"join_text": _abstract_mapping()}
+    config["abstract_tool_input_schemas"] = {
+        "join_text": {
+            "type": "object",
+            "properties": {"left": {"type": "integer"}, "right": {"type": "string"}},
+            "required": ["left", "right"],
+            "additionalProperties": False,
+        }
+    }
+
+    with pytest.raises(AbstractToolInputSchemaError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="join_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.tool_name == "join_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert exc_info.value.validation_errors
+
+
+def test_runtime_raises_concrete_tool_input_schema_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["concrete_tool_input_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"left": {"type": "integer"}, "right": {"type": "string"}},
+            "required": ["left", "right"],
+            "additionalProperties": False,
+        }
+    }
+
+    with pytest.raises(ConcreteToolInputSchemaError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="concat_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert exc_info.value.validation_errors
+
+
+def test_runtime_raises_concrete_tool_output_schema_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["concrete_tool_output_schemas"] = {
+        "concat_text": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        }
+    }
+
+    def bad_concat(*, left: str = "", right: str = "") -> dict[str, str]:
+        return {"wrong_key": f"{left}{right}"}
+
+    with pytest.raises(ConcreteToolOutputSchemaError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="concat_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+            tool_registry_override={"concat_text": bad_concat},
+        )
+
+    assert exc_info.value.tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert exc_info.value.validation_errors
+
+
+def test_runtime_raises_abstract_tool_output_schema_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["planning_mode"] = "abstract"
+    config["tool_mapping_registry"] = {
+        "join_text": _abstract_mapping(
+            output_mapping=(
+                "def output_mapping(concrete_result):\n"
+                "    return {'summary': concrete_result['text']}\n"
+            )
+        )
+    }
+    config["abstract_tool_output_schemas"] = {
+        "join_text": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        }
+    }
+
+    with pytest.raises(AbstractToolOutputSchemaError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="join_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.tool_name == "join_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert exc_info.value.validation_errors
+
+
+def test_runtime_raises_tool_mapping_input_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["planning_mode"] = "abstract"
+    config["tool_mapping_registry"] = {
+        "join_text": _abstract_mapping(
+            input_mapping=(
+                "def input_mapping(**kwargs):\n"
+                "    raise ValueError('bad input mapping')\n"
+            )
+        )
+    }
+
+    with pytest.raises(ToolMappingInputError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="join_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.abstract_tool_name == "join_text"
+    assert exc_info.value.concrete_tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+
+
+def test_runtime_raises_tool_mapping_output_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+    config["planning_mode"] = "abstract"
+    config["tool_mapping_registry"] = {
+        "join_text": _abstract_mapping(
+            output_mapping=(
+                "def output_mapping(result):\n"
+                "    raise ValueError('bad output mapping')\n"
+            )
+        )
+    }
+
+    with pytest.raises(ToolMappingOutputError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="join_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.abstract_tool_name == "join_text"
+    assert exc_info.value.concrete_tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+
+
+def test_runtime_raises_tool_execution_error(runtime: DSLRuntime) -> None:
+    config = make_config()
+
+    def raising_tool(*, left: str = "", right: str = "") -> dict[str, str]:
+        raise RuntimeError(f"tool failed for {left}{right}")
+
+    with pytest.raises(ToolExecutionError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="concat_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+            tool_registry_override={"concat_text": raising_tool},
+        )
+
+    assert exc_info.value.tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert "left" in exc_info.value.inputs

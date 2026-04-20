@@ -9,6 +9,11 @@ import pytest
 from agent import Agent, AgentResult
 from agent.abstract_tools import ToolSet
 from agent.generators import LocalLLM
+from dsl.errors import (
+    ConcreteToolInputSchemaError,
+    ToolExecutionError,
+    ToolMappingInputError,
+)
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.types import SecurityLabel
 
@@ -264,6 +269,49 @@ def test_run_returns_agent_result_on_success(tmp_path: Path) -> None:
     assert result.error is None
     assert result.ifc_violations == []
     assert isinstance(result.plan.steps, list)
+
+
+def test_build_dsl_failure_result_classifies_schema_errors() -> None:
+    agent = _make_agent(model=_PlanWithConcatStep())
+    err = ConcreteToolInputSchemaError(
+        "schema failed",
+        tool_name="concat_text",
+        step_id="step_joined",
+        schema={"type": "object"},
+        value={"left": "x"},
+        validation_errors=["$.left: expected integer"],
+    )
+    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    assert result.status == "schema_failed"
+    assert result.error_type == "ConcreteToolInputSchemaError"
+
+
+def test_build_dsl_failure_result_classifies_tool_mapping_errors() -> None:
+    agent = _make_agent(model=_PlanWithConcatStep())
+    err = ToolMappingInputError(
+        "mapping failed",
+        abstract_tool_name="join_text",
+        concrete_tool_name="concat_text",
+        step_id="step_joined",
+        cause=ValueError("bad mapping"),
+    )
+    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    assert result.status == "tool_mapping_failed"
+    assert result.error_type == "ToolMappingInputError"
+
+
+def test_build_dsl_failure_result_classifies_tool_execution_errors() -> None:
+    agent = _make_agent(model=_PlanWithConcatStep())
+    err = ToolExecutionError(
+        "tool failed",
+        tool_name="concat_text",
+        step_id="step_joined",
+        inputs={"left": "a", "right": "b"},
+        cause=RuntimeError("boom"),
+    )
+    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    assert result.status == "tool_failed"
+    assert result.error_type == "ToolExecutionError"
 
 
 # ---------------------------------------------------------------------------

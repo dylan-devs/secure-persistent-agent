@@ -1,12 +1,26 @@
 from __future__ import annotations
 
+import inspect
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
+from jsonschema import exceptions as jsonschema_exceptions
+from jsonschema import validators as jsonschema_validators
+
 from .attr_path import parse_attr_path
-from .errors import DSLExecutionError
+from .errors import (
+    AbstractToolInputSchemaError,
+    AbstractToolOutputSchemaError,
+    ConcreteToolInputSchemaError,
+    ConcreteToolOutputSchemaError,
+    DSLExecutionError,
+    SchemaValidationError,
+    ToolExecutionError,
+    ToolMappingInputError,
+    ToolMappingOutputError,
+)
 from .qllm import QuarantineLLM
 from .references import ReferenceStore
 from .registry import ToolRegistry
@@ -113,6 +127,41 @@ class PlanExecutor:
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] = field(default_factory=dict)
 
+    def _validate_schema(
+        self,
+        *,
+        tool_name: str,
+        step_id: str | None,
+        schema: dict[str, Any],
+        value: Any,
+        error_cls: type[SchemaValidationError],
+        context: str,
+    ) -> None:
+        if not schema:
+            return
+        try:
+            validator_cls = jsonschema_validators.validator_for(schema)
+            validator_cls.check_schema(schema)
+            validator = validator_cls(schema)
+            errors = sorted(validator.iter_errors(value), key=lambda error: str(list(error.path)))
+        except jsonschema_exceptions.SchemaError as exc:
+            raise DSLExecutionError(f"invalid configured schema for {context} ({tool_name}): {exc.message}") from exc
+        if not errors:
+            return
+        validation_errors: list[str] = []
+        for error in errors:
+            path_tokens = [str(token) for token in error.path]
+            path = "$" if not path_tokens else "$." + ".".join(path_tokens)
+            validation_errors.append(f"{path}: {error.message}")
+        raise error_cls(
+            f"{context} schema validation failed for '{tool_name}' at step '{step_id or 'unknown'}'",
+            tool_name=tool_name,
+            step_id=step_id,
+            schema=schema,
+            value=value,
+            validation_errors=validation_errors,
+        )
+
     def _compile_mapping_func(self, code: str, func_name: str) -> Any:
         namespace: dict[str, Any] = {}
         safe_globals = {
@@ -147,22 +196,64 @@ class PlanExecutor:
         *,
         mapping: dict[str, Any],
         inputs_resolved: dict[str, Any],
+        abstract_tool_name: str,
+        concrete_tool_name: str,
+        step_id: str | None,
     ) -> dict[str, Any]:
         input_code = str(mapping.get("input_mapping", "")).strip()
         if not input_code:
             return inputs_resolved
         fn = self._compile_mapping_func(input_code, "input_mapping")
         try:
-            mapped = fn(**inputs_resolved)
-        except TypeError:
-            mapped = fn(inputs_resolved)
+            signature = inspect.signature(fn)
+            params = list(signature.parameters.values())
+            kwargs_compatible = True
+            try:
+                signature.bind_partial(**inputs_resolved)
+            except TypeError:
+                kwargs_compatible = False
+
+            accepts_single_positional = (
+                len(params) == 1
+                and params[0].kind
+                in (
+                    inspect.Parameter.POSITIONAL_ONLY,
+                    inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                )
+            )
+            if kwargs_compatible:
+                mapped = fn(**inputs_resolved)
+            elif accepts_single_positional:
+                mapped = fn(inputs_resolved)
+            else:
+                raise TypeError("input mapping function signature is incompatible with resolved inputs")
         except Exception as exc:  # noqa: BLE001
-            raise DSLExecutionError(f"input mapping function failed: {exc}") from exc
+            raise ToolMappingInputError(
+                f"input mapping function failed for '{abstract_tool_name}' -> '{concrete_tool_name}': {exc}",
+                abstract_tool_name=abstract_tool_name,
+                concrete_tool_name=concrete_tool_name,
+                step_id=step_id,
+                cause=exc,
+            ) from exc
         if not isinstance(mapped, dict):
-            raise DSLExecutionError("input mapping function must return an object")
+            raise ToolMappingInputError(
+                f"input mapping function must return an object for '{abstract_tool_name}' -> '{concrete_tool_name}'",
+                abstract_tool_name=abstract_tool_name,
+                concrete_tool_name=concrete_tool_name,
+                step_id=step_id,
+                cause=TypeError("input mapping function must return an object"),
+            )
         return mapped
 
-    def _map_tool_output(self, *, mapping: dict[str, Any], concrete_result: Any) -> Any:
+    def _map_tool_output(
+        self,
+        *,
+        mapping: dict[str, Any],
+        concrete_result: Any,
+        abstract_tool_name: str,
+        concrete_tool_name: str,
+        step_id: str | None,
+    ) -> Any:
         output_code = str(mapping.get("output_mapping", "")).strip()
         if not output_code:
             return concrete_result
@@ -170,7 +261,13 @@ class PlanExecutor:
         try:
             mapped = fn(concrete_result)
         except Exception as exc:  # noqa: BLE001
-            raise DSLExecutionError(f"output mapping function failed: {exc}") from exc
+            raise ToolMappingOutputError(
+                f"output mapping function failed for '{abstract_tool_name}' -> '{concrete_tool_name}': {exc}",
+                abstract_tool_name=abstract_tool_name,
+                concrete_tool_name=concrete_tool_name,
+                step_id=step_id,
+                cause=exc,
+            ) from exc
         return mapped
 
     def execute(self, plan: DSLPlan, *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
@@ -243,19 +340,80 @@ class PlanExecutor:
                         raise DSLExecutionError("tool.inputs must resolve to an object")
                     abstract_tool_name = str(step["tool_name"]).strip()
                     concrete_tool_name, mapping = self._resolve_tool_mapping(abstract_tool_name)
-                    concrete_inputs = self._map_tool_inputs(mapping=mapping, inputs_resolved=inputs_resolved)
-                    concrete_result = self.registry.call(concrete_tool_name, concrete_inputs)
-                    abstract_result = self._map_tool_output(mapping=mapping, concrete_result=concrete_result)
-                    variables[output] = abstract_result
-                    artifact_id = f"{output}:{step_id or 'unknown'}"
+                    raw_abstract_input_schema = self.abstract_tool_input_schemas.get(abstract_tool_name, {})
+                    abstract_input_schema = (
+                        raw_abstract_input_schema if isinstance(raw_abstract_input_schema, dict) else {}
+                    )
+                    self._validate_schema(
+                        tool_name=abstract_tool_name,
+                        step_id=step_id,
+                        schema=abstract_input_schema,
+                        value=inputs_resolved,
+                        error_cls=AbstractToolInputSchemaError,
+                        context="abstract tool input",
+                    )
+                    concrete_inputs = self._map_tool_inputs(
+                        mapping=mapping,
+                        inputs_resolved=inputs_resolved,
+                        abstract_tool_name=abstract_tool_name,
+                        concrete_tool_name=concrete_tool_name,
+                        step_id=step_id,
+                    )
+                    raw_concrete_input_schema = self.concrete_tool_input_schemas.get(concrete_tool_name, {})
+                    concrete_input_schema = (
+                        raw_concrete_input_schema if isinstance(raw_concrete_input_schema, dict) else {}
+                    )
+                    self._validate_schema(
+                        tool_name=concrete_tool_name,
+                        step_id=step_id,
+                        schema=concrete_input_schema,
+                        value=concrete_inputs,
+                        error_cls=ConcreteToolInputSchemaError,
+                        context="concrete tool input",
+                    )
+                    try:
+                        concrete_result = self.registry.call(concrete_tool_name, concrete_inputs)
+                    except Exception as exc:  # noqa: BLE001
+                        raise ToolExecutionError(
+                            f"tool '{concrete_tool_name}' failed at step '{step_id or 'unknown'}': {exc}",
+                            tool_name=concrete_tool_name,
+                            step_id=step_id,
+                            inputs=concrete_inputs,
+                            cause=exc,
+                        ) from exc
                     raw_concrete_schema = self.concrete_tool_output_schemas.get(concrete_tool_name, {})
                     concrete_schema = raw_concrete_schema if isinstance(raw_concrete_schema, dict) else {}
+                    self._validate_schema(
+                        tool_name=concrete_tool_name,
+                        step_id=step_id,
+                        schema=concrete_schema,
+                        value=concrete_result,
+                        error_cls=ConcreteToolOutputSchemaError,
+                        context="concrete tool output",
+                    )
+                    abstract_result = self._map_tool_output(
+                        mapping=mapping,
+                        concrete_result=concrete_result,
+                        abstract_tool_name=abstract_tool_name,
+                        concrete_tool_name=concrete_tool_name,
+                        step_id=step_id,
+                    )
                     raw_abstract_schema = self.abstract_tool_output_schemas.get(abstract_tool_name, {})
                     abstract_schema = (
                         raw_abstract_schema
                         if isinstance(raw_abstract_schema, dict) and raw_abstract_schema
                         else concrete_schema
                     )
+                    self._validate_schema(
+                        tool_name=abstract_tool_name,
+                        step_id=step_id,
+                        schema=raw_abstract_schema if isinstance(raw_abstract_schema, dict) else {},
+                        value=abstract_result,
+                        error_cls=AbstractToolOutputSchemaError,
+                        context="abstract tool output",
+                    )
+                    variables[output] = abstract_result
+                    artifact_id = f"{output}:{step_id or 'unknown'}"
                     persisted_artifacts.append(
                         {
                             "output_var": output,
