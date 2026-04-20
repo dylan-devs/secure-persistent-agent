@@ -16,7 +16,16 @@ class DSLValidationError(DSLRuntimeError):
 
 
 class IFCVerificationError(DSLRuntimeError):
-    """Raised when plan verification cannot proceed due to setup issues."""
+    """Raised when plan verification fails or cannot proceed due to setup issues."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        violations: list[IFCViolation] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.violations = list(violations or [])
 
 
 class DSLExecutionError(DSLRuntimeError):

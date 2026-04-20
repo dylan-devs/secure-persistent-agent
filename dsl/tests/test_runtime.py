@@ -4,7 +4,7 @@ from dataclasses import asdict, is_dataclass
 import json
 import pytest
 
-from dsl.errors import DSLValidationError
+from dsl.errors import IFCVerificationError, DSLValidationError
 from dsl.runtime import DSLRuntime
 from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
@@ -55,17 +55,14 @@ def test_validation_rejects_undefined_variable(runtime: DSLRuntime) -> None:
 def test_ifc_failure_blocks_execution(runtime: DSLRuntime) -> None:
     config = make_config()
     config["tool_policies"]["concat_text"]["input"]["confidentiality"] = "public"
-    result = runtime.run(
-        config=config,
-        plan=plan_concat_with_qllm_and_display(),
-        query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
-    )
-    _pretty_print("ifc_failure.outputs", result.outputs)
-    _pretty_print("ifc_failure.labels", result.ifc.labels)
-    assert result.status == "ifc_failed"
-    assert result.ifc.passed is False
-    assert result.outputs == {}
-    assert result.trace == []
+    with pytest.raises(IFCVerificationError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=plan_concat_with_qllm_and_display(),
+            query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
+        )
+    assert "IFC verification failed" in str(exc_info.value)
+    assert exc_info.value.violations
 
 
 @pytest.mark.parametrize(

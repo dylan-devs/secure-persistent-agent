@@ -225,7 +225,7 @@ def test_run_returns_ifc_failed_result_when_raise_is_disabled(tmp_path: Path) ->
     _write_ifc_config(cfg_path, _confidential_ifc_cfg())
 
     agent = _make_agent(model=_PlanWithConcatStep(), ifc_config_path=str(cfg_path))
-    result = agent.run("any query", raise_on_ifc_failure=False)
+    result = agent.run("any query", raise_on_dsl_error=False)
 
     assert isinstance(result, AgentResult)
     assert not result.succeeded
@@ -238,7 +238,7 @@ def test_run_returns_ifc_failed_result_when_raise_is_disabled(tmp_path: Path) ->
     assert result.ifc_violations[0]["rule"] == "confidentiality_input_violation"
 
 
-def test_run_raises_ifc_verification_error_by_default(tmp_path: Path) -> None:
+def test_run_raises_ifc_verification_error_when_raise_on_dsl_error_enabled(tmp_path: Path) -> None:
     from dsl.errors import IFCVerificationError
 
     cfg_path = tmp_path / "ifc.json"
@@ -247,7 +247,7 @@ def test_run_raises_ifc_verification_error_by_default(tmp_path: Path) -> None:
     agent = _make_agent(model=_PlanWithConcatStep(), ifc_config_path=str(cfg_path))
 
     with pytest.raises(IFCVerificationError):
-        agent.run("any query")
+        agent.run("any query", raise_on_dsl_error=True)
 
 
 def test_run_returns_agent_result_on_success(tmp_path: Path) -> None:

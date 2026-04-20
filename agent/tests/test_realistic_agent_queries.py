@@ -8,7 +8,6 @@ import pytest
 
 from agent import Agent
 from agent.abstract_tools import ToolSet
-from dsl.errors import IFCVerificationError
 from dsl.types import SecurityLabel
 
 from .tool_impls_realistic import classify_priority, draft_customer_update, redact_ticket
@@ -179,8 +178,11 @@ def test_agent_realistic_single_query_expected_to_violate(support_triage_agent: 
         integrity="trusted",
     )
 
-    with pytest.raises(IFCVerificationError, match="IFC verification failed"):
-        support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
+    result = support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
+    assert result.status == "ifc_failed"
+    assert result.error is not None
+    assert "IFC verification failed" in result.error
+    assert result.ifc_violations
 
 
 def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agent: Agent) -> None:
@@ -207,5 +209,8 @@ def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agen
         confidentiality="restricted",
         integrity="trusted",
     )
-    with pytest.raises(IFCVerificationError, match="IFC verification failed"):
-        support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
+    third = support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
+    assert third.status == "ifc_failed"
+    assert third.error is not None
+    assert "IFC verification failed" in third.error
+    assert third.ifc_violations

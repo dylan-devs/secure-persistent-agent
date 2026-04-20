@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from dsl.errors import DSLValidationError
+from dsl.errors import IFCVerificationError, DSLValidationError
 from dsl.runtime import DSLRuntime
 from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
@@ -26,20 +26,19 @@ def test_e2e_happy_path_executes_retrieve_tool_qllm_and_display(runtime: DSLRunt
     assert "summary" in result.outputs["variables"]
 
 
-def test_e2e_ifc_violation_returns_ifc_failed_and_skips_execution(runtime: DSLRuntime) -> None:
+def test_e2e_ifc_violation_raises_ifc_verification_error(runtime: DSLRuntime) -> None:
     config = make_config()
     config["tool_policies"]["concat_text"]["input"]["confidentiality"] = "public"
 
-    result = runtime.run(
-        config=config,
-        plan=plan_concat_with_qllm_and_display(),
-        query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
-    )
+    with pytest.raises(IFCVerificationError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=plan_concat_with_qllm_and_display(),
+            query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
+        )
 
-    assert result.status == "ifc_failed"
-    assert result.ifc.passed is False
-    assert result.outputs == {}
-    assert result.trace == []
+    assert "IFC verification failed" in str(exc_info.value)
+    assert exc_info.value.violations
 
 
 def test_e2e_validation_error_stops_before_ifc_and_execution(runtime: DSLRuntime) -> None:

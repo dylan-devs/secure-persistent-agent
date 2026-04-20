@@ -7,7 +7,7 @@ from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
 from agent.abstract_tools import AbstractToolGenerator, ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import DSLPlan, DSLPlanner
-from dsl.errors import IFCVerificationError
+from dsl.errors import DSLConfigError, DSLExecutionError, DSLRuntimeError, DSLValidationError, IFCVerificationError
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.types import DSLRuntimeResult, SecurityLabel
 
@@ -25,15 +25,16 @@ AGENT_PROGRESS_TOOL_MAPPINGS = "tool_mappings"
 AGENT_PROGRESS_DSL_PLAN = "dsl_plan"
 AGENT_PROGRESS_EXECUTION_START = "execution_start"
 AGENT_PROGRESS_EXECUTION_DONE = "execution_done"
-AGENT_PROGRESS_EXECUTION_IFC_BLOCKED = "execution_ifc_blocked"
+AGENT_PROGRESS_EXECUTION_ERROR = "execution_error"
 
 
 @dataclass(frozen=True)
 class AgentResult:
     """The typed result of Agent.run().
 
-    ``status`` is ``"executed"`` on success or ``"ifc_failed"`` when the IFC
-    verifier blocked execution.  Check ``result.succeeded`` as a convenience.
+    ``status`` is ``"executed"`` on success, otherwise a typed failure status
+    (e.g. ``"ifc_failed"``, ``"validation_failed"``, ``"execution_failed"``,
+    ``"config_failed"``). Check ``result.succeeded`` as a convenience.
     """
 
     plan: DSLPlan
@@ -50,6 +51,12 @@ class AgentResult:
     @property
     def succeeded(self) -> bool:
         return self.status == "executed"
+
+    @property
+    def failure_kind(self) -> str | None:
+        if self.status == "executed":
+            return None
+        return self.status
 
 
 @dataclass
@@ -217,7 +224,13 @@ class Agent:
     # Execution
     # ------------------------------------------------------------------
 
-    def run(self, query: str, *, raise_on_ifc_failure: bool = True, **kwargs: Any) -> AgentResult:
+    def run(
+        self,
+        query: str,
+        *,
+        raise_on_dsl_error: bool = False,
+        **kwargs: Any,
+    ) -> AgentResult:
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
             {"artifacts": self.persistence.artifacts_for_planner()},
@@ -235,11 +248,11 @@ class Agent:
 
         try:
             execution = self._executor.execute(plan, **execute_kwargs)
-        except IFCVerificationError as exc:
-            self._emit(AGENT_PROGRESS_EXECUTION_IFC_BLOCKED, {"error": str(exc)})
-            if raise_on_ifc_failure:
+        except DSLRuntimeError as exc:
+            self._emit(AGENT_PROGRESS_EXECUTION_ERROR, {"error": str(exc)})
+            if raise_on_dsl_error:
                 raise
-            return self._build_ifc_failure_result(plan, exc)
+            return self._build_dsl_failure_result(plan, exc)
 
         self._emit(
             AGENT_PROGRESS_EXECUTION_DONE,
@@ -266,18 +279,27 @@ class Agent:
             tool_mappings=self.tool_mappings,
         )
 
-    def _build_ifc_failure_result(self, plan: DSLPlan, exc: IFCVerificationError) -> AgentResult:
+    def _build_dsl_failure_result(
+        self,
+        plan: DSLPlan,
+        exc: DSLRuntimeError,
+    ) -> AgentResult:
+        status = {
+            IFCVerificationError: "ifc_failed",
+            DSLValidationError: "validation_failed",
+            DSLExecutionError: "execution_failed",
+            DSLConfigError: "config_failed",
+        }.get(type(exc), "dsl_failed")
         violations: list[dict[str, Any]] = []
-        rt = self._executor.last_runtime_result
-        if rt is not None:
-            violations = [asdict(v) for v in rt.ifc.violations]
+        if isinstance(exc, IFCVerificationError):
+            violations = [asdict(v) for v in exc.violations]
         return AgentResult(
             plan=plan,
             display=[],
             variables={},
             trace=[],
             planning_mode=self.mode,
-            status="ifc_failed",
+            status=status,
             abstract_tools=self.abstract_tools,
             tool_mappings=self.tool_mappings,
             error=str(exc),

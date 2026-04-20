@@ -6,7 +6,6 @@ from typing import Any
 
 from agent.abstract_concrete_mapping.models import ToolMappingSet
 from agent.abstract_tools import ToolSet
-from dsl.errors import IFCVerificationError
 from dsl.executor import ExecutionResult
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.runtime import DSLRuntime
@@ -134,13 +133,6 @@ class AgentExecutor:
             tool_registry_override=self.tools,
         )
         self.last_runtime_result = runtime_result
-
-        if runtime_result.status != "executed":
-            first_violation = runtime_result.ifc.violations[0]
-            raise IFCVerificationError(
-                f"IFC verification failed at step '{first_violation.step_id or first_violation.step_index}': "
-                f"{first_violation.rule} ({first_violation.detail})"
-            )
 
         result = ExecutionResult(
             variables=dict(runtime_result.outputs.get("variables", {})),

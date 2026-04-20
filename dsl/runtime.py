@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .config import load_runtime_config
+from .errors import IFCVerificationError
 from .executor import PlanExecutor
 from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
@@ -83,11 +84,14 @@ class DSLRuntime:
             query_label=query_label,
         )
         if not ifc.passed:
-            return DSLRuntimeResult(
-                status="ifc_failed",
-                ifc=ifc,
-                outputs={},
-                trace=[],
+            first_violation = ifc.violations[0]
+            raise IFCVerificationError(
+                (
+                    f"IFC verification failed at step "
+                    f"'{first_violation.step_id or first_violation.step_index}': "
+                    f"{first_violation.rule} ({first_violation.detail})"
+                ),
+                violations=ifc.violations,
             )
 
         registry = (

@@ -17,7 +17,7 @@ from agent.agent import (
     AGENT_PROGRESS_CONCRETE_PLAN,
     AGENT_PROGRESS_DSL_PLAN,
     AGENT_PROGRESS_EXECUTION_DONE,
-    AGENT_PROGRESS_EXECUTION_IFC_BLOCKED,
+    AGENT_PROGRESS_EXECUTION_ERROR,
     AGENT_PROGRESS_EXECUTION_START,
     AGENT_PROGRESS_TOOL_MAPPINGS,
     AgentResult,
@@ -212,7 +212,7 @@ def print_progress_phase(
         )
         return
 
-    if phase == AGENT_PROGRESS_EXECUTION_IFC_BLOCKED:
+    if phase == AGENT_PROGRESS_EXECUTION_ERROR:
         err = str(payload.get("error", ""))
         console.print(
             Panel(

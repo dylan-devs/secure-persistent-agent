@@ -139,7 +139,7 @@ def _run_query(
 ) -> bool:
     """Run one query. Returns False on IFC failure, parse/validation errors, or bad model output."""
     try:
-        result = agent.run(query, raise_on_ifc_failure=False, **model_kwargs)
+        result = agent.run(query, raise_on_dsl_error=False, **model_kwargs)
     except (DSLRuntimeError, ValueError) as exc:
         print_cli_exception(query=query, exc=exc, color_mode=color_mode)
         write_dump_file(

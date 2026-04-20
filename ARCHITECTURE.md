@@ -330,8 +330,8 @@ sequenceDiagram
     Runtime->>IFC: verify_plan_ifc(plan, lattice, policies)
     IFC-->>Runtime: IFCResult (passed or violations)
     alt IFC failed
-        Runtime-->>Executor: status="ifc_failed"
-        Executor-->>Agent: raises IFCVerificationError
+        Runtime-->>Executor: raises IFCVerificationError
+        Executor-->>Agent: bubbles IFCVerificationError
         Agent-->>CLI: AgentResult(status="ifc_failed")
     else IFC passed
         Runtime->>PlanExec: executor.execute(steps)

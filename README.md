@@ -117,7 +117,7 @@ Before any tool executes, `verify_plan_ifc` performs a single-pass walk over the
 
 The walk also tracks a **program-counter (pc) label** that captures the security level of any enclosing condition or loop, preventing covert channels through control flow.
 
-If any violation is found, the runtime returns `status="ifc_failed"` with a structured list of `IFCViolation` records — no tool is ever called.
+If any violation is found, the runtime raises `IFCVerificationError` with a structured list of `IFCViolation` records attached to the exception (`exc.violations`) — no tool is ever called.
 
 ### 4.4 Abstract Mode IFC
 
