@@ -35,6 +35,7 @@ class AgentExecutor:
     ifc_lattice: dict[str, dict[str, Any]] | None = None
     ifc_tool_policies: ToolPolicyStore | None = None
     ifc_query_label: SecurityLabel | None = None
+    ifc_display_policy: SecurityLabel | None = None
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] | None = None
     last_runtime_result: DSLRuntimeResult | None = None
@@ -47,6 +48,12 @@ class AgentExecutor:
         self.ifc_query_label = self.ifc_query_label or SecurityLabel(
             confidentiality="public",
             integrity="trusted",
+        )
+        # Default display sink policy follows query label only when explicit
+        # display policy is omitted. Explicit config remains independent.
+        self.ifc_display_policy = self.ifc_display_policy or SecurityLabel(
+            confidentiality=self.ifc_query_label.confidentiality,
+            integrity=self.ifc_query_label.integrity,
         )
         self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
         self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
@@ -100,6 +107,10 @@ class AgentExecutor:
         return {
             "lattice": self.ifc_lattice,
             "tool_policies": self.ifc_tool_policies.to_dict(),
+            "display_policy": {
+                "confidentiality": self.ifc_display_policy.confidentiality,
+                "integrity": self.ifc_display_policy.integrity,
+            },
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
             "concrete_tool_input_schemas": self.concrete_tools.to_input_schemas(),
             "concrete_tool_output_schemas": self.concrete_tools.to_output_schemas(),

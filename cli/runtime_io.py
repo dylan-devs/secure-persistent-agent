@@ -279,6 +279,9 @@ def _trace_lines(trace: list[Any], *, pretty: bool) -> list[str]:
             lines.append(f"  branch steps: {row.get('branch_size')}")
         elif row.get("type") == "loop":
             lines.append(f"  iterations: {row.get('iterations')}")
+        elif row.get("type") == "ifc_display_redaction":
+            lines.append(f"  step_path={row.get('step_path')}  item_path={row.get('item_path')}")
+            lines.append(f"  reason: {row.get('reason')}")
         lines.append("")
     return lines
 

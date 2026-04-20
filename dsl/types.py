@@ -100,6 +100,7 @@ class DSLRuntimeConfig:
     confidentiality_order: dict[str, set[str]]
     integrity_order: dict[str, set[str]]
     tool_policies: dict[str, ToolPolicy]
+    display_policy: SecurityLabel
     tool_registry: dict[str, str]
     qllm: QLLMConfig
     references: dict[str, ReferenceArtifact]
@@ -118,6 +119,8 @@ class IFCResult:
     passed: bool
     labels: dict[str, SecurityLabel]
     violations: list[IFCViolation] = field(default_factory=list)
+    rewritten_plan: DSLPlan | None = None
+    display_redactions: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

@@ -62,3 +62,17 @@ def test_config_accepts_explicit_schema_registries() -> None:
     assert loaded.concrete_tool_output_schemas["concat_text"]["required"] == ["text"]
     assert loaded.abstract_tool_input_schemas["lookup_profile"]["required"] == ["person_name"]
     assert loaded.abstract_tool_output_schemas["lookup_profile"]["required"] == ["full_name"]
+
+
+def test_config_requires_display_policy() -> None:
+    config = make_config()
+    config.pop("display_policy")
+    with pytest.raises(DSLConfigError):
+        load_runtime_config(config)
+
+
+def test_config_rejects_unknown_display_policy_label() -> None:
+    config = make_config()
+    config["display_policy"]["confidentiality"] = "topsecret"
+    with pytest.raises(DSLConfigError):
+        load_runtime_config(config)

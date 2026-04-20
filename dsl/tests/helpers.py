@@ -76,6 +76,10 @@ def make_config(
     return {
         "lattice": deepcopy(lattice) if lattice is not None else make_linear_lattice(),
         "tool_policies": deepcopy(tool_policies) if tool_policies is not None else make_tool_policies(),
+        "display_policy": {
+            "confidentiality": "secret",
+            "integrity": "untrusted",
+        },
         "tool_registry": deepcopy(tool_registry) if tool_registry is not None else make_tool_registry(),
         "quarantine_llm": {
             "provider": "fake",

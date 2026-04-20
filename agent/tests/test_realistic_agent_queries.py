@@ -48,6 +48,7 @@ def _support_triage_ifc_config() -> dict[str, Any]:
                 "output": {"confidentiality": "internal", "integrity": "trusted"},
             },
         },
+        "display_policy": {"confidentiality": "internal", "integrity": "trusted"},
         "query_label": {"confidentiality": "public", "integrity": "trusted"},
     }
 
@@ -206,7 +207,7 @@ def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agen
         "For this follow-up, reuse the prior triage artifact and show the priority and score."
     )
     assert second.display
-    assert "P1" in json.dumps(second.display)
+    assert "[REDACTED]" in json.dumps(second.display)
 
     support_triage_agent._executor.ifc_query_label = SecurityLabel(
         confidentiality="restricted",

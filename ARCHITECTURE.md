@@ -229,17 +229,17 @@ The verifier tracks a **pc** label that accumulates the security level of any co
 
 ```mermaid
 flowchart TD
-    start["verify_plan_ifc(plan, lattice, policies, initial_labels, query_label)"]
+    start["verify_plan_ifc(plan, lattice, policies, initial_labels, query_label, display_policy)"]
     walk["walk_steps(steps, pc=query_label)"]
     stepType{step type?}
     retrieve["labels[output] = join(labels[artifact], pc)"]
-    display["skip - no label effect"]
+    display["check each display ref against display_policy\nrewrite disallowed refs to \"[REDACTED]\""]
     cond["nested_pc = join(pc, predicate_label)\nwalk true_branch + false_branch with nested_pc"]
     loop["loop_pc = join(pc, label_of_collection)\nwalk body with loop_pc"]
     tool["compute effective = join(pc, all input refs)\ncheck effective vs policy\nlabels[output] = join(effective.C, policy.output.C)"]
     qllm["labels[output] = effective (conservative)"]
     violation["append IFCViolation, return False"]
-    passed["IFCResult(passed=True, labels=...)"]
+    passed["IFCResult(passed=True, labels, rewritten_plan, display_redactions)"]
 
     start --> walk --> stepType
     stepType -->|retrieve| retrieve --> walk
@@ -252,6 +252,8 @@ flowchart TD
     tool -->|ok| walk
     walk -->|all steps done| passed
 ```
+
+Display IFC mismatches are intentionally non-fatal in this prototype: they produce deterministic redactions while preserving plan execution for benchmarking and practical UX. The `display_policy` sink is configured independently from `query_label` (which initializes `pc`).
 
 ---
 
@@ -379,17 +381,18 @@ The CLI wires them via factory functions: `create_generator`, `create_structured
     "web_search":   {"input": {"confidentiality":"internal","integrity":"rough"},   "output": {"confidentiality":"restricted","integrity":"rough"}},
     "read_local_file": {"input": {"confidentiality":"internal","integrity":"settled"}, "output": {"confidentiality":"restricted","integrity":"settled"}}
   },
+  "display_policy": {"confidentiality": "unclassified", "integrity": "verified"},
   "query_label": {"confidentiality": "unclassified", "integrity": "verified"}
 }
 ```
 
-The `query_label` is the initial program-counter label. The user's query starts as `unclassified/verified` — public but trusted.
+The `query_label` is the initial program-counter label. The user's query starts as `unclassified/verified` — public but trusted. `display_policy` is the IFC sink label for display refs; disallowed refs are rewritten to `"[REDACTED]"`.
 
 ---
 
 ## Key Concepts Summary
 
-- **IFC over LLM plans**: Static security verification before any tool executes — the LLM can't generate a plan that leaks restricted data through a low-confidentiality tool.
+- **IFC over LLM plans**: Static security verification before any step executes — non-display violations block execution; display mismatches are redacted to `"[REDACTED]"`.
 - **Grammar-constrained planning**: The LLM emits a JSON DSL with a fixed step grammar, not arbitrary code. The runtime is the authority on what runs.
 - **Abstract/concrete tool split**: The planner can reason about ideal tool interfaces; the mapper bridges them to real implementations using LLM-generated, sandboxed Python code.
 - **Metadata-only recall**: Persistence is memory for future queries, but values stay hidden from the planner — only metadata (intent, schema) is exposed to help the LLM decide when to reuse vs recompute.

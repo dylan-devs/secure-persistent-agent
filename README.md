@@ -110,10 +110,14 @@ This encodes the real-world judgment that web search accepts non-public inputs b
 
 ### 4.3 Static Verification
 
-Before any tool executes, `verify_plan_ifc` performs a single-pass walk over the plan DAG, propagating labels step by step. At each `tool` step two checks are enforced:
+Before any step executes, `verify_plan_ifc` performs a single-pass walk over the plan DAG, propagating labels step by step. At each `tool` step two checks are enforced:
 
 1. **Confidentiality check**: effective input confidentiality must not exceed the tool's input policy (cannot pass `restricted` data to a tool expecting `internal`-or-below).
 2. **Integrity check**: effective input integrity must meet or exceed the tool's input policy (cannot pass `rough` data to a tool requiring `settled`).
+
+Display is treated as an IFC sink with the same input-policy semantics (max confidentiality + min integrity). For each `display.items` ref (`{"var": ...}` or `{"attr": ...}`), the verifier computes the effective label from refs plus `pc` and checks it against `display_policy`.
+
+If a display ref fails policy, that leaf is rewritten to the deterministic literal `"[REDACTED]"`. This is deliberate: display policy mismatches do **not** fail the full plan. Non-display IFC violations (for example, tool input violations) still raise `IFCVerificationError` and block execution.
 
 The walk also tracks a **program-counter (pc) label** that captures the security level of any enclosing condition or loop, preventing covert channels through control flow.
 
@@ -121,7 +125,7 @@ If any violation is found, the runtime raises `IFCVerificationError` with a stru
 
 ### 4.4 Abstract Mode IFC
 
-In abstract mode the plan uses abstract tool names, but IFC policies are keyed on concrete tool names. The runtime maintains two copies of the plan: the **ifc_plan** has tool names rewritten to concrete names (for policy lookup), while the **execution plan** retains abstract names (for mapping dispatch). This ensures policy enforcement operates on the real tool semantics while the planner sees only abstract interfaces.
+In abstract mode the plan uses abstract tool names, but IFC policies are keyed on concrete tool names. The runtime maintains two copies of the plan: the **ifc_plan** has tool names rewritten to concrete names (for policy lookup), while the **execution plan** retains abstract names (for mapping dispatch). Display redactions computed during IFC are merged back onto the execution plan so policy-violating display refs are still redacted at runtime.
 
 ---
 
@@ -261,11 +265,15 @@ Defines the security lattice, per-tool policies, and the initial program-counter
       "output": { "confidentiality": "restricted", "integrity": "rough"   }
     }
   },
+  "display_policy": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  },
   "query_label": { "confidentiality": "unclassified", "integrity": "verified" }
 }
 ```
 
-The `query_label` is the initial pc label: user queries start as public (`unclassified`) but trusted (`verified`).
+The `query_label` is the initial pc label: user queries start as public (`unclassified`) but trusted (`verified`). The `display_policy` is a separate sink label used only for display redaction decisions; refs above this confidentiality or below this integrity are replaced with `"[REDACTED]"` instead of aborting execution.
 
 ### Tool Schemas (`cli/config/concrete_tools.json`)
 

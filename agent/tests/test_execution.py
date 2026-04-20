@@ -400,3 +400,69 @@ def test_artifact_without_ifc_label_is_not_persisted(monkeypatch: pytest.MonkeyP
 
     assert result.variables["joined"] == {"text": "ab"}
     assert not executor.persistence.has("joined:step_joined")
+
+
+def test_display_policy_is_independent_from_query_label() -> None:
+    persistence = InMemoryPersistence()
+    persistence.put(
+        artifact_id="seed",
+        value={"text": "hello"},
+        label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        metadata={"intent": "seed"},
+    )
+    steps = [
+        {"type": "retrieve", "artifact_id": "seed", "output": "seed_text"},
+        {"type": "display", "items": [{"attr": {"var": "seed_text", "path": ["text"]}}]},
+    ]
+    plan = _plan(steps)
+
+    allow_executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=persistence,
+        ifc_lattice={
+            "confidentiality": {
+                "labels": ["public", "internal", "secret"],
+                "flows_to": [["public", "internal"], ["internal", "secret"]],
+            },
+            "integrity": {
+                "labels": ["trusted"],
+                "flows_to": [],
+            },
+        },
+        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
+        ifc_display_policy=SecurityLabel(confidentiality="secret", integrity="trusted"),
+    )
+    allow_result = allow_executor.execute(plan)
+    assert allow_result.display_outputs == [["hello"]]
+
+    redact_executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=persistence,
+        ifc_lattice={
+            "confidentiality": {
+                "labels": ["public", "internal", "secret"],
+                "flows_to": [["public", "internal"], ["internal", "secret"]],
+            },
+            "integrity": {
+                "labels": ["trusted"],
+                "flows_to": [],
+            },
+        },
+        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
+        ifc_display_policy=SecurityLabel(confidentiality="public", integrity="trusted"),
+    )
+    redact_result = redact_executor.execute(plan)
+    assert redact_result.display_outputs == [["[REDACTED]"]]
+
+
+def test_display_policy_defaults_to_query_label_when_omitted() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
+    )
+    runtime_config = executor._build_dsl_runtime_config()
+    assert runtime_config["display_policy"] == {
+        "confidentiality": "internal",
+        "integrity": "trusted",
+    }

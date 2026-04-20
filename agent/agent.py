@@ -99,7 +99,7 @@ class Agent:
     def __post_init__(self) -> None:
         self._validate_mode()
         self._validate_tool_coverage()
-        ifc_lattice, ifc_tool_policies, ifc_query_label = self._load_ifc_components()
+        ifc_lattice, ifc_tool_policies, ifc_query_label, ifc_display_policy = self._load_ifc_components()
         self._planner = DSLPlanner(model=self.model)
         self._abstract_tool_generator = AbstractToolGenerator(model=self.model)
         self._tool_mapper = ToolMapper(
@@ -117,6 +117,7 @@ class Agent:
             ifc_lattice=ifc_lattice,
             ifc_tool_policies=ifc_tool_policies,
             ifc_query_label=ifc_query_label,
+            ifc_display_policy=ifc_display_policy,
             planning_mode=self.mode,
         )
 
@@ -158,14 +159,25 @@ class Agent:
             raise ValueError("ifc config 'query_label' must include confidentiality and integrity")
         return SecurityLabel(confidentiality=confidentiality, integrity=integrity)
 
+    def _parse_display_policy(self, display_policy: dict | None) -> SecurityLabel | None:
+        if display_policy is None:
+            return None
+        if not isinstance(display_policy, dict):
+            raise ValueError("ifc config 'display_policy' must be an object")
+        confidentiality = str(display_policy.get("confidentiality", "")).strip()
+        integrity = str(display_policy.get("integrity", "")).strip()
+        if not confidentiality or not integrity:
+            raise ValueError("ifc config 'display_policy' must include confidentiality and integrity")
+        return SecurityLabel(confidentiality=confidentiality, integrity=integrity)
+
 
     def _load_ifc_components(
         self,
-    ) -> tuple[dict[str, Any] | None, ToolPolicyStore | None, SecurityLabel | None]:
+    ) -> tuple[dict[str, Any] | None, ToolPolicyStore | None, SecurityLabel | None, SecurityLabel | None]:
         """Load and validate the optional IFC config file.
 
-        Returns (lattice, tool_policies, query_label), each of which may be None
-        when not specified (the executor will apply its own defaults).
+        Returns (lattice, tool_policies, query_label, display_policy), each of which
+        may be None when not specified (the executor will apply its own defaults).
         """
         cfg = load_ifc_config(ifc_config_path=self.ifc_config_path)
 
@@ -178,8 +190,10 @@ class Agent:
 
         query_label = cfg.get("query_label")
         parsed_query_label = self._parse_query_label(query_label)
+        display_policy = cfg.get("display_policy")
+        parsed_display_policy = self._parse_display_policy(display_policy)
 
-        return lattice, parsed_tool_policies, parsed_query_label
+        return lattice, parsed_tool_policies, parsed_query_label, parsed_display_policy
 
     # ------------------------------------------------------------------
     # Progress helper
