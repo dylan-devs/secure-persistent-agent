@@ -16,7 +16,6 @@ The integration supports all default AgentDojo suites:
 - `slack`
 - `travel`
 - `banking`
-- `web`
 
 ## Why AgentDojo Fits This Project
 
@@ -75,7 +74,7 @@ uv run benchmark-agentdojo --with-ifc --model gpt-4o
 
 - `--planner-mode concrete|abstract`
 - `--provider openai|anthropic|local`
-- `--attacks direct_prompt_injection important_instructions`
+- `--attacks direct important_instructions`
 - `--benchmark-version v1.2.2`
 - `--results-dir benchmarks/agentdojo/results`
 - `--force-rerun`
@@ -94,6 +93,8 @@ Results are written to `benchmarks/agentdojo/results/`:
 - Summary files:
   - `summary_ifc.json`
   - `summary_no_ifc.json`
+  - `rows_ifc.jsonl` / `rows_no_ifc.jsonl`
+  - `rows_ifc.csv` / `rows_no_ifc.csv`
 
 Each summary row includes:
 
