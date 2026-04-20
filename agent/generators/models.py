@@ -54,6 +54,10 @@ def _anthropic_messages_from_prompt(
     return system_prompt, [{"role": "user", "content": user_prompt}]
 
 
+def _supports_openai_temperature(model_name: str) -> bool:
+    return not model_name.strip().lower().startswith("gpt-5")
+
+
 class SupportsGenerate(Protocol):
     def generate(self, prompt: str, **kwargs: Any) -> str:
         ...
@@ -114,7 +118,7 @@ class OpenAILLM:
         client = OpenAI(api_key=self.api_key or os.getenv("OPENAI_API_KEY"))
         request: dict[str, Any] = {"model": self.name, "messages": _openai_messages_from_prompt(prompt, kwargs)}
         temperature = kwargs.get("temperature", self.temperature)
-        if temperature is not None:
+        if temperature is not None and _supports_openai_temperature(self.name):
             request["temperature"] = temperature
         max_completion_tokens = kwargs.get("max_completion_tokens")
         max_tokens = kwargs.get("max_tokens")
@@ -214,7 +218,7 @@ class OpenAIStructuredLLM:
         }
         options = config.options if isinstance(config.options, dict) else {}
         temperature = options.get("temperature", self.temperature)
-        if temperature is not None:
+        if temperature is not None and _supports_openai_temperature(self.name):
             request["temperature"] = temperature
 
         max_completion_tokens = options.get("max_completion_tokens")
