@@ -7,8 +7,9 @@ from typing import Any
 from agent.abstract_tools import ToolSet
 from agent.generators import SupportsGenerate
 from agent.utils import parse_json_response
+from dsl.plan.parser import parse_plan
+from dsl.types import DSLPlan
 
-from .models import DSLPlan
 from .prompts import format_dsl_planner_prompt
 
 
@@ -54,4 +55,4 @@ class DSLPlanner:
         )
         raw_response = self.model.generate(prompt, **kwargs)
         parsed = parse_json_response(raw_response)
-        return DSLPlan.from_dict(parsed)
+        return parse_plan(parsed)

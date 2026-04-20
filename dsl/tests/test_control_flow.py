@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dsl.runtime import DSLRuntime
+from dsl.types import SecurityLabel
 from dsl.tests.helpers import make_config
 
 
@@ -38,7 +39,7 @@ def test_condition_step_executes_true_branch(runtime: DSLRuntime) -> None:
     result = runtime.run(
         config=make_config(),
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
     assert result.status == "executed"
     assert result.ifc.passed is True
@@ -77,7 +78,7 @@ def test_loop_step_iterates_over_collection(runtime: DSLRuntime) -> None:
     result = runtime.run(
         config=config,
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
     assert result.status == "executed"
     assert result.ifc.passed is True

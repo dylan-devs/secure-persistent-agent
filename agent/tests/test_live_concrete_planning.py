@@ -68,12 +68,12 @@ def test_live_planner_generates_and_executes_concrete_plan() -> None:
         final_labeled_persistence=agent.persistence.to_reference_payload(),
     )
 
-    steps = result["plan"]["steps"]
+    steps = result.plan.to_dict()["steps"]
     tool_steps = [step for step in steps if step.get("type") == "tool"]
     assert tool_steps, "expected at least one tool step in generated plan"
     assert set(step["tool_name"] for step in tool_steps).issubset({"concat_text", "uppercase_text"})
 
-    display_output = result["display"]
+    display_output = result.display
     assert display_output, "expected at least one display output"
     rendered = json.dumps(display_output).upper()
     assert "HELLO WORLD" in rendered
@@ -113,7 +113,7 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
 
     tool_names_q1 = {
         s["tool_name"]
-        for s in _iter_plan_steps(result_one["plan"]["steps"])
+        for s in _iter_plan_steps(result_one.plan.to_dict()["steps"])
         if s.get("type") == "tool"
     }
     assert "concat_text" in tool_names_q1, "query one should use concat_text"
@@ -146,7 +146,7 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
     )
 
     retrieve_steps = [
-        s for s in _iter_plan_steps(result_two["plan"]["steps"]) if s.get("type") == "retrieve"
+        s for s in _iter_plan_steps(result_two.plan.to_dict()["steps"]) if s.get("type") == "retrieve"
     ]
     assert retrieve_steps, "second plan should include at least one retrieve step"
     for step in retrieve_steps:
@@ -158,12 +158,12 @@ def test_live_multi_query_reuses_persisted_artifact() -> None:
 
     tool_names_q2 = {
         s["tool_name"]
-        for s in _iter_plan_steps(result_two["plan"]["steps"])
+        for s in _iter_plan_steps(result_two.plan.to_dict()["steps"])
         if s.get("type") == "tool"
     }
     assert "uppercase_text" in tool_names_q2, "query two should use uppercase_text"
     assert "concat_text" not in tool_names_q2, "query two should reuse persisted join via retrieve, not concat again"
 
-    display_two = result_two["display"]
+    display_two = result_two.display
     assert display_two, "expected display output from second run"
     assert "HELLO WORLD" in json.dumps(display_two).upper()

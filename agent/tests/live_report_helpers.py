@@ -6,6 +6,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent import AgentResult
+
 
 def _resolve_live_report_file_path(default_filename: str) -> Path:
     """Resolve where to write a live test report.
@@ -46,7 +48,7 @@ def _markdown_json_chunk(heading: str, data: object) -> list[str]:
 @dataclass(frozen=True)
 class LiveQueryReportBlock:
     query: str
-    result: dict[str, object]
+    result: AgentResult
     persistence_after: dict[str, object] | None = None
     include_variables_and_trace: bool = False
 
@@ -73,11 +75,11 @@ def write_live_planner_run_report(
                 "",
             ]
         )
-        lines.extend(_markdown_json_chunk("### Plan", block.result.get("plan", {})))
-        lines.extend(_markdown_json_chunk("### Display Output", block.result.get("display", [])))
+        lines.extend(_markdown_json_chunk("### Plan", block.result.plan.to_dict()))
+        lines.extend(_markdown_json_chunk("### Display Output", block.result.display))
         if block.include_variables_and_trace:
-            lines.extend(_markdown_json_chunk("### Variables", block.result.get("variables", {})))
-            lines.extend(_markdown_json_chunk("### Execution Trace", block.result.get("trace", [])))
+            lines.extend(_markdown_json_chunk("### Variables", block.result.variables))
+            lines.extend(_markdown_json_chunk("### Execution Trace", block.result.trace))
         if block.persistence_after is not None:
             lines.extend(
                 _markdown_json_chunk(f"### Persisted references after query {i}", block.persistence_after)

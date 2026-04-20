@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent.persistence import InMemoryPersistence
+from dsl.types import SecurityLabel
 
 
 def test_persistence_put_and_get_roundtrip() -> None:
@@ -10,19 +11,19 @@ def test_persistence_put_and_get_roundtrip() -> None:
     stored = store.put(
         "artifact_a",
         {"text": "hello"},
-        label={"confidentiality": "internal", "integrity": "verified"},
+        label=SecurityLabel(confidentiality="internal", integrity="verified"),
         metadata={"intent": "seed"},
     )
 
     assert stored.artifact_id == "artifact_a"
     assert stored.value == {"text": "hello"}
-    assert stored.label == {"confidentiality": "internal", "integrity": "verified"}
+    assert stored.label == SecurityLabel(confidentiality="internal", integrity="verified")
     assert stored.metadata == {"intent": "seed"}
     assert store.has("artifact_a") is True
 
     loaded = store.get("artifact_a")
     assert loaded.value == {"text": "hello"}
-    assert loaded.label == {"confidentiality": "internal", "integrity": "verified"}
+    assert loaded.label == SecurityLabel(confidentiality="internal", integrity="verified")
     assert loaded.metadata == {"intent": "seed"}
 
 
@@ -37,7 +38,7 @@ def test_persistence_to_reference_payload_uses_runtime_shape() -> None:
     store.put(
         "artifact_a",
         "value-a",
-        label={"confidentiality": "secret", "integrity": "trusted"},
+        label=SecurityLabel(confidentiality="secret", integrity="trusted"),
         metadata={"source": "test"},
     )
 

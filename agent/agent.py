@@ -8,7 +8,8 @@ from agent.abstract_tools import AbstractToolGenerator, ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import DSLPlan, DSLPlanner
 from dsl.errors import IFCVerificationError
-from dsl.types import DSLRuntimeResult
+from dsl.ifc.policies import ToolPolicyStore
+from dsl.types import DSLRuntimeResult, SecurityLabel
 
 from dsl.executor import ExecutionResult
 
@@ -123,7 +124,7 @@ class Agent:
 
     def _load_ifc_components(
         self,
-    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+    ) -> tuple[dict[str, Any] | None, ToolPolicyStore | None, SecurityLabel | None]:
         """Load and validate the optional IFC config file.
 
         Returns (lattice, tool_policies, query_label), each of which may be None
@@ -136,14 +137,27 @@ class Agent:
             raise ValueError("ifc config 'lattice' must be an object")
 
         tool_policies = cfg.get("tool_policies")
-        if tool_policies is not None and not isinstance(tool_policies, dict):
-            raise ValueError("ifc config 'tool_policies' must be an object")
+        parsed_tool_policies: ToolPolicyStore | None = None
+        if tool_policies is not None:
+            if not isinstance(tool_policies, dict):
+                raise ValueError("ifc config 'tool_policies' must be an object")
+            parsed_tool_policies = ToolPolicyStore.from_dict(tool_policies)
 
         query_label = cfg.get("query_label")
-        if query_label is not None and not isinstance(query_label, dict):
-            raise ValueError("ifc config 'query_label' must be an object")
+        parsed_query_label: SecurityLabel | None = None
+        if query_label is not None:
+            if not isinstance(query_label, dict):
+                raise ValueError("ifc config 'query_label' must be an object")
+            confidentiality = str(query_label.get("confidentiality", "")).strip()
+            integrity = str(query_label.get("integrity", "")).strip()
+            if not confidentiality or not integrity:
+                raise ValueError("ifc config 'query_label' must include confidentiality and integrity")
+            parsed_query_label = SecurityLabel(
+                confidentiality=confidentiality,
+                integrity=integrity,
+            )
 
-        return lattice, tool_policies, query_label
+        return lattice, parsed_tool_policies, parsed_query_label
 
     # ------------------------------------------------------------------
     # Progress helper
@@ -211,11 +225,11 @@ class Agent:
         if self.mode == "abstract":
             execute_kwargs = {
                 "abstract_tools": self.abstract_tools,
-                "tool_mapping_registry": self.tool_mappings.as_runtime_registry() if self.tool_mappings else {},
+                "tool_mapping": self.tool_mappings,
             }
 
         try:
-            execution = self._executor.execute(plan.steps, **execute_kwargs)
+            execution = self._executor.execute(plan, **execute_kwargs)
         except IFCVerificationError as exc:
             self._emit(AGENT_PROGRESS_EXECUTION_IFC_BLOCKED, {"error": str(exc)})
             if raise_on_ifc_failure:

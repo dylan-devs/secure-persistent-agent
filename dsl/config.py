@@ -106,11 +106,6 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     abstract_tool_input_schemas = _parse_schema_registry("abstract_tool_input_schemas")
     abstract_tool_output_schemas = _parse_schema_registry("abstract_tool_output_schemas")
 
-    # Backwards compatibility for callers still using the old key.
-    legacy_tool_output_schemas = _parse_schema_registry("tool_output_schemas")
-    if legacy_tool_output_schemas and not concrete_tool_output_schemas:
-        concrete_tool_output_schemas = dict(legacy_tool_output_schemas)
-
     qllm_cfg = data.get("quarantine_llm")
     if not isinstance(qllm_cfg, dict):
         raise DSLConfigError("config.quarantine_llm must be an object")
@@ -169,7 +164,6 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
         concrete_tool_output_schemas=concrete_tool_output_schemas,
         abstract_tool_input_schemas=abstract_tool_input_schemas,
         abstract_tool_output_schemas=abstract_tool_output_schemas,
-        tool_output_schemas=concrete_tool_output_schemas,
         qllm=QLLMConfig(
             provider=provider,
             model=model,

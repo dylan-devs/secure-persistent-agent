@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from dsl.types import SecurityLabel
+
 from .models import PersistedArtifact
 
 
@@ -17,13 +19,13 @@ class InMemoryPersistence:
         artifact_id: str,
         value: Any,
         *,
-        label: dict[str, str] | None = None,
+        label: SecurityLabel | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> PersistedArtifact:
         normalized = artifact_id.strip()
         if not normalized:
             raise ValueError("artifact_id must not be empty")
-        normalized_label = dict(label or {"confidentiality": "public", "integrity": "trusted"})
+        normalized_label = label or SecurityLabel(confidentiality="public", integrity="trusted")
         artifact = PersistedArtifact(
             artifact_id=normalized,
             value=value,
@@ -53,7 +55,10 @@ class InMemoryPersistence:
         for artifact_id, artifact in self._artifacts.items():
             payload[artifact_id] = {
                 "value": artifact.value,
-                "label": dict(artifact.label),
+                "label": {
+                    "confidentiality": artifact.label.confidentiality,
+                    "integrity": artifact.label.integrity,
+                },
                 "abstract_metadata": artifact.metadata,
             }
         return payload

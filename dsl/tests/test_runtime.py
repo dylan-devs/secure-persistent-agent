@@ -6,6 +6,7 @@ import pytest
 
 from dsl.errors import DSLValidationError
 from dsl.runtime import DSLRuntime
+from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
     make_config,
     make_linear_lattice,
@@ -47,7 +48,7 @@ def test_validation_rejects_undefined_variable(runtime: DSLRuntime) -> None:
         runtime.run(
             config=make_config(),
             plan=plan,
-            query_label={"confidentiality": "public", "integrity": "trusted"},
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
         )
 
 
@@ -57,7 +58,7 @@ def test_ifc_failure_blocks_execution(runtime: DSLRuntime) -> None:
     result = runtime.run(
         config=config,
         plan=plan_concat_with_qllm_and_display(),
-        query_label={"confidentiality": "internal", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
     )
     _pretty_print("ifc_failure.outputs", result.outputs)
     _pretty_print("ifc_failure.labels", result.ifc.labels)
@@ -80,7 +81,7 @@ def test_executes_with_different_lattices_tools_and_plans(
     result = runtime.run(
         config=make_config(lattice=lattice),
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
     _pretty_print("executed.outputs", result.outputs)
     _pretty_print("executed.labels", result.ifc.labels)
@@ -111,7 +112,7 @@ def test_runtime_emits_persisted_artifacts_with_schema(runtime: DSLRuntime) -> N
     result = runtime.run(
         config=config,
         plan=plan_concat_with_qllm_and_display(),
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     persisted = result.outputs["persisted_artifacts"]

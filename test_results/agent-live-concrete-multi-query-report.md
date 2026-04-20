@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Join the two requested strings using the available text concatenation tool.",
+      "intent": "Join the two literal strings into a single text value using the available concatenation tool.",
       "output": "joined",
-      "output_semantics": "Object with a single text field containing the concatenated result; reuse this artifact when the exact joined text is needed without recomputing.",
-      "step_id": "dzk1kv5k",
+      "output_semantics": "An object with a text field containing the concatenated string. Reuse this artifact when the exact joined text is needed again; recompute if the input strings change.",
+      "step_id": "2epyzceg",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -32,7 +32,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
           }
         }
       ],
-      "step_id": "n24xxij8",
+      "step_id": "w05hxh0x",
       "type": "display"
     }
   ]
@@ -51,7 +51,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
 ### Persisted references after query 1
 ```json
 {
-  "joined:dzk1kv5k": {
+  "joined:2epyzceg": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -66,10 +66,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         ],
         "type": "object"
       },
-      "intent": "Join the two requested strings using the available text concatenation tool.",
-      "output_semantics": "Object with a single text field containing the concatenated result; reuse this artifact when the exact joined text is needed without recomputing.",
+      "intent": "Join the two literal strings into a single text value using the available concatenation tool.",
+      "output_semantics": "An object with a text field containing the concatenated string. Reuse this artifact when the exact joined text is needed again; recompute if the input strings change.",
       "output_var": "joined",
-      "reference": "joined:dzk1kv5k",
+      "reference": "joined:2epyzceg",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -84,7 +84,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "dzk1kv5k"
+      "step_id": "2epyzceg"
     },
     "label": {
       "confidentiality": "public",
@@ -105,9 +105,11 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 {
   "steps": [
     {
-      "artifact_id": "joined:dzk1kv5k",
+      "artifact_id": "joined:2epyzceg",
+      "intent": "Reuse the persisted concatenated text from the prior run instead of recomputing it, because the user explicitly requested not to call concat_text again.",
       "output": "joined_text",
-      "step_id": "7tw26f4x",
+      "output_semantics": "An object with a text field containing the previously concatenated string. Reuse this artifact when the exact joined text from the prior run is needed again; recompute only if the source concatenation inputs changed and a fresh joined value is required.",
+      "step_id": "fb80jhs3",
       "type": "retrieve"
     },
     {
@@ -121,10 +123,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
           }
         }
       },
-      "intent": "Uppercase the previously persisted concatenated text without recomputing the join.",
+      "intent": "Convert the retrieved joined text to uppercase.",
       "output": "uppercased_text",
-      "output_semantics": "Object with a single text field containing the uppercased version of the retrieved joined text; reuse this artifact when the same retrieved text needs to be uppercased again without repeating the uppercase operation.",
-      "step_id": "d1uk970m",
+      "output_semantics": "An object with a text field containing the uppercase version of the retrieved joined string. Reuse this artifact when the same input text needs uppercase formatting again; recompute if the input text changes.",
+      "step_id": "oye9xqx2",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -139,7 +141,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
           }
         }
       ],
-      "step_id": "kbfahou3",
+      "step_id": "jew62i6y",
       "type": "display"
     }
   ]
@@ -158,7 +160,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 ### Persisted references after query 2
 ```json
 {
-  "joined:dzk1kv5k": {
+  "joined:2epyzceg": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -173,10 +175,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         ],
         "type": "object"
       },
-      "intent": "Join the two requested strings using the available text concatenation tool.",
-      "output_semantics": "Object with a single text field containing the concatenated result; reuse this artifact when the exact joined text is needed without recomputing.",
+      "intent": "Join the two literal strings into a single text value using the available concatenation tool.",
+      "output_semantics": "An object with a text field containing the concatenated string. Reuse this artifact when the exact joined text is needed again; recompute if the input strings change.",
       "output_var": "joined",
-      "reference": "joined:dzk1kv5k",
+      "reference": "joined:2epyzceg",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -191,7 +193,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "dzk1kv5k"
+      "step_id": "2epyzceg"
     },
     "label": {
       "confidentiality": "public",
@@ -201,7 +203,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
       "text": "hello world"
     }
   },
-  "uppercased_text:d1uk970m": {
+  "uppercased_text:oye9xqx2": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -216,10 +218,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         ],
         "type": "object"
       },
-      "intent": "Uppercase the previously persisted concatenated text without recomputing the join.",
-      "output_semantics": "Object with a single text field containing the uppercased version of the retrieved joined text; reuse this artifact when the same retrieved text needs to be uppercased again without repeating the uppercase operation.",
+      "intent": "Convert the retrieved joined text to uppercase.",
+      "output_semantics": "An object with a text field containing the uppercase version of the retrieved joined string. Reuse this artifact when the same input text needs uppercase formatting again; recompute if the input text changes.",
       "output_var": "uppercased_text",
-      "reference": "uppercased_text:d1uk970m",
+      "reference": "uppercased_text:oye9xqx2",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -234,7 +236,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "d1uk970m"
+      "step_id": "oye9xqx2"
     },
     "label": {
       "confidentiality": "public",

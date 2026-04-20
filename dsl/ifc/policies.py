@@ -46,3 +46,18 @@ class ToolPolicyStore:
         if policy is None:
             raise DSLConfigError(f"missing tool policy for '{tool_name}'")
         return policy
+
+    def to_dict(self) -> dict[str, dict[str, dict[str, str]]]:
+        return {
+            tool_name: {
+                "input": {
+                    "confidentiality": policy.input_label.confidentiality,
+                    "integrity": policy.input_label.integrity,
+                },
+                "output": {
+                    "confidentiality": policy.output_label.confidentiality,
+                    "integrity": policy.output_label.integrity,
+                },
+            }
+            for tool_name, policy in self.policies.items()
+        }

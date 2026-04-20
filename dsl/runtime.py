@@ -54,7 +54,7 @@ class DSLRuntime:
         *,
         config: dict[str, Any],
         plan: dict[str, Any],
-        query_label: dict[str, str],
+        query_label: SecurityLabel,
         tool_registry_override: dict[str, Callable[..., Any]] | None = None,
     ) -> DSLRuntimeResult:
         runtime_cfg = load_runtime_config(config)
@@ -73,16 +73,12 @@ class DSLRuntime:
         references = ReferenceStore(artifacts=runtime_cfg.references)
         initial_labels = {artifact_id: artifact.label for artifact_id, artifact in runtime_cfg.references.items()}
 
-        q_label = SecurityLabel(
-            confidentiality=str(query_label["confidentiality"]).strip(),
-            integrity=str(query_label["integrity"]).strip(),
-        )
         ifc = verify_plan_ifc(
             ifc_plan,
             lattice=lattice,
             policies=policies,
             initial_labels=initial_labels,
-            query_label=q_label,
+            query_label=query_label,
         )
         if not ifc.passed:
             return DSLRuntimeResult(
@@ -108,7 +104,7 @@ class DSLRuntime:
             planning_mode=runtime_cfg.planning_mode,
             tool_mapping_registry=runtime_cfg.tool_mapping_registry,
         )
-        execution = executor.execute(parsed_plan.to_dict()["steps"])
+        execution = executor.execute(parsed_plan)
         return DSLRuntimeResult(
             status="executed",
             ifc=IFCResult(passed=True, labels=ifc.labels, violations=[]),

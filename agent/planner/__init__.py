@@ -1,4 +1,4 @@
 from .generator import DSLPlanner
-from .models import DSLPlan
+from dsl.types import DSLPlan
 
 __all__ = ["DSLPlan", "DSLPlanner"]

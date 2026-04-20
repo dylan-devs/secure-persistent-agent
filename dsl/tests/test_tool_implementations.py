@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dsl.runtime import DSLRuntime
+from dsl.types import SecurityLabel
 from dsl.tests.helpers import make_config, plan_concat_with_qllm_and_display, plan_uppercase_display
 
 
@@ -16,7 +17,7 @@ def test_runtime_uses_registered_alt_concat_implementation(runtime: DSLRuntime) 
     result = runtime.run(
         config=config,
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     assert result.status == "executed"
@@ -36,7 +37,7 @@ def test_runtime_uses_registered_alt_uppercase_implementation(runtime: DSLRuntim
     result = runtime.run(
         config=config,
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     assert result.status == "executed"

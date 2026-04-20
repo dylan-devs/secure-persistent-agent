@@ -7,8 +7,8 @@ from typing import Any
 
 from agent.abstract_tools import ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate
-from agent.planner import DSLPlan
 from agent.utils import parse_json_response
+from dsl.types import DSLPlan
 
 from .models import ToolMapping, ToolMappingCandidate, ToolMappingSet
 

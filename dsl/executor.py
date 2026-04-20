@@ -10,6 +10,7 @@ from .errors import DSLExecutionError
 from .qllm import QuarantineLLM
 from .references import ReferenceStore
 from .registry import ToolRegistry
+from .types import DSLPlan, PlanStep
 
 
 def _resolve_attr_ref(attr_ref: dict[str, Any], variables: dict[str, Any]) -> Any:
@@ -172,17 +173,21 @@ class PlanExecutor:
             raise DSLExecutionError(f"output mapping function failed: {exc}") from exc
         return mapped
 
-    def execute(self, steps: list[dict[str, Any]], *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
+    def _to_plan_steps(self, raw_steps: list[dict[str, Any]]) -> list[PlanStep]:
+        return [PlanStep(step_type=str(step.get("type", "")).strip(), payload=step) for step in raw_steps]
+
+    def execute(self, plan: DSLPlan, *, initial_variables: dict[str, Any] | None = None) -> ExecutionResult:
         variables = dict(initial_variables or {})
         display_outputs: list[Any] = []
         trace: list[dict[str, Any]] = []
         persisted_artifacts: list[dict[str, Any]] = []
 
-        def run(step_list: list[dict[str, Any]]) -> None:
+        def run(step_list: list[PlanStep]) -> None:
             nonlocal variables, display_outputs, trace
 
-            for index, step in enumerate(step_list):
-                step_type = str(step["type"]).strip()
+            for index, step_wrapper in enumerate(step_list):
+                step = step_wrapper.payload
+                step_type = step_wrapper.step_type
                 step_id = str(step.get("step_id", "")).strip() or None
                 if step_type == "retrieve":
                     artifact_id = str(step["artifact_id"]).strip()
@@ -218,7 +223,7 @@ class PlanExecutor:
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "branch_size": len(branch)}
                     )
-                    run(branch)
+                    run(self._to_plan_steps(branch))
                     continue
 
                 if step_type == "loop":
@@ -228,7 +233,7 @@ class PlanExecutor:
                         raise DSLExecutionError("loop.collection must resolve to a list")
                     for item in collection:
                         variables[item_var] = item
-                        run(step["body"])
+                        run(self._to_plan_steps(step["body"]))
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "iterations": len(collection)}
                     )
@@ -319,7 +324,7 @@ class PlanExecutor:
                     }
                 )
 
-        run(steps)
+        run(plan.steps)
         return ExecutionResult(
             variables=variables,
             display_outputs=display_outputs,

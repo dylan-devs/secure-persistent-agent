@@ -1,18 +1,26 @@
 from __future__ import annotations
 
 import pytest
+from typing import Any
 
 from agent.abstract_tools import ToolSchema, ToolSet
 from agent.execution import AgentExecutor
 from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
+from dsl.ifc.policies import ToolPolicyStore
+from dsl.plan.parser import parse_plan
 from dsl.types import DSLRuntimeResult, IFCResult
+from dsl.types import SecurityLabel
 
 from .tool_impls import concat_text
 
 
 def _tool_set(*tools: ToolSchema) -> ToolSet:
     return ToolSet(tools=list(tools))
+
+
+def _plan(steps: list[dict]) -> Any:
+    return parse_plan({"steps": steps})
 
 
 def _tool_schema(
@@ -72,13 +80,13 @@ def test_execution_retrieve_tool_and_display_flow() -> None:
         {"type": "display", "items": [{"var": "joined"}]},
     ]
 
-    result = executor.execute(steps)
+    result = executor.execute(_plan(steps))
 
     assert result.variables["joined"] == {"text": "hello world"}
     assert result.display_outputs == [[{"text": "hello world"}]]
     persisted = persistence.get("joined:step_joined")
     assert persisted.value == {"text": "hello world"}
-    assert persisted.label == {"confidentiality": "public", "integrity": "trusted"}
+    assert persisted.label == SecurityLabel(confidentiality="public", integrity="trusted")
     assert persisted.metadata == {
         "source": "tool_output",
         "step_id": "step_joined",
@@ -110,7 +118,7 @@ def test_execution_stores_last_runtime_result() -> None:
         {"type": "display", "items": [{"var": "joined"}]},
     ]
 
-    executor.execute(steps)
+    executor.execute(_plan(steps))
     assert executor.last_runtime_result is not None
     assert executor.last_runtime_result.status == "executed"
     assert executor.last_runtime_result.outputs.get("display") == [[{"text": "ab"}]]
@@ -134,7 +142,7 @@ def test_execution_missing_tool_raises_config_error() -> None:
     ]
 
     with pytest.raises(DSLConfigError):
-        executor.execute(steps)
+        executor.execute(_plan(steps))
 
 
 def test_execution_missing_retrieve_artifact_raises_ifc_verification_error() -> None:
@@ -145,7 +153,7 @@ def test_execution_missing_retrieve_artifact_raises_ifc_verification_error() -> 
     steps = [{"type": "retrieve", "artifact_id": "missing", "output": "left"}]
 
     with pytest.raises(IFCVerificationError, match="unknown_reference_label"):
-        executor.execute(steps)
+        executor.execute(_plan(steps))
 
 
 class _FakeQLLMClient:
@@ -176,10 +184,10 @@ def test_execution_persists_qllm_outputs_with_metadata() -> None:
         }
     ]
 
-    result = executor.execute(steps)
+    result = executor.execute(_plan(steps))
     assert result.variables["summary_obj"] == {"summary": "ok"}
     persisted = executor.persistence.get("summary_obj:step_summary")
-    assert persisted.label == {"confidentiality": "public", "integrity": "trusted"}
+    assert persisted.label == SecurityLabel(confidentiality="public", integrity="trusted")
     q_schema = {
         "type": "object",
         "properties": {"summary": {"type": "string"}},
@@ -210,13 +218,15 @@ def test_execution_stops_when_ifc_verification_fails() -> None:
                 "flows_to": [["untrusted", "trusted"]],
             },
         },
-        ifc_tool_policies={
-            "concat_text": {
-                "input": {"confidentiality": "public", "integrity": "trusted"},
-                "output": {"confidentiality": "public", "integrity": "trusted"},
+        ifc_tool_policies=ToolPolicyStore.from_dict(
+            {
+                "concat_text": {
+                    "input": {"confidentiality": "public", "integrity": "trusted"},
+                    "output": {"confidentiality": "public", "integrity": "trusted"},
+                }
             }
-        },
-        ifc_query_label={"confidentiality": "confidential", "integrity": "trusted"},
+        ),
+        ifc_query_label=SecurityLabel(confidentiality="confidential", integrity="trusted"),
     )
     steps = [
         {
@@ -231,7 +241,7 @@ def test_execution_stops_when_ifc_verification_fails() -> None:
     ]
 
     with pytest.raises(IFCVerificationError, match="IFC verification failed"):
-        executor.execute(steps)
+        executor.execute(_plan(steps))
 
 
 def test_execution_persists_runtime_ifc_label_for_outputs() -> None:
@@ -248,13 +258,15 @@ def test_execution_persists_runtime_ifc_label_for_outputs() -> None:
                 "flows_to": [],
             },
         },
-        ifc_tool_policies={
-            "concat_text": {
-                "input": {"confidentiality": "internal", "integrity": "trusted"},
-                "output": {"confidentiality": "public", "integrity": "trusted"},
+        ifc_tool_policies=ToolPolicyStore.from_dict(
+            {
+                "concat_text": {
+                    "input": {"confidentiality": "internal", "integrity": "trusted"},
+                    "output": {"confidentiality": "public", "integrity": "trusted"},
+                }
             }
-        },
-        ifc_query_label={"confidentiality": "internal", "integrity": "trusted"},
+        ),
+        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
     )
     steps = [
         {
@@ -268,9 +280,9 @@ def test_execution_persists_runtime_ifc_label_for_outputs() -> None:
         }
     ]
 
-    executor.execute(steps)
+    executor.execute(_plan(steps))
     persisted = executor.persistence.get("joined:step_joined")
-    assert persisted.label == {"confidentiality": "internal", "integrity": "trusted"}
+    assert persisted.label == SecurityLabel(confidentiality="internal", integrity="trusted")
 
 
 def _fetch_profile(*, query: str) -> dict[str, str]:
@@ -350,7 +362,7 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
         {"type": "display", "items": [{"attr": {"var": "profile", "path": ["full_name"]}}]},
     ]
 
-    result = executor.execute(steps)
+    result = executor.execute(_plan(steps))
     assert result.variables["profile"] == {"full_name": "Ada Lovelace", "is_adult": True}
     assert result.display_outputs == [["Ada Lovelace"]]
     persisted = executor.persistence.get("profile:step_profile")
@@ -384,7 +396,7 @@ def test_artifact_without_ifc_label_is_not_persisted(monkeypatch: pytest.MonkeyP
         }
     ]
 
-    result = executor.execute(steps)
+    result = executor.execute(_plan(steps))
 
     assert result.variables["joined"] == {"text": "ab"}
     assert not executor.persistence.has("joined:step_joined")

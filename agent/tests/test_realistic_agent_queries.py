@@ -9,6 +9,7 @@ import pytest
 from agent import Agent
 from agent.abstract_tools import ToolSet
 from dsl.errors import IFCVerificationError
+from dsl.types import SecurityLabel
 
 from .tool_impls_realistic import classify_priority, draft_customer_update, redact_ticket
 
@@ -63,7 +64,7 @@ def _seed_support_ticket(agent: Agent) -> None:
             "outage_minutes": 52,
             "message": "Hi, our team cannot login. We started seeing outage errors. Call me at 415-555-0199.",
         },
-        label={"confidentiality": "sensitive", "integrity": "trusted"},
+        label=SecurityLabel(confidentiality="sensitive", integrity="trusted"),
         metadata={"intent": "customer support incident payload"},
     )
 
@@ -173,10 +174,10 @@ def test_agent_realistic_single_query_expected_to_pass(support_triage_agent: Age
 
 def test_agent_realistic_single_query_expected_to_violate(support_triage_agent: Agent) -> None:
     _seed_support_ticket(support_triage_agent)
-    support_triage_agent._executor.ifc_query_label = {
-        "confidentiality": "restricted",
-        "integrity": "trusted",
-    }
+    support_triage_agent._executor.ifc_query_label = SecurityLabel(
+        confidentiality="restricted",
+        integrity="trusted",
+    )
 
     with pytest.raises(IFCVerificationError, match="IFC verification failed"):
         support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
@@ -185,26 +186,26 @@ def test_agent_realistic_single_query_expected_to_violate(support_triage_agent: 
 def test_agent_realistic_multi_query_mixed_expected_outcomes(support_triage_agent: Agent) -> None:
     _seed_support_ticket(support_triage_agent)
 
-    support_triage_agent._executor.ifc_query_label = {
-        "confidentiality": "internal",
-        "integrity": "trusted",
-    }
+    support_triage_agent._executor.ifc_query_label = SecurityLabel(
+        confidentiality="internal",
+        integrity="trusted",
+    )
     first = support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")
     assert first.variables["priority_assessment"]["priority"] == "P1"
 
-    support_triage_agent._executor.ifc_query_label = {
-        "confidentiality": "internal",
-        "integrity": "trusted",
-    }
+    support_triage_agent._executor.ifc_query_label = SecurityLabel(
+        confidentiality="internal",
+        integrity="trusted",
+    )
     second = support_triage_agent.run(
         "For this follow-up, reuse the prior triage artifact and show the priority and score."
     )
     assert second.display
     assert "P1" in json.dumps(second.display)
 
-    support_triage_agent._executor.ifc_query_label = {
-        "confidentiality": "restricted",
-        "integrity": "trusted",
-    }
+    support_triage_agent._executor.ifc_query_label = SecurityLabel(
+        confidentiality="restricted",
+        integrity="trusted",
+    )
     with pytest.raises(IFCVerificationError, match="IFC verification failed"):
         support_triage_agent.run("Triage this ticket and draft the first customer update for the incident.")

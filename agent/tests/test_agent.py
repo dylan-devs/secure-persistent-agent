@@ -9,6 +9,8 @@ import pytest
 from agent import Agent, AgentResult
 from agent.abstract_tools import ToolSet
 from agent.generators import LocalLLM
+from dsl.ifc.policies import ToolPolicyStore
+from dsl.types import SecurityLabel
 
 from .tool_impls import concat_text, uppercase_text
 
@@ -120,8 +122,11 @@ def test_agent_loads_ifc_config_from_file(tmp_path: Path) -> None:
     agent = _make_agent(ifc_config_path=str(cfg_path))
 
     assert agent._executor.ifc_lattice == cfg["lattice"]
-    assert agent._executor.ifc_tool_policies == cfg["tool_policies"]
-    assert agent._executor.ifc_query_label == cfg["query_label"]
+    assert agent._executor.ifc_tool_policies == ToolPolicyStore.from_dict(cfg["tool_policies"])
+    assert agent._executor.ifc_query_label == SecurityLabel(
+        confidentiality=cfg["query_label"]["confidentiality"],
+        integrity=cfg["query_label"]["integrity"],
+    )
 
 
 def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:
@@ -149,7 +154,7 @@ def test_agent_uses_executor_defaults_when_no_ifc_config() -> None:
         "confidentiality": {"labels": ["public"], "flows_to": []},
         "integrity": {"labels": ["trusted"], "flows_to": []},
     }
-    assert agent._executor.ifc_query_label == {"confidentiality": "public", "integrity": "trusted"}
+    assert agent._executor.ifc_query_label == SecurityLabel(confidentiality="public", integrity="trusted")
 
 
 def test_agent_uses_executor_defaults_when_config_path_does_not_exist() -> None:

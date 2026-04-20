@@ -4,6 +4,7 @@ import pytest
 
 from dsl.errors import DSLValidationError
 from dsl.runtime import DSLRuntime
+from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
     make_config,
     plan_concat_with_qllm_and_display,
@@ -15,7 +16,7 @@ def test_e2e_happy_path_executes_retrieve_tool_qllm_and_display(runtime: DSLRunt
     result = runtime.run(
         config=make_config(),
         plan=plan_concat_with_qllm_and_display(),
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     assert result.status == "executed"
@@ -32,7 +33,7 @@ def test_e2e_ifc_violation_returns_ifc_failed_and_skips_execution(runtime: DSLRu
     result = runtime.run(
         config=config,
         plan=plan_concat_with_qllm_and_display(),
-        query_label={"confidentiality": "internal", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
     )
 
     assert result.status == "ifc_failed"
@@ -59,7 +60,7 @@ def test_e2e_validation_error_stops_before_ifc_and_execution(runtime: DSLRuntime
         runtime.run(
             config=make_config(),
             plan=invalid_plan,
-            query_label={"confidentiality": "public", "integrity": "trusted"},
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
         )
 
 
@@ -107,7 +108,7 @@ def test_e2e_control_flow_condition_and_loop(runtime: DSLRuntime) -> None:
     result = runtime.run(
         config=config,
         plan=plan,
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     assert result.status == "executed"
@@ -128,7 +129,7 @@ def test_e2e_tool_registry_swap_changes_runtime_behavior(runtime: DSLRuntime) ->
     result = runtime.run(
         config=config,
         plan=plan_uppercase_display(),
-        query_label={"confidentiality": "public", "integrity": "trusted"},
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
 
     assert result.status == "executed"

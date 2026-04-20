@@ -88,8 +88,6 @@ class DSLRuntimeConfig:
     concrete_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     abstract_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     abstract_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
-    # Backwards-compatible alias. Prefer concrete_tool_output_schemas.
-    tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] = field(default_factory=dict)
 

@@ -4,11 +4,13 @@ import copy
 from dataclasses import dataclass
 from typing import Any
 
+from agent.abstract_concrete_mapping.models import ToolMappingSet
 from agent.abstract_tools import ToolSet
 from dsl.errors import IFCVerificationError
 from dsl.executor import ExecutionResult
+from dsl.ifc.policies import ToolPolicyStore
 from dsl.runtime import DSLRuntime
-from dsl.types import DSLRuntimeResult
+from dsl.types import DSLPlan, DSLRuntimeResult, SecurityLabel
 
 from agent.generators import SupportsStructuredGenerate
 from agent.persistence import InMemoryPersistence
@@ -22,7 +24,7 @@ class AgentExecutor:
     """Runs DSL plan steps against the real tool implementations.
 
     Wraps DSLRuntime to provide the agent layer with a clean execution interface:
-    builds the config dict the DSL expects, dispatches execution, and persists
+    builds runtime config, dispatches execution, and persists
     output artifacts back into the agent's persistence store.
     """
 
@@ -32,8 +34,8 @@ class AgentExecutor:
     concrete_tools: ToolSet | None = None
     abstract_tools: ToolSet | None = None
     ifc_lattice: dict[str, dict[str, Any]] | None = None
-    ifc_tool_policies: dict[str, dict[str, dict[str, str]]] | None = None
-    ifc_query_label: dict[str, str] | None = None
+    ifc_tool_policies: ToolPolicyStore | None = None
+    ifc_query_label: SecurityLabel | None = None
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] | None = None
     last_runtime_result: DSLRuntimeResult | None = None
@@ -43,7 +45,10 @@ class AgentExecutor:
         self.abstract_tools = self.abstract_tools if self.abstract_tools is not None else ToolSet(tools=[])
         self.ifc_lattice = copy.deepcopy(self.ifc_lattice or self._default_ifc_lattice())
         self.ifc_tool_policies = copy.deepcopy(self.ifc_tool_policies or self._default_ifc_tool_policies())
-        self.ifc_query_label = dict(self.ifc_query_label or {"confidentiality": "public", "integrity": "trusted"})
+        self.ifc_query_label = self.ifc_query_label or SecurityLabel(
+            confidentiality="public",
+            integrity="trusted",
+        )
         self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
         self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
 
@@ -57,14 +62,18 @@ class AgentExecutor:
             "integrity": {"labels": ["trusted"], "flows_to": []},
         }
 
-    def _default_ifc_tool_policies(self) -> dict[str, dict[str, dict[str, str]]]:
-        return {
-            tool_name: {
-                "input": {"confidentiality": "public", "integrity": "trusted"},
-                "output": {"confidentiality": "public", "integrity": "trusted"},
+    def _default_ifc_tool_policies(self) -> ToolPolicyStore:
+        if not self.tools:
+            return ToolPolicyStore(policies={})
+        return ToolPolicyStore.from_dict(
+            {
+                tool_name: {
+                    "input": {"confidentiality": "public", "integrity": "trusted"},
+                    "output": {"confidentiality": "public", "integrity": "trusted"},
+                }
+                for tool_name in self.tools
             }
-            for tool_name in self.tools
-        }
+        )
 
     # ------------------------------------------------------------------
     # DSL config construction
@@ -74,7 +83,7 @@ class AgentExecutor:
         self,
         *,
         abstract_tools: ToolSet | None = None,
-        tool_mapping_registry: dict[str, dict[str, Any]] | None = None,
+        tool_mapping: ToolMappingSet | None = None,
     ) -> dict[str, Any]:
         """Build the config dict consumed by DSLRuntime.
 
@@ -84,10 +93,14 @@ class AgentExecutor:
         placeholder import paths in tool_registry are never actually resolved.
         """
         effective_abstract_tools = abstract_tools if abstract_tools is not None else self.abstract_tools
-        effective_mapping_registry = tool_mapping_registry if tool_mapping_registry is not None else self.tool_mapping_registry
+        effective_mapping_registry = (
+            tool_mapping.as_runtime_registry()
+            if tool_mapping is not None
+            else dict(self.tool_mapping_registry or {})
+        )
         return {
             "lattice": self.ifc_lattice,
-            "tool_policies": self.ifc_tool_policies,
+            "tool_policies": self.ifc_tool_policies.to_dict(),
             "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
             "concrete_tool_input_schemas": self.concrete_tools.to_input_schemas(),
             "concrete_tool_output_schemas": self.concrete_tools.to_output_schemas(),
@@ -105,18 +118,18 @@ class AgentExecutor:
 
     def execute(
         self,
-        steps: list[dict[str, Any]],
+        plan: DSLPlan,
         *,
         abstract_tools: ToolSet | None = None,
-        tool_mapping_registry: dict[str, dict[str, Any]] | None = None,
+        tool_mapping: ToolMappingSet | None = None,
     ) -> ExecutionResult:
         runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingStructuredGenerator())
         runtime_result = runtime.run(
             config=self._build_dsl_runtime_config(
                 abstract_tools=abstract_tools,
-                tool_mapping_registry=tool_mapping_registry,
+                tool_mapping=tool_mapping,
             ),
-            plan={"steps": steps},
+            plan=plan.to_dict(),
             query_label=self.ifc_query_label,
             tool_registry_override=self.tools,
         )
@@ -171,12 +184,7 @@ class AgentExecutor:
         self,
         variable_name: str,
         runtime_result: DSLRuntimeResult,
-    ) -> dict[str, str] | None:
+    ) -> SecurityLabel | None:
         """Return the IFC label for a variable, if no label return None"""
         runtime_label = runtime_result.ifc.labels.get(variable_name)
-        if runtime_label is not None:
-            return {
-                "confidentiality": runtime_label.confidentiality,
-                "integrity": runtime_label.integrity,
-            }
-        return None
+        return runtime_label
