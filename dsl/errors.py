@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 class DSLRuntimeError(Exception):
@@ -30,6 +31,89 @@ class IFCVerificationError(DSLRuntimeError):
 
 class DSLExecutionError(DSLRuntimeError):
     """Raised when execution fails after successful verification."""
+
+
+class SchemaValidationError(DSLExecutionError):
+    """Raised when a value does not satisfy a configured schema."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        tool_name: str,
+        step_id: str | None,
+        schema: dict[str, Any],
+        value: Any,
+        validation_errors: list[str],
+    ) -> None:
+        super().__init__(message)
+        self.tool_name = tool_name
+        self.step_id = step_id
+        self.schema = schema
+        self.value = value
+        self.validation_errors = list(validation_errors)
+
+
+class ConcreteToolInputSchemaError(SchemaValidationError):
+    """Raised when concrete tool input does not match schema."""
+
+
+class ConcreteToolOutputSchemaError(SchemaValidationError):
+    """Raised when concrete tool output does not match schema."""
+
+
+class AbstractToolInputSchemaError(SchemaValidationError):
+    """Raised when abstract tool input does not match schema."""
+
+
+class AbstractToolOutputSchemaError(SchemaValidationError):
+    """Raised when abstract tool output does not match schema."""
+
+
+class ToolMappingError(DSLExecutionError):
+    """Raised when abstract/concrete mapping function execution fails."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        abstract_tool_name: str,
+        concrete_tool_name: str,
+        step_id: str | None,
+        cause: Exception,
+    ) -> None:
+        super().__init__(message)
+        self.abstract_tool_name = abstract_tool_name
+        self.concrete_tool_name = concrete_tool_name
+        self.step_id = step_id
+        self.cause = cause
+
+
+class ToolMappingInputError(ToolMappingError):
+    """Raised when input mapping function execution fails."""
+
+
+class ToolMappingOutputError(ToolMappingError):
+    """Raised when output mapping function execution fails."""
+
+
+class ToolExecutionError(DSLExecutionError):
+    """Raised when tool implementation throws during execution."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        tool_name: str,
+        step_id: str | None,
+        inputs: dict[str, Any],
+        cause: Exception,
+    ) -> None:
+        super().__init__(message)
+        self.tool_name = tool_name
+        self.step_id = step_id
+        self.inputs = dict(inputs)
+        self.cause = cause
 
 
 @dataclass(frozen=True)

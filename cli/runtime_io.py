@@ -299,17 +299,29 @@ def print_agent_cli_result(
     if not result.succeeded:
         err_msg = result.error or ""
         vlines = [_json_dumps(v, pretty=pretty) for v in result.ifc_violations]
+        title = "DSL failure" if result.status != "ifc_failed" else "IFC failure"
+        headline = (
+            "DSL execution failed."
+            if result.status != "ifc_failed"
+            else "IFC verification blocked execution."
+        )
         body = Group(
             Text(f"Planning mode: {result.planning_mode}", style="bold"),
+            Text(f"Status: {result.status}", style="bold"),
+            Text(f"Error type: {result.error_type or 'unknown'}", style="bold"),
             Text(""),
-            Text("IFC verification blocked execution.", style="bold red"),
+            Text(headline, style="bold red"),
             Text(""),
             Text(err_msg, style="yellow"),
-            Text(""),
-            Text("Violations:", style="bold"),
-            Text(_truncate("\n\n".join(vlines)) if vlines else "(none)"),
         )
-        err.print(Panel(body, title="IFC failure", border_style="red", box=box.ROUNDED))
+        if vlines:
+            body = Group(
+                body,
+                Text(""),
+                Text("Violations:", style="bold"),
+                Text(_truncate("\n\n".join(vlines))),
+            )
+        err.print(Panel(body, title=title, border_style="red", box=box.ROUNDED))
     else:
         out.print(
             Panel(

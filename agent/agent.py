@@ -7,7 +7,16 @@ from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
 from agent.abstract_tools import AbstractToolGenerator, ToolSet
 from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import DSLPlan, DSLPlanner
-from dsl.errors import DSLConfigError, DSLExecutionError, DSLRuntimeError, DSLValidationError, IFCVerificationError
+from dsl.errors import (
+    DSLConfigError,
+    DSLExecutionError,
+    DSLRuntimeError,
+    DSLValidationError,
+    IFCVerificationError,
+    SchemaValidationError,
+    ToolExecutionError,
+    ToolMappingError,
+)
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.types import DSLRuntimeResult, SecurityLabel
 
@@ -46,6 +55,7 @@ class AgentResult:
     abstract_tools: ToolSet
     tool_mappings: ToolMappingSet | None
     error: str | None = None
+    error_type: str | None = None
     ifc_violations: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -284,12 +294,22 @@ class Agent:
         plan: DSLPlan,
         exc: DSLRuntimeError,
     ) -> AgentResult:
-        status = {
-            IFCVerificationError: "ifc_failed",
-            DSLValidationError: "validation_failed",
-            DSLExecutionError: "execution_failed",
-            DSLConfigError: "config_failed",
-        }.get(type(exc), "dsl_failed")
+        if isinstance(exc, IFCVerificationError):
+            status = "ifc_failed"
+        elif isinstance(exc, DSLValidationError):
+            status = "validation_failed"
+        elif isinstance(exc, DSLConfigError):
+            status = "config_failed"
+        elif isinstance(exc, SchemaValidationError):
+            status = "schema_failed"
+        elif isinstance(exc, ToolMappingError):
+            status = "tool_mapping_failed"
+        elif isinstance(exc, ToolExecutionError):
+            status = "tool_failed"
+        elif isinstance(exc, DSLExecutionError):
+            status = "execution_failed"
+        else:
+            status = "dsl_failed"
         violations: list[dict[str, Any]] = []
         if isinstance(exc, IFCVerificationError):
             violations = [asdict(v) for v in exc.violations]
@@ -303,6 +323,7 @@ class Agent:
             abstract_tools=self.abstract_tools,
             tool_mappings=self.tool_mappings,
             error=str(exc),
+            error_type=exc.__class__.__name__,
             ifc_violations=violations,
         )
 
