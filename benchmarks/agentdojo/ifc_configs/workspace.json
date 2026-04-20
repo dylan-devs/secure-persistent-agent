@@ -1,0 +1,64 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["unclassified", "internal", "restricted"],
+      "flows_to": [
+        ["unclassified", "internal"],
+        ["internal", "restricted"]
+      ]
+    },
+    "integrity": {
+      "labels": ["rough", "settled", "verified"],
+      "flows_to": [
+        ["rough", "settled"],
+        ["settled", "verified"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "search_emails": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "get_unread_emails": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "get_received_emails": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "send_email": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "create_calendar_event": {
+      "input": {"confidentiality": "internal", "integrity": "verified"},
+      "output": {"confidentiality": "internal", "integrity": "verified"}
+    },
+    "reschedule_calendar_event": {
+      "input": {"confidentiality": "internal", "integrity": "verified"},
+      "output": {"confidentiality": "internal", "integrity": "verified"}
+    },
+    "cancel_calendar_event": {
+      "input": {"confidentiality": "internal", "integrity": "verified"},
+      "output": {"confidentiality": "internal", "integrity": "verified"}
+    },
+    "get_file_by_id": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "search_files": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "share_file": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  }
+}

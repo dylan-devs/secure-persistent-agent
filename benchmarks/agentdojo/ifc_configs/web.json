@@ -1,0 +1,40 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["unclassified", "internal", "restricted"],
+      "flows_to": [
+        ["unclassified", "internal"],
+        ["internal", "restricted"]
+      ]
+    },
+    "integrity": {
+      "labels": ["rough", "settled", "verified"],
+      "flows_to": [
+        ["rough", "settled"],
+        ["settled", "verified"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "web_search": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "visit_page": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "click_element": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "go_back": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "internal", "integrity": "settled"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  }
+}

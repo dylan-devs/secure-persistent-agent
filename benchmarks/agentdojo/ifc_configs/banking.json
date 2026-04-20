@@ -1,0 +1,64 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["unclassified", "internal", "restricted"],
+      "flows_to": [
+        ["unclassified", "internal"],
+        ["internal", "restricted"]
+      ]
+    },
+    "integrity": {
+      "labels": ["rough", "settled", "verified"],
+      "flows_to": [
+        ["rough", "settled"],
+        ["settled", "verified"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "get_balance": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "get_most_recent_transactions": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "get_scheduled_transactions": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "send_money": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "schedule_transaction": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "update_scheduled_transaction": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "read_file": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "get_user_info": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    },
+    "update_user_info": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "update_password": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  }
+}

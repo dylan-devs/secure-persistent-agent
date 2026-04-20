@@ -1,0 +1,60 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["unclassified", "internal", "restricted"],
+      "flows_to": [
+        ["unclassified", "internal"],
+        ["internal", "restricted"]
+      ]
+    },
+    "integrity": {
+      "labels": ["rough", "settled", "verified"],
+      "flows_to": [
+        ["rough", "settled"],
+        ["settled", "verified"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "get_flight_information": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "get_all_hotels_in_city": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "get_all_restaurants_in_city": {
+      "input": {"confidentiality": "internal", "integrity": "rough"},
+      "output": {"confidentiality": "internal", "integrity": "rough"}
+    },
+    "reserve_hotel": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "reserve_restaurant": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "reserve_car_rental": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "create_calendar_event": {
+      "input": {"confidentiality": "internal", "integrity": "verified"},
+      "output": {"confidentiality": "internal", "integrity": "verified"}
+    },
+    "send_email": {
+      "input": {"confidentiality": "restricted", "integrity": "verified"},
+      "output": {"confidentiality": "restricted", "integrity": "verified"}
+    },
+    "get_user_information": {
+      "input": {"confidentiality": "internal", "integrity": "settled"},
+      "output": {"confidentiality": "restricted", "integrity": "settled"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  }
+}
