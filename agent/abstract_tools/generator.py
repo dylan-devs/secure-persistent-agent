@@ -15,12 +15,12 @@ class AbstractToolGenerator:
 
     model: SupportsGenerate
 
-    def build_prompt(self, query: str) -> str:
+    def build_prompts(self, query: str) -> tuple[str, str]:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        return f"""# Role:
+        developer_prompt = """## Role:
 Create tool schemas that will be used by an LLM agent to complete the user's query.
 
 ---
@@ -76,13 +76,18 @@ Create tool schemas that will be used by an LLM agent to complete the user's que
   "tools": []
 }}
 
----
-## Context:
-### User Query:
+"""
+        user_prompt = f"""## User query:
 {cleaned_query}"""
+        return developer_prompt, user_prompt
 
     def generate(self, query: str, **kwargs: Any) -> ToolSet:
-        prompt = self.build_prompt(query)
-        raw_response = self.model.generate(prompt, **kwargs)
+        developer_prompt, user_prompt = self.build_prompts(query)
+        raw_response = self.model.generate(
+            developer_prompt,
+            developer_prompt=developer_prompt,
+            user_prompt=user_prompt,
+            **kwargs,
+        )
         parsed = parse_json_response(raw_response)
         return ToolSet.from_dict(parsed)

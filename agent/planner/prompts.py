@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-"""Shared DSL planner instructions."""
-
-_ABSTRACT_PREFIX = """# Developer Prompt:
-
-Role: You are a planner that outputs only a JSON DSL plan.
-Emit **one JSON object**: `{"steps": [ ... ]}` only. No markdown fences, no prose outside JSON.
-
-"""
 
 # Shared body: single `{` / `}` in examples are literal (not an f-string).
 DSL_PLANNER_INSTRUCTIONS = """
+
+## Role: 
+You are a planner that outputs only a JSON DSL plan.
+
+## Output Format:
+Emit **one JSON object**: `{"steps": [ ... ]}` only. No markdown fences, no prose outside JSON.
+
 ---
 
 ## Planning with recall (persisted artifacts)
@@ -65,7 +64,9 @@ Every step must include a `type` field matching one of the rows below.
 
 ---
 
-## `q-llm` — simplest valid pattern (read this)
+## `q-llm` 
+
+Queries a Large Language Model with `query` and returns the language model's output. It must be used to process unstructured data into structured one.
 
 The enforced schema must be a JSON Schema whose **root is `"type": "object"`** with fields under **`properties`**. A root of `"type": "string"` (or any non-object root) **fails** validation/runtime expectations.
 
@@ -158,34 +159,3 @@ Wrong: `"items": {"var": "x"}`. Right: `"items": [{"var": "x"}]`.
 
 ---
 """
-
-
-def format_dsl_planner_prompt(
-    *,
-    artifacts_json: str,
-    tools_json: str,
-    cleaned_query: str,
-    examples_json: str,
-) -> str:
-    return (
-        _ABSTRACT_PREFIX
-        + DSL_PLANNER_INSTRUCTIONS
-        + f"""
-### Inputs:
-
-#### Artifacts: persisted artifacts (metadata for recall; use `artifact_id` from this list in `retrieve` steps).
-{artifacts_json}
-
-#### Tools: tools you may call; every `tool` step's `tool_name` must match a name here exactly (if the list is non-empty).
-{tools_json}
-
-#### User query
-User query:
-{cleaned_query}
-
----
-
-## Examples:
-{examples_json}
-"""
-    )

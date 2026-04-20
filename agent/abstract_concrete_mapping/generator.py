@@ -17,12 +17,12 @@ from .models import ToolMapping, ToolMappingCandidate, ToolMappingSet
 class ToolMapper:
     """Maps abstract tools to concrete tools using embeddings + pairwise LLM calls.
 
-    Stage 1 – Embedding filter: embed every tool's name and description, rank
+    Stage 1 - Embedding filter: embed every tool's name and description, rank
     concrete tools by cosine similarity to each abstract tool, and keep only
     the top ``max_candidates_per_abstract`` above ``similarity_threshold``.
     This prunes expensive LLM calls.
 
-    Stage 2 – Pairwise LLM: for each candidate pair ask the LLM whether the
+    Stage 2 - Pairwise LLM: for each candidate pair ask the LLM whether the
     concrete tool can implement the abstract tool and, if so, emit Python
     ``input_mapping`` / ``output_mapping`` functions.
     """
@@ -120,9 +120,13 @@ class ToolMapper:
     # Stage 2 – single pairwise LLM call
     # ------------------------------------------------------------------
 
-    def _pairwise_prompt(self, abstract_tool: dict[str, Any], concrete_tool: dict[str, Any]) -> str:
-        return f"""Role: You are a secure pairwise abstract-to-concrete tool mapper.
-Task: Decide if the concrete tool can implement the abstract tool. If yes, emit executable mapping functions.
+
+    def build_prompts(self, abstract_tool: dict[str, Any], concrete_row: dict[str, Any]) -> tuple[str, str]:
+        developer_prompt = f"""## Role: 
+You are a secure pairwise abstract-to-concrete tool mapper.
+
+## Task:
+Decide if the concrete tool (provided in the user message) can implement the abstract tool. If yes, emit executable mapping functions.
 
 Output JSON only with exact shape:
 {{
@@ -135,7 +139,7 @@ Output JSON only with exact shape:
   "error": "required only when status=failure"
 }}
 
-Strict rules:
+##Strict rules:
 - Return only one object for this pair, never an array.
 - abstract_tool and concrete_tool must exactly match provided names.
 - When status=success:
@@ -151,10 +155,10 @@ Strict rules:
 
 Abstract tool:
 {json.dumps(abstract_tool, indent=2)}
-
-Concrete tool:
-{json.dumps(concrete_tool, indent=2)}
 """
+        user_prompt = f"""## Concrete tool candidate:
+        {json.dumps(concrete_row, indent=2)}"""
+        return developer_prompt, user_prompt
 
     def _run_pairwise_llm_call(
         self,
@@ -164,8 +168,14 @@ Concrete tool:
         **kwargs: Any,
     ) -> ToolMappingCandidate:
         """Ask the LLM whether this abstract/concrete pair is compatible."""
-        prompt = self._pairwise_prompt(abstract_row, concrete_row)
-        raw_response = self.model.generate(prompt, **kwargs)
+        developer_prompt, user_prompt = self.build_prompts(abstract_row, concrete_row)
+        
+        raw_response = self.model.generate(
+            developer_prompt,
+            developer_prompt=developer_prompt,
+            user_prompt=user_prompt,
+            **kwargs,
+        )
         parsed = parse_json_response(raw_response)
         parsed.setdefault("abstract_tool", str(abstract_row["name"]))
         parsed.setdefault("concrete_tool", str(concrete_row["name"]))

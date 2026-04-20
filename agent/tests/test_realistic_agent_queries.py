@@ -72,10 +72,13 @@ class _SupportTriagePlanningModel:
     """Deterministic planner fixture for realistic agent query tests."""
 
     def generate(self, prompt: str, **kwargs: Any) -> str:
-        del kwargs
-        if "User query:\n" not in prompt:
-            raise AssertionError("planner prompt missing user query section")
-        query = prompt.split("User query:\n", 1)[1].strip().lower()
+        user_prompt = str(kwargs.get("user_prompt", "")).strip().lower()
+        if user_prompt:
+            query = user_prompt
+        elif "User query:\n" in prompt:
+            query = prompt.split("User query:\n", 1)[1].strip().lower()
+        else:
+            raise AssertionError("planner input missing user query")
 
         if "triage this ticket and draft the first customer update" in query:
             return json.dumps(

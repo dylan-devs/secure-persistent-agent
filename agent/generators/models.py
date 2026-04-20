@@ -8,6 +8,52 @@ from typing import Any, Protocol
 from dsl.types import QLLMConfig
 
 
+def _openai_messages_from_prompt(prompt: str, kwargs: dict[str, Any]) -> list[dict[str, str]]:
+    """Build OpenAI chat messages with developer instructions + user task."""
+    developer_raw = kwargs.pop("developer_prompt", None)
+    user_raw = kwargs.pop("user_prompt", None)
+
+    if developer_raw is None and user_raw is None:
+        cleaned_prompt = prompt.strip()
+        if not cleaned_prompt:
+            raise ValueError("prompt must not be empty")
+        return [{"role": "user", "content": cleaned_prompt}]
+
+    developer_prompt = str(developer_raw if developer_raw is not None else prompt).strip()
+    user_prompt = str(user_raw if user_raw is not None else "").strip()
+    if not developer_prompt:
+        raise ValueError("developer prompt must not be empty")
+    if not user_prompt:
+        raise ValueError("user_prompt must not be empty when developer_prompt is provided")
+    return [
+        {"role": "developer", "content": developer_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def _anthropic_messages_from_prompt(
+    prompt: str,
+    kwargs: dict[str, Any],
+) -> tuple[str, list[dict[str, str]]]:
+    """Build Anthropic inputs with system instructions + user task."""
+    system_raw = kwargs.pop("system_prompt", kwargs.pop("developer_prompt", None))
+    user_raw = kwargs.pop("user_prompt", None)
+
+    if system_raw is None and user_raw is None:
+        cleaned_prompt = prompt.strip()
+        if not cleaned_prompt:
+            raise ValueError("prompt must not be empty")
+        return "", [{"role": "user", "content": cleaned_prompt}]
+
+    system_prompt = str(system_raw if system_raw is not None else prompt).strip()
+    user_prompt = str(user_raw if user_raw is not None else "").strip()
+    if not system_prompt:
+        raise ValueError("system prompt must not be empty")
+    if not user_prompt:
+        raise ValueError("user_prompt must not be empty when system/developer prompt is provided")
+    return system_prompt, [{"role": "user", "content": user_prompt}]
+
+
 class SupportsGenerate(Protocol):
     def generate(self, prompt: str, **kwargs: Any) -> str:
         ...
@@ -66,10 +112,7 @@ class OpenAILLM:
             ) from exc
 
         client = OpenAI(api_key=self.api_key or os.getenv("OPENAI_API_KEY"))
-        request: dict[str, Any] = {
-            "model": self.name,
-            "messages": [{"role": "user", "content": prompt}],
-        }
+        request: dict[str, Any] = {"model": self.name, "messages": _openai_messages_from_prompt(prompt, kwargs)}
         temperature = kwargs.get("temperature", self.temperature)
         if temperature is not None:
             request["temperature"] = temperature
@@ -107,12 +150,16 @@ class AnthropicLLM:
             ) from exc
 
         client = Anthropic(api_key=self.api_key or os.getenv("ANTHROPIC_API_KEY"))
-        response = client.messages.create(
-            model=self.name,
-            max_tokens=kwargs.get("max_tokens", 512),
-            temperature=kwargs.get("temperature", self.temperature),
-            messages=[{"role": "user", "content": prompt}],
-        )
+        system_prompt, messages = _anthropic_messages_from_prompt(prompt, kwargs)
+        request: dict[str, Any] = {
+            "model": self.name,
+            "max_tokens": kwargs.get("max_tokens", 512),
+            "temperature": kwargs.get("temperature", self.temperature),
+            "messages": messages,
+        }
+        if system_prompt:
+            request["system"] = system_prompt
+        response = client.messages.create(**request)
         return "".join(
             block.text for block in response.content if getattr(block, "type", "") == "text"
         )
@@ -149,6 +196,12 @@ class OpenAIStructuredLLM:
         request: dict[str, Any] = {
             "model": self.name,
             "messages": [
+                {
+                    "role": "developer",
+                    "content": (
+                        "You are a helpful assistant that assists a user to parse unstructured data into structured data."
+                    ),
+                },
                 {
                     "role": "user",
                     "content": json.dumps({"prompt": prompt, "inputs": inputs}),
