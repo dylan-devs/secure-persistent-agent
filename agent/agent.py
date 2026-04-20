@@ -104,7 +104,7 @@ class Agent:
         )
 
     # ------------------------------------------------------------------
-    # Validation helpers called from __post_init__
+    # Validation helpers
     # ------------------------------------------------------------------
 
     def _validate_mode(self) -> None:
@@ -121,6 +121,26 @@ class Agent:
             raise ValueError(
                 f"missing tool implementations for concrete tools: {', '.join(missing)}"
             )
+        
+    def _parse_tool_policies(self, tool_policies: dict | None) -> ToolPolicyStore | None:
+        if tool_policies is None:
+            return None
+        if not isinstance(tool_policies, dict):
+            raise ValueError("ifc config 'tool_policies' must be an object")
+        return ToolPolicyStore.from_dict(tool_policies)
+
+
+    def _parse_query_label(self, query_label: dict | None) -> SecurityLabel | None:
+        if query_label is None:
+            return None
+        if not isinstance(query_label, dict):
+            raise ValueError("ifc config 'query_label' must be an object")
+        confidentiality = str(query_label.get("confidentiality", "")).strip()
+        integrity = str(query_label.get("integrity", "")).strip()
+        if not confidentiality or not integrity:
+            raise ValueError("ifc config 'query_label' must include confidentiality and integrity")
+        return SecurityLabel(confidentiality=confidentiality, integrity=integrity)
+
 
     def _load_ifc_components(
         self,
@@ -137,25 +157,10 @@ class Agent:
             raise ValueError("ifc config 'lattice' must be an object")
 
         tool_policies = cfg.get("tool_policies")
-        parsed_tool_policies: ToolPolicyStore | None = None
-        if tool_policies is not None:
-            if not isinstance(tool_policies, dict):
-                raise ValueError("ifc config 'tool_policies' must be an object")
-            parsed_tool_policies = ToolPolicyStore.from_dict(tool_policies)
+        parsed_tool_policies = self._parse_tool_policies(tool_policies)
 
         query_label = cfg.get("query_label")
-        parsed_query_label: SecurityLabel | None = None
-        if query_label is not None:
-            if not isinstance(query_label, dict):
-                raise ValueError("ifc config 'query_label' must be an object")
-            confidentiality = str(query_label.get("confidentiality", "")).strip()
-            integrity = str(query_label.get("integrity", "")).strip()
-            if not confidentiality or not integrity:
-                raise ValueError("ifc config 'query_label' must include confidentiality and integrity")
-            parsed_query_label = SecurityLabel(
-                confidentiality=confidentiality,
-                integrity=integrity,
-            )
+        parsed_query_label = self._parse_query_label(query_label)
 
         return lattice, parsed_tool_policies, parsed_query_label
 
