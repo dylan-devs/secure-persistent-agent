@@ -24,6 +24,7 @@ plan = "cli.planner:main"
 plan-and-map = "cli.abstract_planning_with_mapping:main"
 agent-cli = "cli.app:main"
 benchmark-agentdojo = "benchmarks.agentdojo.run:main"
+benchmark-agentdojo-tool-schemas = "benchmarks.agentdojo.print_tool_schemas:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "benchmarks", "cli", "dsl"]

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
+from pydantic import BaseModel, TypeAdapter
+
 from agent import Agent
 from agent.abstract_tools import JsonSchemaObject, ToolSchema, ToolSet
 from agent.generators import create_embedding_generator, create_generator, create_structured_generator
@@ -67,6 +69,48 @@ def _default_output_schema() -> dict[str, Any]:
     }
 
 
+def _wrap_non_object_output_schema(inferred_schema: dict[str, Any]) -> dict[str, Any]:
+    """Wrap scalar/array schema under `result` while preserving root-level defs for $ref."""
+    nested = dict(inferred_schema)
+    defs = nested.pop("$defs", None)
+    definitions = nested.pop("definitions", None)
+    wrapped: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "result": nested,
+        },
+        "required": ["result"],
+        "additionalProperties": True,
+    }
+    if isinstance(defs, dict):
+        wrapped["$defs"] = defs
+    if isinstance(definitions, dict):
+        wrapped["definitions"] = definitions
+    return wrapped
+
+
+def _output_schema_from_return_type(return_type: Any) -> dict[str, Any]:
+    """Build a per-tool output schema from AgentDojo function return type."""
+    if return_type is None:
+        return _default_output_schema()
+
+    if isinstance(return_type, type) and issubclass(return_type, BaseModel):
+        return _normalize_input_schema(return_type.model_json_schema())
+
+    try:
+        inferred = TypeAdapter(return_type).json_schema()
+    except Exception:  # noqa: BLE001 - fallback to stable default for unsupported hints
+        return _default_output_schema()
+
+    if not isinstance(inferred, dict):
+        return _default_output_schema()
+
+    if str(inferred.get("type", "")).strip() == "object":
+        return _normalize_input_schema(inferred)
+
+    return _wrap_non_object_output_schema(inferred)
+
+
 def _functions_to_tool_set(functions: dict[str, Any]) -> ToolSet:
     tools: list[ToolSchema] = []
     for fn_name, fn in functions.items():
@@ -94,7 +138,7 @@ def _functions_to_tool_set(functions: dict[str, Any]) -> ToolSet:
                     field_name=f"input_schema for '{fn_name}'",
                 ),
                 output_schema=JsonSchemaObject.from_dict(
-                    _default_output_schema(),
+                    _output_schema_from_return_type(getattr(fn, "return_type", None)),
                     field_name=f"output_schema for '{fn_name}'",
                 ),
             )
@@ -103,12 +147,22 @@ def _functions_to_tool_set(functions: dict[str, Any]) -> ToolSet:
     return ToolSet(tools=tools)
 
 
-def _normalize_tool_result(value: Any) -> dict[str, Any]:
+def _normalize_result_value(value: Any) -> Any:
+    """Recursively convert BaseModel values into JSON-compatible primitives."""
+    if isinstance(value, BaseModel):
+        return _normalize_result_value(value.model_dump(mode="json"))
     if isinstance(value, dict):
-        return value
-    if value is None:
-        return {"result": ""}
-    return {"result": str(value)}
+        return {str(key): _normalize_result_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_normalize_result_value(item) for item in value]
+    return value
+
+
+def _normalize_tool_result(value: Any) -> dict[str, Any]:
+    normalized = _normalize_result_value(value)
+    if isinstance(normalized, dict):
+        return normalized
+    return {"result": normalized}
 
 
 def _make_tool_implementations(runtime: FunctionsRuntime, env: Any) -> dict[str, Any]:
