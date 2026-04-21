@@ -211,3 +211,43 @@ def test_display_redaction_follows_display_policy_not_query_label(runtime: DSLRu
         query_label=query_label,
     )
     assert redact_result.outputs["display"] == [["[REDACTED]"]]
+
+
+def test_display_literal_in_secret_control_flow_is_redacted(runtime: DSLRuntime) -> None:
+    references = make_references()
+    references["artifact_secret"] = {
+        "value": {"text": "classified"},
+        "label": {"confidentiality": "internal", "integrity": "trusted"},
+        "abstract_metadata": {"intent": "secret seed"},
+    }
+    config = _config_with_display_policy(
+        confidentiality="public",
+        integrity="trusted",
+        references=references,
+    )
+    plan = {
+        "steps": [
+            {"type": "retrieve", "artifact_id": "artifact_secret", "output": "secret_text"},
+            {
+                "type": "condition",
+                "predicate": {
+                    "op": "exists",
+                    "value": {"attr": {"var": "secret_text", "path": ["text"]}},
+                },
+                "true_branch": [{"type": "display", "items": [True]}],
+                "false_branch": [{"type": "display", "items": [False]}],
+            },
+        ]
+    }
+
+    result = runtime.run(
+        config=config,
+        plan=plan,
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+    )
+
+    assert result.outputs["display"] == [["[REDACTED]"]]
+    redactions = result.outputs["ifc_display_redactions"]
+    assert len(redactions) == 2
+    assert {entry["ref"] for entry in redactions} == {True, False}
+    assert all("effective C=internal exceeds display C=public" in entry["reason"] for entry in redactions)

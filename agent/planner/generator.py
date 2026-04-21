@@ -25,13 +25,12 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
-        examples: list[dict[str, Any]] | None = None,
     ) -> tuple[str, str]:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        developer_prompt = planner_prompt(persisted_artifacts, tools, examples)
+        developer_prompt = planner_prompt(persisted_artifacts, tools)
         user_prompt = f"""## User query:
 {cleaned_query}"""
 
@@ -43,14 +42,14 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
-        examples: list[dict[str, Any]] | None = None,
         **kwargs: Any,
     ) -> DSLPlan:
+        # Planner examples are now embedded in prompts.py; ignore any legacy caller input.
+        kwargs.pop("examples", None)
         developer_prompt, user_prompt = self._build_prompts(
             query,
             tools,
             persisted_artifacts=persisted_artifacts,
-            examples=examples,
         )
         raw_response = self.model.generate(
             developer_prompt,

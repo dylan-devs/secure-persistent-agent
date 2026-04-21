@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--model",
-        default="gpt-5.4-nano",
+        default="gpt-5.4-mini",
         help="Planner model name.",
     )
     parser.add_argument(

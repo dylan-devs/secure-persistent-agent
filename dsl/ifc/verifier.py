@@ -202,7 +202,40 @@ def _rewrite_display_value(
             count += nested_count
         return rewritten_obj, count
 
-    return value, 0
+    # Literal/non-reference display values are still control-flow dependent.
+    # Check the current pc label against display policy to block implicit leaks.
+    conf_ok, int_ok = _check_input_policy(
+        effective=pc,
+        policy_input=display_policy,
+        lattice=lattice,
+    )
+    if conf_ok and int_ok:
+        return value, 0
+
+    redactions.append(
+        {
+            "step_index": step_index,
+            "step_id": step_id,
+            "step_path": list(step_path),
+            "item_path": list(item_path),
+            "ref": deepcopy(value),
+            "reason": _redaction_reason(
+                conf_ok=conf_ok,
+                int_ok=int_ok,
+                effective=pc,
+                policy_input=display_policy,
+            ),
+            "effective_label": {
+                "confidentiality": pc.confidentiality,
+                "integrity": pc.integrity,
+            },
+            "display_policy": {
+                "confidentiality": display_policy.confidentiality,
+                "integrity": display_policy.integrity,
+            },
+        }
+    )
+    return REDACTED_LITERAL, 1
 
 
 def verify_plan_ifc(
