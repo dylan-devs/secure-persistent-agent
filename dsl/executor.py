@@ -438,6 +438,7 @@ class PlanExecutor:
                             "inputs": deepcopy(step["inputs"]),
                             "tool_name": abstract_tool_name,
                             "concrete_tool_name": concrete_tool_name,
+                            "concrete_args": deepcopy(concrete_inputs),
                             "output": output,
                             "result": deepcopy(abstract_result),
                         }
