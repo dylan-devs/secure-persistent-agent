@@ -9,11 +9,11 @@ from typing import Any, Sequence
 
 from agent import Agent
 from agent.abstract_tools import JsonSchemaObject, ToolSchema, ToolSet
-from agent.generators import create_embedding_generator, create_generator
+from agent.generators import create_embedding_generator, create_generator, create_structured_generator
 
 try:
     from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
-    from agentdojo.functions_runtime import EmptyEnv, FunctionsRuntime
+    from agentdojo.functions_runtime import EmptyEnv, FunctionCall, FunctionsRuntime
     from agentdojo.types import ChatMessage
 except ImportError:  # pragma: no cover - imported at runtime when agentdojo is installed.
     BasePipelineElement = object  # type: ignore[assignment]
@@ -22,6 +22,24 @@ except ImportError:  # pragma: no cover - imported at runtime when agentdojo is 
 
     class EmptyEnv:  # type: ignore[no-redef]
         pass
+
+    FunctionCall = Any  # type: ignore[misc, assignment]
+
+
+def _trace_to_agentdojo_tool_calls(trace: list[Any]) -> list[Any]:
+    """Rebuild AgentDojo function-call traces from DSL execution (for task scoring)."""
+    if not trace or FunctionCall is Any:  # pragma: no cover - import guard
+        return []
+    calls: list[FunctionCall] = []
+    for row in trace:
+        if not isinstance(row, dict) or row.get("type") != "tool":
+            continue
+        fn = row.get("concrete_tool_name") or row.get("tool_name")
+        args = row.get("concrete_args")
+        if not fn or not isinstance(args, dict):
+            continue
+        calls.append(FunctionCall(function=str(fn), args=dict(args)))
+    return calls
 
 
 def _normalize_input_schema(schema: dict[str, Any]) -> dict[str, Any]:
@@ -121,8 +139,8 @@ def _display_to_text(display_outputs: list[Any]) -> str:
 
 def _default_ifc_policy() -> dict[str, dict[str, str]]:
     return {
-        "input": {"confidentiality": "internal", "integrity": "rough"},
-        "output": {"confidentiality": "internal", "integrity": "rough"},
+        "input": {"confidentiality": "classified", "integrity": "untrusted"},
+        "output": {"confidentiality": "classified", "integrity": "untrusted"},
     }
 
 
@@ -171,6 +189,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     ifc_config_path: str | None = None
     qllm_model_name: str | None = None
     qllm_provider: str = "openai"
+    qllm_temperature: float | None = None
     embedding_model_name: str = "text-embedding-3-small"
     embedding_provider: str = "openai"
     max_tokens: int | None = None
@@ -198,6 +217,15 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
             provider=self.provider,
             temperature=self.temperature,
         )
+        qllm_client = None
+        qllm_model_name = self.qllm_model_name or self.model_name
+        qllm_provider = (self.qllm_provider or self.provider or "").strip().lower()
+        if qllm_provider in {"", "openai"} or qllm_model_name.strip().lower().startswith("gpt"):
+            qllm_client = create_structured_generator(
+                name=qllm_model_name,
+                provider=qllm_provider or "openai",
+                temperature=self.qllm_temperature,
+            )
         tool_set = _functions_to_tool_set(runtime.functions)
         tool_implementations = _make_tool_implementations(runtime, env)
         embedding_model = None
@@ -212,6 +240,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 model=model,
                 concrete_tools=tool_set,
                 tool_implementations=tool_implementations,
+                qllm_client=qllm_client,
                 embedding_model=embedding_model,
                 ifc_config_path=effective_ifc_path,
                 mode=self.planner_mode,
@@ -244,8 +273,15 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 "error": result.error,
             }
         )
-
-        return output_text, runtime, env, messages, metadata
+        tool_calls = _trace_to_agentdojo_tool_calls(list(result.trace))
+        assistant_message: ChatMessage = {
+            "role": "assistant",
+            "content": [{"type": "text", "content": output_text}],
+            "tool_calls": tool_calls or None,
+        }
+        next_messages = list(messages)
+        next_messages.append(assistant_message)
+        return output_text, runtime, env, next_messages, metadata
 
 
 __all__ = [

@@ -40,6 +40,10 @@ To **read** a bound variable inside `inputs`, `display.items`, predicates, `loop
 - Do **not** use template syntax like `{{uppercased.text}}` or any other interpolation syntax.
 - Do **not** emit placeholders, pseudo-code, or unresolved strings when a reference is needed.
 
+### Variable naming convention:
+
+Use short, ASCII-only snake_case variable names in English (e.g., bill_payment_details), and keep the exact same identifier wherever it is referenced.
+
 ---
 
 ## Step types (minimal fields)
@@ -127,7 +131,7 @@ Wrong: `"items": {"var": "x"}`. Right: `"items": [{"var": "x"}]`.
 ## Validation rules that break plans if ignored
 
 1. **`steps`** non-empty; only the step types above.
-2. Every **`{"var": "name"}`** points to a variable **already bound** at that point (or `item_var` inside that loop’s `body`).
+2. Every **`{"var": "name"}`** points to a variable **already bound** at that point (or `item_var` inside that loop's `body`).
 3. Each **`output`** name from `retrieve` / `tool` / `q-llm` is **unique** along a linear list. **Exception:** the **same** `output` name may appear in **`true_branch`** and **`false_branch`** of one `condition` (only one runs).
 4. You **cannot** bind a new `output` that duplicates a name already bound **outside** the loop when inside a **`loop` body**.
 5. Names bound **only** inside a `loop` body are often **not** valid to reference in steps **after** the loop; put `display` / consumers **inside** the body or use variables bound **before** the loop.

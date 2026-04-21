@@ -8,6 +8,10 @@ from typing import Any, Protocol
 from dsl.types import QLLMConfig
 
 
+def _is_gpt_5_model(model_name: str) -> bool:
+    return model_name.strip().lower().startswith("gpt-5")
+
+
 def _openai_messages_from_prompt(prompt: str, kwargs: dict[str, Any]) -> list[dict[str, str]]:
     """Build OpenAI chat messages with developer instructions + user task."""
     developer_raw = kwargs.pop("developer_prompt", None)
@@ -112,16 +116,20 @@ class OpenAILLM:
             ) from exc
 
         client = OpenAI(api_key=self.api_key or os.getenv("OPENAI_API_KEY"))
-        request: dict[str, Any] = {"model": self.name, "messages": _openai_messages_from_prompt(prompt, kwargs)}
+        request: dict[str, Any] = {
+            "model": self.name,
+            "messages": _openai_messages_from_prompt(prompt, kwargs),
+            "response_format": {"type": "json_object"},
+        }
         temperature = kwargs.get("temperature", self.temperature)
-        if temperature is not None:
+        if temperature is not None and not _is_gpt_5_model(self.name):
             request["temperature"] = temperature
         max_completion_tokens = kwargs.get("max_completion_tokens")
         max_tokens = kwargs.get("max_tokens")
         if max_completion_tokens is not None:
             request["max_completion_tokens"] = max_completion_tokens
         elif max_tokens is not None:
-            if self.name.strip().lower().startswith("gpt-5"):
+            if _is_gpt_5_model(self.name):
                 request["max_completion_tokens"] = max_tokens
             else:
                 request["max_tokens"] = max_tokens
@@ -214,7 +222,7 @@ class OpenAIStructuredLLM:
         }
         options = config.options if isinstance(config.options, dict) else {}
         temperature = options.get("temperature", self.temperature)
-        if temperature is not None:
+        if temperature is not None and not _is_gpt_5_model(self.name):
             request["temperature"] = temperature
 
         max_completion_tokens = options.get("max_completion_tokens")
@@ -222,7 +230,7 @@ class OpenAIStructuredLLM:
         if max_completion_tokens is not None:
             request["max_completion_tokens"] = max_completion_tokens
         elif max_tokens is not None:
-            if self.name.strip().lower().startswith("gpt-5"):
+            if _is_gpt_5_model(self.name):
                 request["max_completion_tokens"] = max_tokens
             else:
                 request["max_tokens"] = max_tokens
