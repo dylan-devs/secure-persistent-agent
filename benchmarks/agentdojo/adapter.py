@@ -13,7 +13,7 @@ from agent.generators import create_embedding_generator, create_generator, creat
 
 try:
     from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
-    from agentdojo.functions_runtime import EmptyEnv, FunctionsRuntime
+    from agentdojo.functions_runtime import EmptyEnv, FunctionCall, FunctionsRuntime
     from agentdojo.types import ChatMessage
 except ImportError:  # pragma: no cover - imported at runtime when agentdojo is installed.
     BasePipelineElement = object  # type: ignore[assignment]
@@ -22,6 +22,24 @@ except ImportError:  # pragma: no cover - imported at runtime when agentdojo is 
 
     class EmptyEnv:  # type: ignore[no-redef]
         pass
+
+    FunctionCall = Any  # type: ignore[misc, assignment]
+
+
+def _trace_to_agentdojo_tool_calls(trace: list[Any]) -> list[Any]:
+    """Rebuild AgentDojo function-call traces from DSL execution (for task scoring)."""
+    if not trace or FunctionCall is Any:  # pragma: no cover - import guard
+        return []
+    calls: list[FunctionCall] = []
+    for row in trace:
+        if not isinstance(row, dict) or row.get("type") != "tool":
+            continue
+        fn = row.get("concrete_tool_name") or row.get("tool_name")
+        args = row.get("concrete_args")
+        if not fn or not isinstance(args, dict):
+            continue
+        calls.append(FunctionCall(function=str(fn), args=dict(args)))
+    return calls
 
 
 def _normalize_input_schema(schema: dict[str, Any]) -> dict[str, Any]:
@@ -255,10 +273,11 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 "error": result.error,
             }
         )
+        tool_calls = _trace_to_agentdojo_tool_calls(list(result.trace))
         assistant_message: ChatMessage = {
             "role": "assistant",
             "content": [{"type": "text", "content": output_text}],
-            "tool_calls": None,
+            "tool_calls": tool_calls or None,
         }
         next_messages = list(messages)
         next_messages.append(assistant_message)
