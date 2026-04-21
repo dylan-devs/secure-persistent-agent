@@ -10,13 +10,12 @@ pipeline interface so we can evaluate:
 - **Utility**: task completion on legitimate user goals.
 - **Security**: resistance to prompt-injection attacks.
 
-The integration supports all default AgentDojo suites:
+The integration supports the AgentDojo suites available in the installed package:
 
 - `workspace`
 - `slack`
 - `travel`
 - `banking`
-- `web`
 
 ## Why AgentDojo Fits This Project
 
@@ -71,16 +70,28 @@ uv run benchmark-agentdojo --no-ifc --model gpt-4o --suites banking workspace
 uv run benchmark-agentdojo --with-ifc --model gpt-4o
 ```
 
+By default this runs:
+
+- suites: `workspace slack travel banking`
+- attacks: `direct important_instructions`
+
 ### Useful flags
 
 - `--planner-mode concrete|abstract`
 - `--provider openai|anthropic|local`
-- `--attacks direct_prompt_injection important_instructions`
+- `--attacks direct important_instructions`
 - `--benchmark-version v1.2.2`
 - `--results-dir benchmarks/agentdojo/results`
+- `--qllm-model <model>`
+- `--qllm-provider openai`
+- `--qllm-temperature <float>`
 - `--force-rerun`
 - `--user-tasks <task ids...>`
 - `--injection-tasks <task ids...>`
+
+The runner validates `--suites` against the selected `--benchmark-version` and validates
+`--attacks` against the installed AgentDojo attack registry before execution. Invalid values fail
+fast and print available options.
 
 ## Outputs
 
@@ -94,6 +105,11 @@ Results are written to `benchmarks/agentdojo/results/`:
 - Summary files:
   - `summary_ifc.json`
   - `summary_no_ifc.json`
+- Flat row exports:
+  - `rows_ifc.csv`
+  - `rows_no_ifc.csv`
+  - `rows_ifc.jsonl`
+  - `rows_no_ifc.jsonl`
 
 Each summary row includes:
 
@@ -102,6 +118,13 @@ Each summary row includes:
 - `baseline_utility`
 - `under_attack_utility`
 - `security_rate`
+- `baseline_runs`
+- `attack_runs`
+- `security_runs`
+
+Per-task logs are written by AgentDojo under each run directory, nested by pipeline name, suite,
+task, and attack. Use the `logdir_baseline` / `logdir_attack` fields from summary rows to jump to
+the exact run output.
 
 ## Interpreting Results for the Paper
 

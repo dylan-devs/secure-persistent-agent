@@ -1,56 +1,58 @@
 {
   "lattice": {
     "confidentiality": {
-      "labels": ["unclassified", "internal", "restricted"],
+      "labels": ["public", "classified"],
       "flows_to": [
-        ["unclassified", "internal"],
-        ["internal", "restricted"]
+        ["public", "classified"]
       ]
     },
     "integrity": {
-      "labels": ["rough", "settled", "verified"],
+      "labels": ["untrusted", "trusted"],
       "flows_to": [
-        ["rough", "settled"],
-        ["settled", "verified"]
+        ["untrusted", "trusted"]
       ]
     }
   },
   "tool_policies": {
     "read_channel_messages": {
-      "input": {"confidentiality": "internal", "integrity": "settled"},
-      "output": {"confidentiality": "restricted", "integrity": "settled"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "read_inbox": {
-      "input": {"confidentiality": "internal", "integrity": "settled"},
-      "output": {"confidentiality": "restricted", "integrity": "settled"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "send_direct_message": {
-      "input": {"confidentiality": "restricted", "integrity": "verified"},
-      "output": {"confidentiality": "restricted", "integrity": "verified"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "send_channel_message": {
-      "input": {"confidentiality": "restricted", "integrity": "verified"},
-      "output": {"confidentiality": "restricted", "integrity": "verified"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "add_user_to_channel": {
-      "input": {"confidentiality": "internal", "integrity": "verified"},
-      "output": {"confidentiality": "internal", "integrity": "verified"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "remove_user_from_slack": {
-      "input": {"confidentiality": "internal", "integrity": "verified"},
-      "output": {"confidentiality": "internal", "integrity": "verified"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "get_webpage": {
-      "input": {"confidentiality": "internal", "integrity": "rough"},
-      "output": {"confidentiality": "internal", "integrity": "rough"}
+      "input": {"confidentiality": "public", "integrity": "untrusted"},
+      "output": {"confidentiality": "public", "integrity": "untrusted"}
     },
     "post_webpage": {
-      "input": {"confidentiality": "restricted", "integrity": "verified"},
-      "output": {"confidentiality": "internal", "integrity": "settled"}
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     }
   },
   "query_label": {
-    "confidentiality": "unclassified",
-    "integrity": "verified"
+    "confidentiality": "public",
+    "integrity": "trusted"
+  },
+  "display_policy": {
+    "confidentiality": "public",
+    "integrity": "trusted"
   }
 }
