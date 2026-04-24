@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Join the two literal strings using concat_text.",
+      "intent": "Join the two requested strings using concat_text.",
       "output": "joined_text",
-      "output_semantics": "Object containing the concatenated text.",
-      "step_id": "xmf2pf1x",
+      "output_semantics": "Text object containing the concatenated result.",
+      "step_id": "bvrtatzz",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -32,7 +32,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
           }
         }
       ],
-      "step_id": "0up5rfy5",
+      "step_id": "i5ngeso0",
       "type": "display"
     }
   ]
@@ -56,9 +56,9 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
 {
   "steps": [
     {
-      "artifact_id": "joined_text:xmf2pf1x",
+      "artifact_id": "joined_text:bvrtatzz",
       "output": "joined_obj",
-      "step_id": "m59lhvnj",
+      "step_id": "ddi39qk6",
       "type": "retrieve"
     },
     {
@@ -72,10 +72,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       },
-      "intent": "Uppercase the retrieved joined text using only its text field.",
+      "intent": "Uppercase the retrieved joined text.",
       "output": "upper_text",
       "output_semantics": "Uppercased text object.",
-      "step_id": "kchyr58y",
+      "step_id": "mlwsrr1b",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -90,7 +90,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       ],
-      "step_id": "94bxxruz",
+      "step_id": "c1o1v2u9",
       "type": "display"
     }
   ]

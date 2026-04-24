@@ -349,11 +349,14 @@ class Agent:
         violations: list[dict[str, Any]] = []
         if isinstance(exc, IFCVerificationError):
             violations = [asdict(v) for v in exc.violations]
+        failure_trace: list[Any] = (
+            list(exc.trace_snapshot) if isinstance(exc, ToolExecutionError) and exc.trace_snapshot else []
+        )
         return AgentResult(
             plan=plan,
             display=[],
             variables={},
-            trace=[],
+            trace=failure_trace,
             planning_mode=self.mode,
             status=status,
             abstract_tools=self.abstract_tools,

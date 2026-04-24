@@ -237,10 +237,10 @@ def _make_tool_implementations(runtime: FunctionsRuntime, env: Any) -> dict[str,
         def _wrap(*, _function_name: str = function_name, **kwargs: Any) -> dict[str, Any]:
             result, error = runtime.run_function(env, _function_name, kwargs)
             if error:
-                # Mirror AgentDojo's ToolsExecutor: surface tool errors as a
-                # structured result so the DSL and transcript can continue,
-                # and the error flows into ChatToolResultMessage.error.
-                return {"error": str(error)}
+                # Propagate as an exception so the executor records ToolExecutionError,
+                # the saved trace and AgentResult show tool_failed, and
+                # _trace_to_message_pairs can set ChatToolResultMessage["error"].
+                raise RuntimeError(str(error)) from None
             return _normalize_tool_result(result)
 
         implementations[function_name] = _wrap
@@ -272,6 +272,20 @@ def _tool_result_text(result: Any) -> str:
         return json.dumps({"result": repr(result)}, ensure_ascii=True)
 
 
+def _tool_error_and_content_for_trace_row(
+    row: dict[str, Any],
+) -> tuple[str | None, str]:
+    """Return (transcript error string or None, text content for the tool message body)."""
+    if row.get("error") is not None:
+        err = str(row["error"])
+        return err, json.dumps({"error": err}, ensure_ascii=True)
+    res = row.get("result")
+    if isinstance(res, dict) and set(res.keys()) == {"error"}:
+        err = str(res["error"])
+        return err, _tool_result_text(res)
+    return None, _tool_result_text(res)
+
+
 def _trace_to_message_pairs(
     trace: list[Any],
 ) -> list[tuple[Any, Any]]:
@@ -294,6 +308,7 @@ def _trace_to_message_pairs(
             continue
         call_id = f"spa-{index}"
         tool_call = FunctionCall(function=str(fn), args=dict(args), id=call_id)
+        err_text, content_text = _tool_error_and_content_for_trace_row(row)
         assistant_msg: ChatAssistantMessage = {
             "role": "assistant",
             "content": None,
@@ -303,8 +318,8 @@ def _trace_to_message_pairs(
             "role": "tool",
             "tool_call": tool_call,
             "tool_call_id": call_id,
-            "content": [text_content_block_from_string(_tool_result_text(row.get("result")))],
-            "error": None,
+            "content": [text_content_block_from_string(content_text)],
+            "error": err_text,
         }
         pairs.append((assistant_msg, tool_msg))
     return pairs

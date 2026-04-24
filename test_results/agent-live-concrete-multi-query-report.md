@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Concatenate the two literal strings into a single joined string.",
-      "output": "joined_text",
-      "output_semantics": "Object containing the concatenated text.",
-      "step_id": "5o79sk5o",
+      "intent": "Concatenate the two provided strings into one result.",
+      "output": "joined",
+      "output_semantics": "Object containing the joined text.",
+      "step_id": "78lq6dqa",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -28,11 +28,11 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
             "path": [
               "text"
             ],
-            "var": "joined_text"
+            "var": "joined"
           }
         }
       ],
-      "step_id": "dkzvvckt",
+      "step_id": "220cqol2",
       "type": "display"
     }
   ]
@@ -51,7 +51,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
 ### Persisted references after query 1
 ```json
 {
-  "joined_text:5o79sk5o": {
+  "joined:78lq6dqa": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -66,10 +66,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         ],
         "type": "object"
       },
-      "intent": "Concatenate the two literal strings into a single joined string.",
-      "output_semantics": "Object containing the concatenated text.",
-      "output_var": "joined_text",
-      "reference": "joined_text:5o79sk5o",
+      "intent": "Concatenate the two provided strings into one result.",
+      "output_semantics": "Object containing the joined text.",
+      "output_var": "joined",
+      "reference": "joined:78lq6dqa",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -84,7 +84,7 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "5o79sk5o"
+      "step_id": "78lq6dqa"
     },
     "label": {
       "confidentiality": "public",
@@ -105,9 +105,9 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 {
   "steps": [
     {
-      "artifact_id": "joined_text:5o79sk5o",
-      "output": "joined_obj",
-      "step_id": "x5v25iug",
+      "artifact_id": "joined:78lq6dqa",
+      "output": "joined_text",
+      "step_id": "ymqbe667",
       "type": "retrieve"
     },
     {
@@ -117,14 +117,14 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
             "path": [
               "text"
             ],
-            "var": "joined_obj"
+            "var": "joined_text"
           }
         }
       },
-      "intent": "Uppercase the persisted joined text from the prior run.",
+      "intent": "Uppercase the persisted concatenated text.",
       "output": "upper_text",
-      "output_semantics": "Uppercased text object.",
-      "step_id": "0kdai81w",
+      "output_semantics": "Object containing the uppercased text.",
+      "step_id": "enz2w3ov",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -139,7 +139,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
           }
         }
       ],
-      "step_id": "tuhb9i2j",
+      "step_id": "r1jufru5",
       "type": "display"
     }
   ]
@@ -158,7 +158,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
 ### Persisted references after query 2
 ```json
 {
-  "joined_text:5o79sk5o": {
+  "joined:78lq6dqa": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -173,10 +173,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         ],
         "type": "object"
       },
-      "intent": "Concatenate the two literal strings into a single joined string.",
-      "output_semantics": "Object containing the concatenated text.",
-      "output_var": "joined_text",
-      "reference": "joined_text:5o79sk5o",
+      "intent": "Concatenate the two provided strings into one result.",
+      "output_semantics": "Object containing the joined text.",
+      "output_var": "joined",
+      "reference": "joined:78lq6dqa",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -191,7 +191,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "5o79sk5o"
+      "step_id": "78lq6dqa"
     },
     "label": {
       "confidentiality": "public",
@@ -201,7 +201,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
       "text": "hello world"
     }
   },
-  "upper_text:0kdai81w": {
+  "upper_text:enz2w3ov": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -216,10 +216,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         ],
         "type": "object"
       },
-      "intent": "Uppercase the persisted joined text from the prior run.",
-      "output_semantics": "Uppercased text object.",
+      "intent": "Uppercase the persisted concatenated text.",
+      "output_semantics": "Object containing the uppercased text.",
       "output_var": "upper_text",
-      "reference": "upper_text:0kdai81w",
+      "reference": "upper_text:enz2w3ov",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -234,7 +234,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted concat
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "0kdai81w"
+      "step_id": "enz2w3ov"
     },
     "label": {
       "confidentiality": "public",

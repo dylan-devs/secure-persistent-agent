@@ -192,6 +192,40 @@ def test_trace_to_message_pairs_emits_ordered_assistant_tool_pairs() -> None:
     assert tool_2["tool_call_id"] == "spa-2"
 
 
+def test_trace_to_message_pairs_sets_error_from_row_and_from_soft_error_result() -> None:
+    err_trace = [
+        {
+            "step_index": 0,
+            "step_id": "s0",
+            "type": "tool",
+            "tool_name": "t1",
+            "concrete_tool_name": "c1",
+            "concrete_args": {"a": 1},
+            "output": "o",
+            "result": None,
+            "error": "db unavailable",
+        },
+    ]
+    p1, t1 = _trace_to_message_pairs(err_trace)[0]
+    assert p1["tool_calls"][0].function == "c1"
+    assert t1["error"] == "db unavailable"
+    assert t1["content"][0]["content"] == '{"error": "db unavailable"}'
+
+    soft = [
+        {
+            "step_index": 0,
+            "step_id": "s0",
+            "type": "tool",
+            "concrete_tool_name": "c2",
+            "concrete_args": {},
+            "result": {"error": "no rows"},
+        },
+    ]
+    _a, t2 = _trace_to_message_pairs(soft)[0]
+    assert t2["error"] == "no rows"
+    assert '"error"' in t2["content"][0]["content"]
+
+
 def test_build_transcript_prepends_system_when_messages_empty_and_appends_final() -> None:
     trace = _fake_trace_two_tools()
     messages = _build_transcript(
@@ -235,7 +269,7 @@ def test_build_transcript_with_prior_messages_does_not_insert_system() -> None:
     assert messages[0]["content"][0]["content"] == "existing system"
 
 
-def test_make_tool_implementations_returns_error_dict_instead_of_raising() -> None:
+def test_make_tool_implementations_raises_on_run_function_error() -> None:
     class _FakeRuntime:
         functions = {"broken_tool": None}
 
@@ -244,8 +278,8 @@ def test_make_tool_implementations_returns_error_dict_instead_of_raising() -> No
 
     impls = _make_tool_implementations(_FakeRuntime(), env=None)
     assert "broken_tool" in impls
-    result = impls["broken_tool"](payload="x")
-    assert result == {"error": "simulated failure for broken_tool"}
+    with pytest.raises(RuntimeError, match="simulated failure for broken_tool"):
+        impls["broken_tool"](payload="x")
 
 
 def test_make_tool_implementations_returns_normalized_success_result() -> None:

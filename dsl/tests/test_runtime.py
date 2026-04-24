@@ -340,3 +340,8 @@ def test_runtime_raises_tool_execution_error(runtime: DSLRuntime) -> None:
     assert exc_info.value.tool_name == "concat_text"
     assert exc_info.value.step_id == "tool_step_1"
     assert "left" in exc_info.value.inputs
+    assert exc_info.value.trace_snapshot is not None
+    last = exc_info.value.trace_snapshot[-1]
+    assert last.get("concrete_tool_name") == "concat_text"
+    assert "tool failed" in (last.get("error") or "")
+    assert last.get("result") is None

@@ -22,8 +22,9 @@ def parse_json_response(raw: str) -> dict[str, Any]:
         if cleaned.lower().startswith("json"):
             cleaned = cleaned[4:].strip()
 
+    decoder = json.JSONDecoder()
     try:
-        data = json.loads(cleaned)
+        data, _end = decoder.raw_decode(cleaned)
     except json.JSONDecodeError as exc:
         raise ValueError("model response is not valid JSON") from exc
 

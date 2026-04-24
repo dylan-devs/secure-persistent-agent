@@ -384,16 +384,26 @@ def test_build_dsl_failure_result_classifies_tool_mapping_errors() -> None:
 
 def test_build_dsl_failure_result_classifies_tool_execution_errors() -> None:
     agent = _make_agent(model=_PlanWithConcatStep())
+    snap = [
+        {
+            "type": "tool",
+            "concrete_tool_name": "concat_text",
+            "concrete_args": {"left": "a", "right": "b"},
+            "error": "boom",
+        }
+    ]
     err = ToolExecutionError(
         "tool failed",
         tool_name="concat_text",
         step_id="step_joined",
         inputs={"left": "a", "right": "b"},
         cause=RuntimeError("boom"),
+        trace_snapshot=snap,
     )
     result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
     assert result.status == "tool_failed"
     assert result.error_type == "ToolExecutionError"
+    assert result.trace == snap
 
 
 # ---------------------------------------------------------------------------

@@ -108,12 +108,16 @@ class ToolExecutionError(DSLExecutionError):
         step_id: str | None,
         inputs: dict[str, Any],
         cause: Exception,
+        trace_snapshot: list[dict[str, Any]] | None = None,
     ) -> None:
         super().__init__(message)
         self.tool_name = tool_name
         self.step_id = step_id
         self.inputs = dict(inputs)
         self.cause = cause
+        self.trace_snapshot = (
+            [dict(s) for s in trace_snapshot] if trace_snapshot is not None else None
+        )
 
 
 @dataclass(frozen=True)

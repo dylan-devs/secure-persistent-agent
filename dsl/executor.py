@@ -374,12 +374,27 @@ class PlanExecutor:
                     try:
                         concrete_result = self.registry.call(concrete_tool_name, concrete_inputs)
                     except Exception as exc:  # noqa: BLE001
+                        trace.append(
+                            {
+                                "step_index": index,
+                                "step_id": step_id,
+                                "type": step_type,
+                                "inputs": deepcopy(step["inputs"]),
+                                "tool_name": abstract_tool_name,
+                                "concrete_tool_name": concrete_tool_name,
+                                "concrete_args": deepcopy(concrete_inputs),
+                                "output": output,
+                                "result": None,
+                                "error": str(exc),
+                            }
+                        )
                         raise ToolExecutionError(
                             f"tool '{concrete_tool_name}' failed at step '{step_id or 'unknown'}': {exc}",
                             tool_name=concrete_tool_name,
                             step_id=step_id,
                             inputs=concrete_inputs,
                             cause=exc,
+                            trace_snapshot=list(trace),
                         ) from exc
                     raw_concrete_schema = self.concrete_tool_output_schemas.get(concrete_tool_name, {})
                     concrete_schema = raw_concrete_schema if isinstance(raw_concrete_schema, dict) else {}
