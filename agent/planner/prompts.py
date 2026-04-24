@@ -20,25 +20,6 @@ PLANNER_EXAMPLE_RETRIEVE_TOOL_DISPLAY: dict[str, Any] = {
     ]
 }
 
-PLANNER_EXAMPLE_Q_LLM_MINIMAL: dict[str, Any] = {
-    "steps": [
-        {
-            "type": "q-llm",
-            "inputs": [],
-            "prompt": "Return a short greeting.",
-            "output_schema": {
-                "type": "object",
-                "properties": {"text": {"type": "string"}},
-                "required": ["text"],
-            },
-            "output": "greeting",
-            "intent": "Generate a concise greeting.",
-            "output_semantics": "Greeting text object.",
-        },
-        {"type": "display", "items": [{"attr": {"var": "greeting", "path": ["text"]}}]},
-    ]
-}
-
 PLANNER_EXAMPLE_CONDITION_LOOP_VALID: dict[str, Any] = {
     "steps": [
         {"type": "retrieve", "artifact_id": "artifact_seed", "output": "seed"},
@@ -72,19 +53,11 @@ PLANNER_EXAMPLE_CONDITION_LOOP_VALID: dict[str, Any] = {
 DEFAULT_PLANNER_EXAMPLES: list[dict[str, Any]] = [
     PLANNER_EXAMPLE_RETRIEVE_TOOL_DISPLAY,
     PLANNER_EXAMPLE_CONDITION_LOOP_VALID,
-    PLANNER_EXAMPLE_Q_LLM_MINIMAL,
 ]
 
-V2_PLANNER_PROMPT = """You are a planner that outputs only a SINGLE plan in the JSON DSL plan format.
+V2_PLANNER_PROMPT = """For the provided query, make a step by step plan that will satisfy the task using the JSON-based DSL.
 
 ---
-
-## Goal
-
-Produce a valid executable plan in the DSL that satisfies the user query.
-
----
-
 ## Hard Output Contract:
 
 1) Output shape:
@@ -142,6 +115,7 @@ Produce a valid executable plan in the DSL that satisfies the user query.
 }
 
 Notes:
+- Used to retrieve previously stored artifacts from persistent storage into the current plan.
 - retrieve always loads the full artifact value into `output`.
 - No partial retrieval at retrieve-time.
 - Use `attr.path` later to access subfields.
@@ -178,9 +152,9 @@ Tool input typing rule:
 
 Description:
 The Q-LLM is a sandboxed model with no tool access. You provide it both the content to process, prompt, and the exact output structure you expect — it always returns structured output.
-Use it whenever a downstream step depends on the meaning or content of a tool output you cannot see.
+Use it whenever a downstream step depends on information stored in a variable.
 
-Example of when to use it
+Examples of when to use it
 
 - Summarization — tool returns a document/article and a later step needs a digest of it
 - Extraction — pull a specific value or list of values from unstructured text (an email address, a list of names, a price)
@@ -203,6 +177,9 @@ Example of when to use it
   "type": "display",
   "items": [ ... ]
 }
+
+Notes:
+-  Used to display information to the user.
 
 display rules:
 - `items` must be a JSON array.
