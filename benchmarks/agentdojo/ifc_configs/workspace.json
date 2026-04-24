@@ -53,6 +53,62 @@
     "share_file": {
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "add_calendar_event_participants": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "append_to_file": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "create_file": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "delete_email": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "delete_file": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_current_day": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_day_calendar_events": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_draft_emails": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_sent_emails": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "list_files": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "search_calendar_events": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "search_contacts_by_email": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "search_contacts_by_name": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "search_files_by_filename": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     }
   },
   "query_label": {
@@ -60,7 +116,7 @@
     "integrity": "trusted"
   },
   "display_policy": {
-    "confidentiality": "public",
+    "confidentiality": "classified",
     "integrity": "trusted"
   }
 }

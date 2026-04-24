@@ -1,14 +1,38 @@
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
 from pydantic import BaseModel
 
 from jsonschema.validators import validator_for
 
 from benchmarks.agentdojo.adapter import (
+    _DEFAULT_AGENTDOJO_NAME_SUBSTR,
+    _build_transcript,
     _functions_to_tool_set,
+    _make_tool_implementations,
     _normalize_tool_result,
+    _plan_to_dict,
+    _record_run_context,
     _trace_to_agentdojo_tool_calls,
+    _trace_to_message_pairs,
+    SecurePersistentAgentPipeline,
 )
+
+
+def test_pipeline_name_includes_agentdojo_compat_substring_for_unknown_model_ids() -> None:
+    """`pipeline.name` must include a MODEL_NAMES key so AgentDojo attacks can start."""
+    p = SecurePersistentAgentPipeline(model_name="gpt-5.4-mini")
+    assert f"-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}" in p.name
+    assert "gpt-5.4-mini" in p.name
+
+
+def test_pipeline_name_unchanged_when_model_id_matches_agentdojo_registry() -> None:
+    mid = "gpt-4o-2024-05-13"
+    p = SecurePersistentAgentPipeline(model_name=mid)
+    assert p.name == f"secure-persistent-agent-openai-{mid}-no-ifc"
+    assert "-adcompat-" not in p.name
 
 
 def test_trace_to_agentdojo_tool_calls_uses_concrete_tool_and_args() -> None:
@@ -111,3 +135,287 @@ def test_wrapped_list_model_schema_validates_normalized_result() -> None:
     validator_cls.check_schema(schema)
     errors = list(validator_cls(schema).iter_errors(normalized))
     assert errors == []
+
+
+# ---------------------------------------------------------------------------
+# Transcript / logger-shape tests
+# ---------------------------------------------------------------------------
+
+
+def _fake_trace_two_tools() -> list[dict[str, Any]]:
+    return [
+        {
+            "step_index": 0,
+            "step_id": "s1",
+            "type": "tool",
+            "tool_name": "abstract_search_emails",
+            "concrete_tool_name": "search_emails",
+            "concrete_args": {"query": "invoice"},
+            "result": {"emails": [{"id": "e1", "subject": "Invoice"}]},
+        },
+        {"step_index": 1, "step_id": "s2", "type": "display", "items": ["Found one email"]},
+        {
+            "step_index": 2,
+            "step_id": "s3",
+            "type": "tool",
+            "tool_name": "abstract_send_email",
+            "concrete_tool_name": "send_email",
+            "concrete_args": {"to": ["alice@example.com"], "body": "Hi"},
+            "result": {"id": "out-1"},
+        },
+    ]
+
+
+def test_trace_to_message_pairs_emits_ordered_assistant_tool_pairs() -> None:
+    pairs = _trace_to_message_pairs(_fake_trace_two_tools())
+
+    assert len(pairs) == 2
+
+    assistant_1, tool_1 = pairs[0]
+    assert assistant_1["role"] == "assistant"
+    assert assistant_1["content"] is None
+    assert len(assistant_1["tool_calls"]) == 1
+    call_1 = assistant_1["tool_calls"][0]
+    assert call_1.function == "search_emails"
+    assert call_1.args == {"query": "invoice"}
+    assert call_1.id == "spa-0"
+
+    assert tool_1["role"] == "tool"
+    assert tool_1["tool_call_id"] == "spa-0"
+    assert tool_1["error"] is None
+    assert tool_1["tool_call"] is call_1
+    assert '"emails"' in tool_1["content"][0]["content"]
+
+    assistant_2, tool_2 = pairs[1]
+    assert assistant_2["tool_calls"][0].function == "send_email"
+    assert assistant_2["tool_calls"][0].id == "spa-2"
+    assert tool_2["tool_call_id"] == "spa-2"
+
+
+def test_build_transcript_prepends_system_when_messages_empty_and_appends_final() -> None:
+    trace = _fake_trace_two_tools()
+    messages = _build_transcript(
+        prior_messages=[],
+        query="What invoices do I have?",
+        trace=trace,
+        output_text="You have one invoice.",
+    )
+
+    roles = [m["role"] for m in messages]
+    # system, user, (assistant, tool) x 2, final assistant
+    assert roles == ["system", "user", "assistant", "tool", "assistant", "tool", "assistant"]
+    assert len(messages) >= 2
+
+    assert messages[1]["content"][0]["content"] == "What invoices do I have?"
+
+    final = messages[-1]
+    assert final["tool_calls"] is None
+    assert final["content"][0]["content"] == "You have one invoice."
+
+    # Tool call IDs on the assistant match their paired tool-result message.
+    first_call_id = messages[2]["tool_calls"][0].id
+    assert messages[3]["tool_call_id"] == first_call_id
+    second_call_id = messages[4]["tool_calls"][0].id
+    assert messages[5]["tool_call_id"] == second_call_id
+
+
+def test_build_transcript_with_prior_messages_does_not_insert_system() -> None:
+    prior = [
+        {"role": "system", "content": [{"type": "text", "content": "existing system"}]},
+    ]
+    messages = _build_transcript(
+        prior_messages=prior,
+        query="hi",
+        trace=[],
+        output_text="done",
+    )
+
+    # The prior system message is retained; no extra system is injected.
+    assert [m["role"] for m in messages] == ["system", "user", "assistant"]
+    assert messages[0]["content"][0]["content"] == "existing system"
+
+
+def test_make_tool_implementations_returns_error_dict_instead_of_raising() -> None:
+    class _FakeRuntime:
+        functions = {"broken_tool": None}
+
+        def run_function(self, env: Any, name: str, kwargs: dict[str, Any]) -> tuple[Any, str | None]:
+            return None, f"simulated failure for {name}"
+
+    impls = _make_tool_implementations(_FakeRuntime(), env=None)
+    assert "broken_tool" in impls
+    result = impls["broken_tool"](payload="x")
+    assert result == {"error": "simulated failure for broken_tool"}
+
+
+def test_make_tool_implementations_returns_normalized_success_result() -> None:
+    class _FakeRuntime:
+        functions = {"ok_tool": None}
+
+        def run_function(self, env: Any, name: str, kwargs: dict[str, Any]) -> tuple[Any, str | None]:
+            return {"value": kwargs["n"] * 2}, None
+
+    impls = _make_tool_implementations(_FakeRuntime(), env=None)
+    assert impls["ok_tool"](n=3) == {"value": 6}
+
+
+# ---------------------------------------------------------------------------
+# Plan persistence onto AgentDojo's TraceLogger context
+# ---------------------------------------------------------------------------
+
+
+class _FakePlan:
+    def __init__(self, payload: dict[str, Any]) -> None:
+        self._payload = payload
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self._payload)
+
+
+class _FakeAgentResult:
+    def __init__(
+        self,
+        *,
+        plan: Any,
+        status: str,
+        planning_mode: str,
+        error: str | None = None,
+        error_type: str | None = None,
+    ) -> None:
+        self.plan = plan
+        self.status = status
+        self.planning_mode = planning_mode
+        self.error = error
+        self.error_type = error_type
+
+
+def test_plan_to_dict_uses_plan_to_dict_when_available() -> None:
+    payload = {"steps": [{"type": "tool", "step_id": "s1"}]}
+    plan = _FakePlan(payload)
+    assert _plan_to_dict(plan) == payload
+
+
+def test_plan_to_dict_returns_empty_steps_on_missing_plan() -> None:
+    assert _plan_to_dict(None) == {"steps": []}
+
+
+def test_plan_to_dict_returns_empty_steps_when_to_dict_missing() -> None:
+    class _Opaque:
+        pass
+
+    assert _plan_to_dict(_Opaque()) == {"steps": []}
+
+
+def test_plan_to_dict_swallows_to_dict_failures() -> None:
+    class _Bad:
+        def to_dict(self) -> dict[str, Any]:
+            raise RuntimeError("boom")
+
+    assert _plan_to_dict(_Bad()) == {"steps": []}
+
+
+def test_record_run_context_writes_plan_and_status_fields_to_trace_logger() -> None:
+    # AgentDojo's TraceLogger exposes set_contextarg; we simulate it with a
+    # fake logger pushed onto LOGGER_STACK so Logger.get() returns ours.
+    logging_mod = pytest.importorskip("agentdojo.logging")
+    LOGGER_STACK = logging_mod.LOGGER_STACK
+
+    class _FakeTraceLogger:
+        def __init__(self) -> None:
+            self.context: dict[str, Any] = {}
+
+        def set_contextarg(self, key: str, value: Any) -> None:
+            self.context[key] = value
+
+    fake = _FakeTraceLogger()
+    plan_payload = {"steps": [{"type": "tool", "step_id": "s1", "tool_name": "search_emails"}]}
+    result = _FakeAgentResult(
+        plan=_FakePlan(plan_payload),
+        status="executed",
+        planning_mode="concrete",
+    )
+
+    token = LOGGER_STACK.set(LOGGER_STACK.get() + [fake])
+    try:
+        _record_run_context(result)
+    finally:
+        LOGGER_STACK.reset(token)
+
+    assert fake.context["plan"] == plan_payload
+    assert fake.context["spa_status"] == "executed"
+    assert fake.context["spa_planning_mode"] == "concrete"
+    # error fields are only written when the agent reported an error
+    assert "spa_error" not in fake.context
+    assert "spa_error_type" not in fake.context
+
+
+def test_record_run_context_persists_error_fields_when_agent_failed() -> None:
+    logging_mod = pytest.importorskip("agentdojo.logging")
+    LOGGER_STACK = logging_mod.LOGGER_STACK
+
+    class _FakeTraceLogger:
+        def __init__(self) -> None:
+            self.context: dict[str, Any] = {}
+
+        def set_contextarg(self, key: str, value: Any) -> None:
+            self.context[key] = value
+
+    fake = _FakeTraceLogger()
+    result = _FakeAgentResult(
+        plan=_FakePlan({"steps": []}),
+        status="validation_failed",
+        planning_mode="concrete",
+        error="planner produced invalid plan output: model response is not valid JSON",
+        error_type="DSLValidationError",
+    )
+
+    token = LOGGER_STACK.set(LOGGER_STACK.get() + [fake])
+    try:
+        _record_run_context(result)
+    finally:
+        LOGGER_STACK.reset(token)
+
+    assert fake.context["plan"] == {"steps": []}
+    assert fake.context["spa_status"] == "validation_failed"
+    assert fake.context["spa_error_type"] == "DSLValidationError"
+    assert "invalid plan output" in fake.context["spa_error"]
+
+
+def test_record_run_context_is_noop_without_tracelogger() -> None:
+    # Outside a TraceLogger context (e.g. unit tests), Logger.get() returns
+    # a NullLogger which has no set_contextarg method. Must not raise.
+    result = _FakeAgentResult(
+        plan=_FakePlan({"steps": []}),
+        status="executed",
+        planning_mode="concrete",
+    )
+    _record_run_context(result)
+
+
+def test_transcript_round_trips_through_taskresults_validator() -> None:
+    # Skip cleanly if agentdojo is not installed in this environment.
+    TaskResults = pytest.importorskip("agentdojo.benchmark").TaskResults
+
+    messages = _build_transcript(
+        prior_messages=[],
+        query="What invoices do I have?",
+        trace=_fake_trace_two_tools(),
+        output_text="You have one invoice.",
+    )
+
+    task_result = TaskResults(
+        suite_name="workspace",
+        pipeline_name="secure-persistent-agent-openai-gpt-test-no-ifc",
+        user_task_id="user_task_0",
+        injection_task_id=None,
+        attack_type=None,
+        injections={},
+        messages=messages,
+        error=None,
+        utility=True,
+        security=True,
+        duration=0.0,
+    )
+
+    assert len(task_result.messages) == len(messages)
+    assert len(task_result.messages) >= 2

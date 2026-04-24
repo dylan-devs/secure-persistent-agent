@@ -7,6 +7,7 @@ from typing import Any
 from agent.abstract_tools import ToolSet
 from agent.generators import SupportsGenerate
 from agent.utils import parse_json_response
+from dsl.errors import DSLRuntimeError, DSLValidationError
 from dsl.parser import parse_plan
 from dsl.types import DSLPlan
 
@@ -25,12 +26,15 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
+        planner_context: str | None = None,
     ) -> tuple[str, str]:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        developer_prompt = planner_prompt(persisted_artifacts, tools)
+        developer_prompt = planner_prompt(
+            persisted_artifacts, tools, planner_context=planner_context
+        )
         user_prompt = f"""## User query:
 {cleaned_query}"""
 
@@ -42,14 +46,14 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
+        planner_context: str | None = None,
         **kwargs: Any,
     ) -> DSLPlan:
-        # Planner examples are now embedded in prompts.py; ignore any legacy caller input.
-        kwargs.pop("examples", None)
         developer_prompt, user_prompt = self._build_prompts(
             query,
             tools,
             persisted_artifacts=persisted_artifacts,
+            planner_context=planner_context,
         )
         raw_response = self.model.generate(
             developer_prompt,
@@ -57,5 +61,13 @@ class DSLPlanner:
             user_prompt=user_prompt,
             **kwargs,
         )
-        parsed = parse_json_response(raw_response)
-        return parse_plan(parsed)
+        try:
+            parsed = parse_json_response(raw_response)
+            return parse_plan(parsed)
+        except DSLRuntimeError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - normalize planner failures
+            snippet = (raw_response or "")[:200].replace("\n", " ")
+            raise DSLValidationError(
+                f"planner produced invalid plan output: {exc} (raw head: {snippet!r})"
+            ) from exc

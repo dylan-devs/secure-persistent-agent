@@ -207,17 +207,30 @@ class Agent:
     # Planning
     # ------------------------------------------------------------------
 
-    def _plan_concrete(self, query: str, **kwargs: Any) -> DSLPlan:
+    def _plan_concrete(
+        self,
+        query: str,
+        *,
+        planner_context: str | None = None,
+        **kwargs: Any,
+    ) -> DSLPlan:
         plan = self._planner.generate(
             query=query,
             tools=self.concrete_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
+            planner_context=planner_context,
             **kwargs,
         )
         self._emit(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": plan.to_dict()})
         return plan
 
-    def _plan_abstract(self, query: str, **kwargs: Any) -> DSLPlan:
+    def _plan_abstract(
+        self,
+        query: str,
+        *,
+        planner_context: str | None = None,
+        **kwargs: Any,
+    ) -> DSLPlan:
         self.abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
         self._emit(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": self.abstract_tools.to_dict()})
 
@@ -234,15 +247,22 @@ class Agent:
             query=query,
             tools=self.abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
+            planner_context=planner_context,
             **kwargs,
         )
         self._emit(AGENT_PROGRESS_DSL_PLAN, {"plan": plan.to_dict()})
         return plan
 
-    def plan(self, query: str, **kwargs: Any) -> DSLPlan:
+    def plan(
+        self,
+        query: str,
+        *,
+        planner_context: str | None = None,
+        **kwargs: Any,
+    ) -> DSLPlan:
         if self.mode == "abstract":
-            return self._plan_abstract(query, **kwargs)
-        return self._plan_concrete(query, **kwargs)
+            return self._plan_abstract(query, planner_context=planner_context, **kwargs)
+        return self._plan_concrete(query, planner_context=planner_context, **kwargs)
 
     # ------------------------------------------------------------------
     # Execution
@@ -253,30 +273,32 @@ class Agent:
         query: str,
         *,
         raise_on_dsl_error: bool = False,
+        planner_context: str | None = None,
         **kwargs: Any,
     ) -> AgentResult:
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
             {"artifacts": self.persistence.artifacts_for_planner()},
         )
-        plan = self.plan(query, **kwargs)
-
-        self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
-
-        execute_kwargs = {}
-        if self.mode == "abstract":
-            execute_kwargs = {
-                "abstract_tools": self.abstract_tools,
-                "tool_mapping": self.tool_mappings,
-            }
-
         try:
+            plan = self.plan(query, planner_context=planner_context, **kwargs)
+
+            self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
+
+            execute_kwargs = {}
+            if self.mode == "abstract":
+                execute_kwargs = {
+                    "abstract_tools": self.abstract_tools,
+                    "tool_mapping": self.tool_mappings,
+                }
+
             execution = self._executor.execute(plan, **execute_kwargs)
         except DSLRuntimeError as exc:
             self._emit(AGENT_PROGRESS_EXECUTION_ERROR, {"error": str(exc)})
             if raise_on_dsl_error:
                 raise
-            return self._build_dsl_failure_result(plan, exc)
+            failure_plan = plan if "plan" in locals() else DSLPlan(steps=[])
+            return self._build_dsl_failure_result(failure_plan, exc)
 
         self._emit(
             AGENT_PROGRESS_EXECUTION_DONE,

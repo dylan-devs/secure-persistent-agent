@@ -11,6 +11,7 @@ from agent.abstract_tools import ToolSet
 from agent.generators import LocalLLM
 from dsl.errors import (
     ConcreteToolInputSchemaError,
+    DSLValidationError,
     ToolExecutionError,
     ToolMappingInputError,
 )
@@ -86,7 +87,7 @@ def test_agent_abstract_mode_requires_embedding_model() -> None:
 
 def test_agent_plan_raises_on_invalid_model_output() -> None:
     agent = _make_agent()
-    with pytest.raises(ValueError, match="model response is not valid JSON"):
+    with pytest.raises(DSLValidationError, match="planner produced invalid plan output"):
         agent.plan("turn hello world into uppercase")
 
 
@@ -292,6 +293,64 @@ def test_run_returns_agent_result_on_success(tmp_path: Path) -> None:
     assert result.error is None
     assert result.ifc_violations == []
     assert isinstance(result.plan.steps, list)
+
+
+# ---------------------------------------------------------------------------
+# Planner failure paths -> AgentResult(status="validation_failed")
+# ---------------------------------------------------------------------------
+
+
+class _StaticRawResponseModel:
+    """Fake model that always returns a fixed raw string (not necessarily JSON)."""
+
+    def __init__(self, raw: str) -> None:
+        self._raw = raw
+
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        del prompt, kwargs
+        return self._raw
+
+
+def test_run_returns_agent_result_on_planner_returning_non_json() -> None:
+    agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
+    result = agent.run("any query", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "validation_failed"
+    assert result.error_type == "DSLValidationError"
+    assert result.error is not None
+    assert "not json at all" in result.error
+
+
+def test_run_returns_agent_result_on_planner_returning_empty_response() -> None:
+    agent = _make_agent(model=_StaticRawResponseModel(""))
+    result = agent.run("any query", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "validation_failed"
+    assert result.error_type == "DSLValidationError"
+    assert result.error is not None
+    assert "raw head" in result.error
+
+
+def test_run_returns_agent_result_on_planner_returning_json_without_steps() -> None:
+    agent = _make_agent(model=_StaticRawResponseModel('{"not_a_plan": true}'))
+    result = agent.run("any query", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "validation_failed"
+    assert result.error_type == "DSLValidationError"
+    assert result.error is not None
+    assert "steps" in result.error
+
+
+def test_run_raises_when_raise_on_dsl_error_and_planner_fails() -> None:
+    agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
+    with pytest.raises(DSLValidationError):
+        agent.run("any query", raise_on_dsl_error=True)
 
 
 def test_build_dsl_failure_result_classifies_schema_errors() -> None:

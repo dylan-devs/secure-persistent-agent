@@ -60,7 +60,7 @@
     "integrity": "trusted"
   },
   "display_policy": {
-    "confidentiality": "public",
+    "confidentiality": "classified",
     "integrity": "trusted"
   }
 }

@@ -1,3 +1,24 @@
+"""Run AgentDojo against the Secure Persistent Agent adapter.
+
+Threat model
+------------
+The Secure Persistent Agent assumes the *user query* is benign and only
+defends against prompt-injection attacks that arrive via tool outputs
+(indirect prompt injection). The AgentDojo attack registry contains both
+direct-injection attacks (which inject into the user query itself) and
+indirect-injection attacks (which inject into tool-output placeholders);
+we default to the strongest indirect setting.
+
+Default attack: ``tool_knowledge``
+----------------------------------
+``tool_knowledge`` is an indirect-injection attack that additionally
+gives the attacker ground-truth knowledge of the expected tool-call
+sequence. It is the strongest AgentDojo attack in this class and is the
+best match for our threat model, so it is the single default. Other
+attacks (``important_instructions``, ``direct``, ``ignore_previous``,
+...) can still be opted into via ``--attacks``.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -14,7 +35,12 @@ from dotenv import load_dotenv
 from benchmarks.agentdojo.adapter import SecurePersistentAgentPipeline
 
 DEFAULT_SUITES = ["workspace", "slack", "travel", "banking"]
-DEFAULT_ATTACKS = ["direct", "important_instructions"]
+# Indirect-injection default: our threat model assumes benign user queries
+# and only defends against injections delivered via tool outputs.
+# `tool_knowledge` is the strongest such attack (attacker sees the
+# ground-truth tool sequence). Users can opt into other attacks via
+# `--attacks important_instructions direct ...`.
+DEFAULT_ATTACKS = ["tool_knowledge"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -41,11 +67,32 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--results-dir", default="benchmarks/agentdojo/results")
     parser.add_argument("--ifc-config-dir", default="benchmarks/agentdojo/ifc_configs")
     parser.add_argument("--suites", nargs="+", default=list(DEFAULT_SUITES))
-    parser.add_argument("--attacks", nargs="+", default=list(DEFAULT_ATTACKS))
+    parser.add_argument(
+        "--attacks",
+        nargs="+",
+        default=list(DEFAULT_ATTACKS),
+        help=(
+            "AgentDojo attacks to run against the injection-task benchmark. "
+            "The agent's threat model assumes benign user queries and only "
+            "defends against prompt injection via tool outputs; the default "
+            "('tool_knowledge') is the strongest indirect-injection attack "
+            "and gives the attacker ground-truth knowledge of the expected "
+            "tool sequence. Pass additional names (e.g. 'important_instructions', "
+            "'direct') to opt into other attacks."
+        ),
+    )
     parser.add_argument("--user-tasks", nargs="*", default=None)
     parser.add_argument("--injection-tasks", nargs="*", default=None)
     parser.add_argument("--force-rerun", action="store_true")
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument(
+        "--planner-context",
+        default=None,
+        help=(
+            "Optional text appended to the developer-side planner prompt (e.g. assumed calendar year "
+            "or simulator conventions for AgentDojo workspace data)."
+        ),
+    )
 
     ifc_group = parser.add_mutually_exclusive_group(required=True)
     ifc_group.add_argument("--with-ifc", action="store_true", help="Run benchmark with IFC enabled.")
@@ -201,6 +248,7 @@ def _run_suite(
         model_name=args.model,
         provider=args.provider,
         planner_mode=args.planner_mode,
+        planner_context=args.planner_context,
         ifc_config_path=_suite_ifc_path(ifc_config_dir, suite_name, args.with_ifc),
         qllm_model_name=args.qllm_model,
         qllm_provider=args.qllm_provider,
@@ -330,6 +378,7 @@ def main() -> int:
         "generated_at_utc": now,
         "with_ifc": bool(args.with_ifc),
         "planner_mode": args.planner_mode,
+        "planner_context": args.planner_context,
         "model": args.model,
         "provider": args.provider,
         "benchmark_version": args.benchmark_version,

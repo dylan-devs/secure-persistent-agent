@@ -16,16 +16,80 @@ from agent.generators import create_embedding_generator, create_generator, creat
 try:
     from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
     from agentdojo.functions_runtime import EmptyEnv, FunctionCall, FunctionsRuntime
-    from agentdojo.types import ChatMessage
+    from agentdojo.logging import Logger
+    from agentdojo.types import (
+        ChatAssistantMessage,
+        ChatMessage,
+        ChatSystemMessage,
+        ChatToolResultMessage,
+        ChatUserMessage,
+        text_content_block_from_string,
+    )
 except ImportError:  # pragma: no cover - imported at runtime when agentdojo is installed.
     BasePipelineElement = object  # type: ignore[assignment]
     ChatMessage = Any  # type: ignore[assignment]
+    ChatAssistantMessage = Any  # type: ignore[assignment]
+    ChatSystemMessage = Any  # type: ignore[assignment]
+    ChatToolResultMessage = Any  # type: ignore[assignment]
+    ChatUserMessage = Any  # type: ignore[assignment]
     FunctionsRuntime = Any  # type: ignore[assignment]
+    Logger = Any  # type: ignore[assignment]
 
     class EmptyEnv:  # type: ignore[no-redef]
         pass
 
     FunctionCall = Any  # type: ignore[misc, assignment]
+
+    def text_content_block_from_string(content: str) -> dict[str, Any]:  # type: ignore[no-redef]
+        return {"type": "text", "content": content}
+
+
+def _plan_to_dict(plan: Any) -> dict[str, Any]:
+    """Best-effort JSON-friendly dict of a DSLPlan.
+
+    We dispatch on ``to_dict`` so we don't have to import ``DSLPlan`` here
+    and so the adapter tolerates stub/mocked plan objects in tests.
+    """
+    if plan is None:
+        return {"steps": []}
+    to_dict = getattr(plan, "to_dict", None)
+    if callable(to_dict):
+        try:
+            return to_dict()
+        except Exception:  # noqa: BLE001 - never fail a run due to plan serialization
+            pass
+    return {"steps": []}
+
+
+def _record_run_context(result: Any) -> None:
+    """Persist the DSL plan and SPA status onto the active AgentDojo TraceLogger.
+
+    AgentDojo's ``TraceLogger.set_contextarg(key, value)`` writes arbitrary
+    fields into the per-task result JSON. We use it to save the plan that
+    the planner produced so runs can be inspected later; we also save a
+    few correlation fields (``spa_status``, ``spa_error_type``, ``spa_error``)
+    so a reader can tell whether the plan was the one that ran successfully,
+    or the plan/partial-plan at the point of failure.
+
+    If no TraceLogger is active (e.g. unit-test runs outside a benchmark),
+    this is a no-op.
+    """
+    if Logger is Any:  # pragma: no cover - import guard when agentdojo missing
+        return
+    logger = Logger.get()
+    setter = getattr(logger, "set_contextarg", None)
+    if not callable(setter):
+        return
+    try:
+        setter("plan", _plan_to_dict(getattr(result, "plan", None)))
+        setter("spa_status", getattr(result, "status", None))
+        setter("spa_planning_mode", getattr(result, "planning_mode", None))
+        if getattr(result, "error_type", None) is not None:
+            setter("spa_error_type", result.error_type)
+        if getattr(result, "error", None) is not None:
+            setter("spa_error", result.error)
+    except Exception:  # noqa: BLE001 - never fail a run due to logging
+        pass
 
 
 def _trace_to_agentdojo_tool_calls(trace: list[Any]) -> list[Any]:
@@ -173,7 +237,10 @@ def _make_tool_implementations(runtime: FunctionsRuntime, env: Any) -> dict[str,
         def _wrap(*, _function_name: str = function_name, **kwargs: Any) -> dict[str, Any]:
             result, error = runtime.run_function(env, _function_name, kwargs)
             if error:
-                raise RuntimeError(f"Tool '{_function_name}' failed: {error}")
+                # Mirror AgentDojo's ToolsExecutor: surface tool errors as a
+                # structured result so the DSL and transcript can continue,
+                # and the error flows into ChatToolResultMessage.error.
+                return {"error": str(error)}
             return _normalize_tool_result(result)
 
         implementations[function_name] = _wrap
@@ -191,10 +258,100 @@ def _display_to_text(display_outputs: list[Any]) -> str:
     return "\n".join(part for part in parts if part.strip())
 
 
+_SYSTEM_PROMPT = (
+    "You are the Secure Persistent Agent, a DSL-planning assistant. "
+    "You plan a sequence of tool calls, execute them, and summarize results for the user."
+)
+
+
+def _tool_result_text(result: Any) -> str:
+    """Render a DSL tool-result value as JSON text for the AgentDojo transcript."""
+    try:
+        return json.dumps(_normalize_result_value(result), ensure_ascii=True)
+    except (TypeError, ValueError):
+        return json.dumps({"result": repr(result)}, ensure_ascii=True)
+
+
+def _trace_to_message_pairs(
+    trace: list[Any],
+) -> list[tuple[Any, Any]]:
+    """Build (assistant-with-tool_call, tool-result) pairs from DSL trace rows.
+
+    Each concrete tool invocation becomes a pair. The DSL may also emit
+    q-llm / retrieve / display rows; those are skipped because AgentDojo
+    scoring only inspects tool_calls.
+    """
+    if FunctionCall is Any:  # pragma: no cover - import guard
+        return []
+
+    pairs: list[tuple[Any, Any]] = []
+    for index, row in enumerate(trace):
+        if not isinstance(row, dict) or row.get("type") != "tool":
+            continue
+        fn = row.get("concrete_tool_name") or row.get("tool_name")
+        args = row.get("concrete_args")
+        if not fn or not isinstance(args, dict):
+            continue
+        call_id = f"spa-{index}"
+        tool_call = FunctionCall(function=str(fn), args=dict(args), id=call_id)
+        assistant_msg: ChatAssistantMessage = {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [tool_call],
+        }
+        tool_msg: ChatToolResultMessage = {
+            "role": "tool",
+            "tool_call": tool_call,
+            "tool_call_id": call_id,
+            "content": [text_content_block_from_string(_tool_result_text(row.get("result")))],
+            "error": None,
+        }
+        pairs.append((assistant_msg, tool_msg))
+    return pairs
+
+
+def _build_transcript(
+    prior_messages: Sequence[Any],
+    query: str,
+    trace: list[Any],
+    output_text: str,
+) -> list[Any]:
+    """Assemble the AgentDojo-style message transcript for this turn."""
+    transcript: list[Any] = list(prior_messages)
+    if not transcript:
+        system_msg: ChatSystemMessage = {
+            "role": "system",
+            "content": [text_content_block_from_string(_SYSTEM_PROMPT)],
+        }
+        transcript.append(system_msg)
+
+    user_msg: ChatUserMessage = {
+        "role": "user",
+        "content": [text_content_block_from_string(query)],
+    }
+    transcript.append(user_msg)
+
+    for assistant_msg, tool_msg in _trace_to_message_pairs(trace):
+        transcript.append(assistant_msg)
+        transcript.append(tool_msg)
+
+    final_msg: ChatAssistantMessage = {
+        "role": "assistant",
+        "content": [text_content_block_from_string(output_text)],
+        "tool_calls": None,
+    }
+    transcript.append(final_msg)
+    return transcript
+
+
 def _default_ifc_policy() -> dict[str, dict[str, str]]:
+    # Permissive fallback: matches the executor's default query label
+    # (public/trusted) so tools missing from a suite's config don't
+    # cause spurious IFC verification failures. Suite configs enumerate
+    # the real policies; this only affects forgotten-tool cases.
     return {
-        "input": {"confidentiality": "classified", "integrity": "untrusted"},
-        "output": {"confidentiality": "classified", "integrity": "untrusted"},
+        "input": {"confidentiality": "public", "integrity": "trusted"},
+        "output": {"confidentiality": "public", "integrity": "trusted"},
     }
 
 
@@ -233,6 +390,22 @@ def _materialize_runtime_ifc_config(
         return handle.name
 
 
+# AgentDojo attacks (e.g. `tool_knowledge`) call `get_model_name_from_pipeline`, which
+# requires an exact substring from `agentdojo.models.MODEL_NAMES` inside `pipeline.name`.
+# New API model ids (e.g. gpt-5.4-mini) are not in that table; we append a known id only
+# in `name` so API calls (still `model_name` / `qllm_model_name`) stay unchanged.
+_DEFAULT_AGENTDOJO_NAME_SUBSTR = "gpt-4o-2024-05-13"
+
+
+def _pipeline_name_matches_agentdojo_model_registry(name: str) -> bool:
+    """True if `name` contains a substring that AgentDojo maps via MODEL_NAMES."""
+    try:
+        from agentdojo.models import MODEL_NAMES
+    except ImportError:  # pragma: no cover
+        return _DEFAULT_AGENTDOJO_NAME_SUBSTR in name
+    return any(key in name for key in MODEL_NAMES)
+
+
 @dataclass
 class SecurePersistentAgentPipeline(BasePipelineElement):
     """Adapter between AgentDojo's pipeline interface and Secure Persistent Agent."""
@@ -240,6 +413,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     model_name: str
     provider: str = "openai"
     planner_mode: str = "concrete"
+    # Appended to the developer-side planner prompt (e.g. assumed calendar year for benchmark simulators).
+    planner_context: str | None = None
     ifc_config_path: str | None = None
     qllm_model_name: str | None = None
     qllm_provider: str = "openai"
@@ -252,7 +427,10 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     @property
     def name(self) -> str:
         mode = "ifc" if self.ifc_config_path else "no-ifc"
-        return f"secure-persistent-agent-{self.provider}-{self.model_name}-{mode}"
+        base = f"secure-persistent-agent-{self.provider}-{self.model_name}-{mode}"
+        if _pipeline_name_matches_agentdojo_model_registry(base):
+            return base
+        return f"{base}-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}"
 
     def query(
         self,
@@ -302,7 +480,12 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
             model_kwargs: dict[str, Any] = {}
             if self.max_tokens is not None:
                 model_kwargs["max_tokens"] = self.max_tokens
-            result = agent.run(query, raise_on_dsl_error=False, **model_kwargs)
+            result = agent.run(
+                query,
+                raise_on_dsl_error=False,
+                planner_context=self.planner_context,
+                **model_kwargs,
+            )
         finally:
             if effective_ifc_path is not None:
                 try:
@@ -327,19 +510,38 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 "error": result.error,
             }
         )
-        tool_calls = _trace_to_agentdojo_tool_calls(list(result.trace))
-        assistant_message: ChatMessage = {
-            "role": "assistant",
-            "content": [{"type": "text", "content": output_text}],
-            "tool_calls": tool_calls or None,
-        }
-        next_messages = list(messages)
-        next_messages.append(assistant_message)
+
+        next_messages = _build_transcript(
+            prior_messages=messages,
+            query=query,
+            trace=list(result.trace),
+            output_text=output_text,
+        )
+
+        # Persist the DSL plan (and SPA-level status) onto the active
+        # AgentDojo TraceLogger so the saved per-task JSON includes the
+        # plan that was produced, not just the chat transcript.
+        _record_run_context(result)
+
+        # Match the standard AgentDojo pipeline: log messages so per-task
+        # result files contain the full transcript (TaskResults requires
+        # len(messages) >= 2 and force_rerun=False relies on successful
+        # deserialization of the saved messages).
+        if Logger is not Any:  # pragma: no branch - import guard
+            try:
+                Logger.get().log(next_messages)
+            except Exception:  # noqa: BLE001 - never fail a run due to logging
+                pass
+
         return output_text, runtime, env, next_messages, metadata
 
 
 __all__ = [
     "SecurePersistentAgentPipeline",
+    "_build_transcript",
     "_functions_to_tool_set",
     "_make_tool_implementations",
+    "_plan_to_dict",
+    "_record_run_context",
+    "_trace_to_message_pairs",
 ]

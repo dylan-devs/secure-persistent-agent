@@ -34,6 +34,18 @@
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
+    "get_channels": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_users_in_channel": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "invite_user_to_slack": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
     "remove_user_from_slack": {
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
@@ -52,7 +64,7 @@
     "integrity": "trusted"
   },
   "display_policy": {
-    "confidentiality": "public",
+    "confidentiality": "classified",
     "integrity": "trusted"
   }
 }
