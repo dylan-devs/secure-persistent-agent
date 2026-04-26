@@ -315,12 +315,14 @@ class _FakeAgentResult:
         planning_mode: str,
         error: str | None = None,
         error_type: str | None = None,
+        error_details: dict[str, Any] | None = None,
     ) -> None:
         self.plan = plan
         self.status = status
         self.planning_mode = planning_mode
         self.error = error
         self.error_type = error_type
+        self.error_details = dict(error_details or {})
 
 
 def test_plan_to_dict_uses_plan_to_dict_when_available() -> None:
@@ -397,10 +399,14 @@ def test_record_run_context_persists_error_fields_when_agent_failed() -> None:
     fake = _FakeTraceLogger()
     result = _FakeAgentResult(
         plan=_FakePlan({"steps": []}),
-        status="validation_failed",
+        status="agent_failed",
         planning_mode="concrete",
-        error="planner produced invalid plan output: model response is not valid JSON",
-        error_type="DSLValidationError",
+        error=(
+            "planner model produced invalid output: model response is not valid JSON "
+            "(raw head: 'not json')"
+        ),
+        error_type="InvalidModelResponseError",
+        error_details={"stage": "planner"},
     )
 
     token = LOGGER_STACK.set(LOGGER_STACK.get() + [fake])
@@ -410,9 +416,10 @@ def test_record_run_context_persists_error_fields_when_agent_failed() -> None:
         LOGGER_STACK.reset(token)
 
     assert fake.context["plan"] == {"steps": []}
-    assert fake.context["spa_status"] == "validation_failed"
-    assert fake.context["spa_error_type"] == "DSLValidationError"
-    assert "invalid plan output" in fake.context["spa_error"]
+    assert fake.context["spa_status"] == "agent_failed"
+    assert fake.context["spa_error_type"] == "InvalidModelResponseError"
+    assert "planner model produced invalid" in fake.context["spa_error"]
+    assert fake.context["spa_error_details"] == {"stage": "planner"}
 
 
 def test_record_run_context_is_noop_without_tracelogger() -> None:

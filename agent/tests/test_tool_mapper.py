@@ -8,6 +8,37 @@ import pytest
 
 from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
 from agent.abstract_tools import ToolSet
+from agent.errors import NoMappingCandidatesError, NoSuccessfulToolMappingError
+
+
+def _tool_row(name: str) -> dict[str, Any]:
+    return {
+        "name": name,
+        "description": f"Description for {name}",
+        "input_schema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {"profile_text": {"type": "string"}},
+            "required": ["profile_text"],
+            "additionalProperties": False,
+        },
+    }
+
+
+def _concrete_tools_two() -> ToolSet:
+    return ToolSet.from_dict(
+        {
+            "tools": [
+                _tool_row("fetch_a"),
+                _tool_row("fetch_z"),
+            ]
+        }
+    )
 
 
 @dataclass
@@ -171,6 +202,29 @@ def test_tool_mapper_rejects_zero_norm_embeddings() -> None:
         )
 
 
+def test_tool_mapper_raises_typed_error_when_no_candidates_pass_threshold() -> None:
+    model = _QueuedModel(responses=[])
+    embedding_model = _FakeEmbeddingModel(vectors=[[1.0, 0.0], [0.0, 1.0]])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=embedding_model,
+        similarity_threshold=0.5,
+        max_candidates_per_abstract=1,
+    )
+    with pytest.raises(NoMappingCandidatesError) as excinfo:
+        mapper.generate(
+            query="unused",
+            abstract_tools=_abstract_tools(),
+            concrete_tools=_concrete_tools(),
+        )
+
+    assert excinfo.value.abstract_tool_name == "lookup_profile"
+    assert excinfo.value.similarity_threshold == pytest.approx(0.5)
+    assert excinfo.value.candidate_count == 0
+    assert excinfo.value.concrete_tool_count == 1
+    assert excinfo.value.to_dict()["similarity_threshold"] == pytest.approx(0.5)
+
+
 def test_tool_mapper_hard_fails_when_pairwise_mapping_fails() -> None:
     model = _QueuedModel(
         responses=[
@@ -192,9 +246,71 @@ def test_tool_mapper_hard_fails_when_pairwise_mapping_fails() -> None:
         similarity_threshold=0.0,
         max_candidates_per_abstract=1,
     )
-    with pytest.raises(ValueError, match="unable to map abstract tool"):
+    with pytest.raises(NoSuccessfulToolMappingError, match="unable to map abstract tool") as excinfo:
         mapper.generate(
             query="unused",
             abstract_tools=_abstract_tools(),
             concrete_tools=_concrete_tools(),
         )
+
+    assert excinfo.value.abstract_tool_name == "lookup_profile"
+    assert excinfo.value.candidate_count == 1
+    assert excinfo.value.candidate_errors == ["fetch_profile (sim=1.000): missing capability"]
+    assert excinfo.value.candidates[0]["status"] == "failure"
+
+
+def test_run_pairwise_llm_call_invalid_json_returns_failure_candidate() -> None:
+    model = _QueuedModel(responses=["not valid json {"])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=_FakeEmbeddingModel(vectors=[[1.0, 0.0], [1.0, 0.0]]),
+        similarity_threshold=0.0,
+    )
+    abstract_row = {"name": "lookup_profile"}
+    concrete_row = {"name": "fetch_profile"}
+    result = mapper._run_pairwise_llm_call(abstract_row, concrete_row, 0.85, temperature=0.0)
+    assert result.status == "failure"
+    assert result.abstract_tool == "lookup_profile"
+    assert result.concrete_tool == "fetch_profile"
+    assert result.similarity == pytest.approx(0.85)
+    assert "invalid" in result.error.lower()
+    assert "pairwise" in result.error.lower()
+
+
+def test_tool_mapper_recovers_after_invalid_json_on_first_candidate() -> None:
+    good = json.dumps(
+        {
+            "abstract_tool": "lookup_profile",
+            "concrete_tool": "fetch_z",
+            "status": "success",
+            "input_mapping": "def input_mapping(person_name):\n    return {'query': person_name}\n",
+            "output_mapping": "def output_mapping(result):\n    return {'full_name': result['profile_text']}\n",
+            "rationale": "match",
+        }
+    )
+    model = _QueuedModel(
+        responses=[
+            "this is not valid json",
+            good,
+        ]
+    )
+    # Abstract + fetch_a + fetch_z — identical vectors so both candidates tie at 1.0; name order tries fetch_a first.
+    embedding_model = _FakeEmbeddingModel(vectors=[[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=embedding_model,
+        similarity_threshold=0.0,
+        max_candidates_per_abstract=2,
+    )
+    mapping_set = mapper.generate(
+        query="unused",
+        abstract_tools=_abstract_tools(),
+        concrete_tools=_concrete_tools_two(),
+    )
+    assert mapping_set.mappings[0].concrete_tool == "fetch_z"
+    assert len(mapping_set.candidates) == 2
+    assert mapping_set.candidates[0].status == "failure"
+    assert mapping_set.candidates[0].concrete_tool == "fetch_a"
+    assert "invalid" in mapping_set.candidates[0].error.lower()
+    assert mapping_set.candidates[1].status == "success"
+    assert mapping_set.candidates[1].concrete_tool == "fetch_z"

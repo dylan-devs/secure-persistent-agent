@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import Any
 
 from agent.abstract_tools import ToolSet
+from agent.errors import InvalidModelResponseError
 from agent.generators import SupportsGenerate
 from agent.utils import parse_json_response
-from dsl.errors import DSLRuntimeError, DSLValidationError
 from dsl.parser import parse_plan
 from dsl.types import DSLPlan
 
@@ -63,11 +62,11 @@ class DSLPlanner:
         )
         try:
             parsed = parse_json_response(raw_response)
-            return parse_plan(parsed)
-        except DSLRuntimeError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - normalize planner failures
+        except ValueError as exc:
             snippet = (raw_response or "")[:200].replace("\n", " ")
-            raise DSLValidationError(
-                f"planner produced invalid plan output: {exc} (raw head: {snippet!r})"
+            raise InvalidModelResponseError(
+                f"planner model produced invalid output: {exc} (raw head: {snippet!r})",
+                stage="planner",
             ) from exc
+
+        return parse_plan(parsed)

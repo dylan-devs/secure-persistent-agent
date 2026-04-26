@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from agent.errors import InvalidModelResponseError
 from agent.generators import SupportsGenerate
 from agent.utils import parse_json_response
 
@@ -35,5 +36,12 @@ class AbstractToolGenerator:
             user_prompt=user_prompt,
             **kwargs,
         )
-        parsed = parse_json_response(raw_response)
-        return ToolSet.from_dict(parsed)
+        try:
+            parsed = parse_json_response(raw_response)
+            return ToolSet.from_dict(parsed)
+        except ValueError as exc:
+            snippet = (raw_response or "")[:200].replace("\n", " ")
+            raise InvalidModelResponseError(
+                f"abstract tool model produced invalid output: {exc} (raw head: {snippet!r})",
+                stage="abstract_tools",
+            ) from exc

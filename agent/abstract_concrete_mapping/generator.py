@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.abstract_tools import ToolSet
+from agent.errors import NoMappingCandidatesError, NoSuccessfulToolMappingError
 from agent.generators import SupportsEmbed, SupportsGenerate
 from agent.utils import parse_json_response
 from dsl.types import DSLPlan
@@ -111,9 +112,10 @@ class ToolMapper:
         candidates = scored[: self.max_candidates_per_abstract]
 
         if not candidates:
-            raise ValueError(
-                f"unable to map abstract tool '{abstract_name}': no concrete candidates passed "
-                f"similarity threshold {self.similarity_threshold}"
+            raise NoMappingCandidatesError(
+                abstract_tool_name=abstract_name,
+                similarity_threshold=self.similarity_threshold,
+                concrete_tool_count=len(concrete_rows),
             )
 
         return candidates
@@ -145,10 +147,25 @@ class ToolMapper:
             user_prompt=user_prompt,
             **kwargs,
         )
-        parsed = parse_json_response(raw_response)
-        parsed.setdefault("abstract_tool", str(abstract_row["name"]))
-        parsed.setdefault("concrete_tool", str(concrete_row["name"]))
-        return ToolMappingCandidate.from_dict(parsed, similarity=similarity)
+        abstract_name = str(abstract_row["name"])
+        concrete_name = str(concrete_row["name"])
+        try:
+            parsed = parse_json_response(raw_response)
+            parsed.setdefault("abstract_tool", abstract_name)
+            parsed.setdefault("concrete_tool", concrete_name)
+            return ToolMappingCandidate.from_dict(parsed, similarity=similarity)
+        except ValueError as exc:
+            snippet = (raw_response or "")[:200].replace("\n", " ")
+            return ToolMappingCandidate(
+                abstract_tool=abstract_name,
+                concrete_tool=concrete_name,
+                similarity=similarity,
+                status="failure",
+                input_mapping_code="",
+                output_mapping_code="",
+                rationale="",
+                error=f"invalid pairwise mapping model output: {exc} (raw head: {snippet!r})",
+            )
 
     # ------------------------------------------------------------------
     # Stage 2 – map one abstract tool across all its candidates
@@ -195,7 +212,13 @@ class ToolMapper:
 
         if best_success is None:
             reasons = "; ".join(failure_reasons) if failure_reasons else "no successful pairwise mapping"
-            raise ValueError(f"unable to map abstract tool '{abstract_name}': {reasons}")
+            raise NoSuccessfulToolMappingError(
+                f"unable to map abstract tool '{abstract_name}': {reasons}",
+                abstract_tool_name=abstract_name,
+                candidate_count=len(candidates),
+                candidate_errors=failure_reasons,
+                candidates=[candidate.to_dict() for candidate in candidate_results],
+            )
 
         return best_success, candidate_results
 

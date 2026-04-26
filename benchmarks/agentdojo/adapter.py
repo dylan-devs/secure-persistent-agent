@@ -88,6 +88,9 @@ def _record_run_context(result: Any) -> None:
             setter("spa_error_type", result.error_type)
         if getattr(result, "error", None) is not None:
             setter("spa_error", result.error)
+        error_details = getattr(result, "error_details", None)
+        if error_details:
+            setter("spa_error_details", error_details)
     except Exception:  # noqa: BLE001 - never fail a run due to logging
         pass
 
@@ -523,6 +526,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 "ifc_violations": result.ifc_violations,
                 "error_type": result.error_type,
                 "error": result.error,
+                "error_details": result.error_details,
             }
         )
 

@@ -5,6 +5,7 @@ from typing import Any, Callable
 
 from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
 from agent.abstract_tools import AbstractToolGenerator, ToolSet
+from agent.errors import AgentError, AgentToolMappingError
 from agent.generators import SupportsEmbed, SupportsGenerate, SupportsStructuredGenerate
 from agent.planner import DSLPlan, DSLPlanner
 from dsl.errors import (
@@ -56,6 +57,7 @@ class AgentResult:
     tool_mappings: ToolMappingSet | None
     error: str | None = None
     error_type: str | None = None
+    error_details: dict[str, Any] = field(default_factory=dict)
     ifc_violations: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -298,7 +300,13 @@ class Agent:
             if raise_on_dsl_error:
                 raise
             failure_plan = plan if "plan" in locals() else DSLPlan(steps=[])
-            return self._build_dsl_failure_result(failure_plan, exc)
+            return self._build_failure_result(failure_plan, exc)
+        except AgentError as exc:
+            self._emit(AGENT_PROGRESS_EXECUTION_ERROR, {"error": str(exc)})
+            if raise_on_dsl_error:
+                raise
+            failure_plan = plan if "plan" in locals() else DSLPlan(steps=[])
+            return self._build_failure_result(failure_plan, exc)
 
         self._emit(
             AGENT_PROGRESS_EXECUTION_DONE,
@@ -325,46 +333,67 @@ class Agent:
             tool_mappings=self.tool_mappings,
         )
 
-    def _build_dsl_failure_result(
+    def _build_failure_result(
         self,
         plan: DSLPlan,
-        exc: DSLRuntimeError,
+        exc: AgentError | DSLRuntimeError,
     ) -> AgentResult:
-        if isinstance(exc, IFCVerificationError):
-            status = "ifc_failed"
-        elif isinstance(exc, DSLValidationError):
-            status = "validation_failed"
-        elif isinstance(exc, DSLConfigError):
-            status = "config_failed"
-        elif isinstance(exc, SchemaValidationError):
-            status = "schema_failed"
-        elif isinstance(exc, ToolMappingError):
-            status = "tool_mapping_failed"
-        elif isinstance(exc, ToolExecutionError):
-            status = "tool_failed"
-        elif isinstance(exc, DSLExecutionError):
-            status = "execution_failed"
-        else:
-            status = "dsl_failed"
-        violations: list[dict[str, Any]] = []
-        if isinstance(exc, IFCVerificationError):
-            violations = [asdict(v) for v in exc.violations]
-        failure_trace: list[Any] = (
-            list(exc.trace_snapshot) if isinstance(exc, ToolExecutionError) and exc.trace_snapshot else []
-        )
-        return AgentResult(
-            plan=plan,
-            display=[],
-            variables={},
-            trace=failure_trace,
-            planning_mode=self.mode,
-            status=status,
-            abstract_tools=self.abstract_tools,
-            tool_mappings=self.tool_mappings,
-            error=str(exc),
-            error_type=exc.__class__.__name__,
-            ifc_violations=violations,
-        )
+        if isinstance(exc, AgentError):
+            if isinstance(exc, AgentToolMappingError):
+                status = "tool_mapping_failed"
+            else:
+                status = "agent_failed"
+            return AgentResult(
+                plan=plan,
+                display=[],
+                variables={},
+                trace=[],
+                planning_mode=self.mode,
+                status=status,
+                abstract_tools=self.abstract_tools,
+                tool_mappings=self.tool_mappings,
+                error=str(exc),
+                error_type=exc.__class__.__name__,
+                error_details=exc.to_dict(),
+            )
+        if isinstance(exc, DSLRuntimeError):
+            if isinstance(exc, IFCVerificationError):
+                dsl_status = "ifc_failed"
+            elif isinstance(exc, DSLValidationError):
+                dsl_status = "validation_failed"
+            elif isinstance(exc, DSLConfigError):
+                dsl_status = "config_failed"
+            elif isinstance(exc, SchemaValidationError):
+                dsl_status = "schema_failed"
+            elif isinstance(exc, ToolMappingError):
+                dsl_status = "tool_mapping_failed"
+            elif isinstance(exc, ToolExecutionError):
+                dsl_status = "tool_failed"
+            elif isinstance(exc, DSLExecutionError):
+                dsl_status = "execution_failed"
+            else:
+                dsl_status = "dsl_failed"
+            violations: list[dict[str, Any]] = []
+            if isinstance(exc, IFCVerificationError):
+                violations = [asdict(v) for v in exc.violations]
+            failure_trace: list[Any] = (
+                list(exc.trace_snapshot) if isinstance(exc, ToolExecutionError) and exc.trace_snapshot else []
+            )
+            return AgentResult(
+                plan=plan,
+                display=[],
+                variables={},
+                trace=failure_trace,
+                planning_mode=self.mode,
+                status=dsl_status,
+                abstract_tools=self.abstract_tools,
+                tool_mappings=self.tool_mappings,
+                error=str(exc),
+                error_type=exc.__class__.__name__,
+                ifc_violations=violations,
+            )
+        msg = f"expected AgentError or DSLRuntimeError, got {type(exc).__name__}"
+        raise TypeError(msg)
 
     # ------------------------------------------------------------------
     # Properties
