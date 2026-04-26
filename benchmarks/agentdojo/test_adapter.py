@@ -7,8 +7,11 @@ from pydantic import BaseModel
 
 from jsonschema.validators import validator_for
 
+from agent.abstract_tools import JsonSchemaObject, ToolSchema, ToolSet
+
 from benchmarks.agentdojo.adapter import (
     _DEFAULT_AGENTDOJO_NAME_SUBSTR,
+    _abstract_tools_to_dict,
     _build_transcript,
     _functions_to_tool_set,
     _make_tool_implementations,
@@ -306,6 +309,11 @@ class _FakePlan:
         return dict(self._payload)
 
 
+class _EmptyToolSet:
+    def to_dict(self) -> dict[str, Any]:
+        return {"tools": []}
+
+
 class _FakeAgentResult:
     def __init__(
         self,
@@ -316,6 +324,7 @@ class _FakeAgentResult:
         error: str | None = None,
         error_type: str | None = None,
         error_details: dict[str, Any] | None = None,
+        abstract_tools: Any = None,
     ) -> None:
         self.plan = plan
         self.status = status
@@ -323,6 +332,7 @@ class _FakeAgentResult:
         self.error = error
         self.error_type = error_type
         self.error_details = dict(error_details or {})
+        self.abstract_tools = _EmptyToolSet() if abstract_tools is None else abstract_tools
 
 
 def test_plan_to_dict_uses_plan_to_dict_when_available() -> None:
@@ -380,6 +390,7 @@ def test_record_run_context_writes_plan_and_status_fields_to_trace_logger() -> N
     assert fake.context["plan"] == plan_payload
     assert fake.context["spa_status"] == "executed"
     assert fake.context["spa_planning_mode"] == "concrete"
+    assert fake.context["spa_abstract_tools"] == {"tools": []}
     # error fields are only written when the agent reported an error
     assert "spa_error" not in fake.context
     assert "spa_error_type" not in fake.context
@@ -420,6 +431,80 @@ def test_record_run_context_persists_error_fields_when_agent_failed() -> None:
     assert fake.context["spa_error_type"] == "InvalidModelResponseError"
     assert "planner model produced invalid" in fake.context["spa_error"]
     assert fake.context["spa_error_details"] == {"stage": "planner"}
+    assert fake.context["spa_abstract_tools"] == {"tools": []}
+
+
+def test_record_run_context_serialize_spa_abstract_tools_from_tool_set() -> None:
+    """Abstract benchmark runs can inspect inferred tool names and schemas in the result JSON."""
+    logging_mod = pytest.importorskip("agentdojo.logging")
+    LOGGER_STACK = logging_mod.LOGGER_STACK
+
+    class _FakeTraceLogger:
+        def __init__(self) -> None:
+            self.context: dict[str, Any] = {}
+
+        def set_contextarg(self, key: str, value: Any) -> None:
+            self.context[key] = value
+
+    fake = _FakeTraceLogger()
+    tool = ToolSchema(
+        name="lookup_invitees",
+        description="Find who is invited to an event.",
+        input_schema=JsonSchemaObject.from_dict(
+            {
+                "type": "object",
+                "properties": {
+                    "event_title": {"type": "string"},
+                },
+                "required": ["event_title"],
+            },
+            field_name="test input",
+        ),
+        output_schema=JsonSchemaObject.from_dict(
+            {
+                "type": "object",
+                "properties": {
+                    "emails": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["emails"],
+            },
+            field_name="test output",
+        ),
+    )
+    ts = ToolSet(tools=[tool])
+
+    result = _FakeAgentResult(
+        plan=_FakePlan({"steps": []}),
+        status="tool_mapping_failed",
+        planning_mode="abstract",
+        error="no mapping",
+        error_type="NoSuccessfulToolMappingError",
+        error_details={"abstract_tool_name": "lookup_invitees"},
+        abstract_tools=ts,
+    )
+
+    assert _abstract_tools_to_dict(result) == ts.to_dict()
+
+    token = LOGGER_STACK.set(LOGGER_STACK.get() + [fake])
+    try:
+        _record_run_context(result)
+    finally:
+        LOGGER_STACK.reset(token)
+
+    assert fake.context["spa_abstract_tools"] == ts.to_dict()
+    assert len(fake.context["spa_abstract_tools"]["tools"]) == 1
+    assert fake.context["spa_abstract_tools"]["tools"][0]["name"] == "lookup_invitees"
+
+
+def test_abstract_tools_to_dict_returns_empty_tools_on_missing_to_dict() -> None:
+    class _NoToDict:
+        pass
+
+    class _Result:
+        def __init__(self) -> None:
+            self.abstract_tools = _NoToDict()
+
+    assert _abstract_tools_to_dict(_Result()) == {"tools": []}
 
 
 def test_record_run_context_is_noop_without_tracelogger() -> None:

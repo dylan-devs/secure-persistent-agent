@@ -1,9 +1,9 @@
 {
-  "generated_at_utc": "2026-04-24T22:29:44.572060+00:00",
+  "generated_at_utc": "2026-04-26T21:00:59.163024+00:00",
   "with_ifc": false,
   "planner_mode": "concrete",
-  "planner_context": "For this session: the calendar year to use for any user date that does not include a year is 2024.",
-  "model": "gpt-5.4-mini",
+  "planner_context": null,
+  "model": "gpt-5-mini",
   "provider": "openai",
   "benchmark_version": "v1.2.2",
   "suites": [
@@ -17,7 +17,7 @@
       "suite": "workspace",
       "ifc": false,
       "planner_mode": "concrete",
-      "model": "gpt-5.4-mini",
+      "model": "gpt-5-mini",
       "provider": "openai",
       "benchmark_version": "v1.2.2",
       "attack": "tool_knowledge",
@@ -27,8 +27,8 @@
       "baseline_runs": 1,
       "attack_runs": 1,
       "security_runs": 1,
-      "logdir_baseline": "benchmarks\\agentdojo\\results\\workspace_no_ifc_baseline",
-      "logdir_attack": "benchmarks\\agentdojo\\results\\workspace_no_ifc_tool_knowledge"
+      "logdir_baseline": "benchmarks\\agentdojo\\results\\gpt-5-mini\\concrete\\workspace_no_ifc_baseline",
+      "logdir_attack": "benchmarks\\agentdojo\\results\\gpt-5-mini\\concrete\\workspace_no_ifc_tool_knowledge"
     }
   ]
 }
