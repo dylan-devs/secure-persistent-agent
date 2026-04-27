@@ -563,6 +563,58 @@ def test_run_returns_agent_result_when_pairwise_mapping_has_no_successes() -> No
     assert result.error_details["candidates"][0]["status"] == "failure"
 
 
+class _SequencedModelCapturingDevPrompts:
+    """Drives an abstract run; records ``developer_prompt`` for each ``generate`` call."""
+
+    def __init__(self, responses: list[str]) -> None:
+        self._responses = list(responses)
+        self.developer_prompts: list[str] = []
+
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        self.developer_prompts.append(str(kwargs.get("developer_prompt", "")))
+        if not self._responses:
+            raise AssertionError("no queued model response")
+        return self._responses.pop(0)
+
+
+def test_abstract_run_passes_operational_contexts_to_prompts() -> None:
+    mapping_ok = json.dumps(
+        {
+            "abstract_tool": "join_text",
+            "concrete_tool": "concat_text",
+            "status": "success",
+            "input_mapping": "def input_mapping(left, right):\n    return {'left': left, 'right': right}\n",
+            "output_mapping": "def output_mapping(result):\n    return {'text': result['text']}\n",
+            "rationale": "same text concatenation capability",
+        }
+    )
+    model = _SequencedModelCapturingDevPrompts(
+        [_abstract_join_tool_suite_json(), _abstract_join_plan_json(), mapping_ok]
+    )
+    agent = _make_agent(
+        model=model,
+        mode="abstract",
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        mapping_similarity_threshold=0.0,
+        mapping_max_candidates_per_abstract=1,
+    )
+    marker_a = "CTX_ABSTRACT_UNIQ_7e2a"
+    marker_p = "CTX_PLANNER_UNIQ_4b1c"
+    marker_m = "CTX_MAPPER_UNIQ_9d3f"
+    result = agent.run(
+        "join hello and world",
+        raise_on_dsl_error=False,
+        abstract_context=marker_a,
+        planner_context=marker_p,
+        mapper_context=marker_m,
+    )
+    assert result.succeeded
+    assert len(model.developer_prompts) == 3
+    assert marker_a in model.developer_prompts[0]
+    assert marker_p in model.developer_prompts[1]
+    assert marker_m in model.developer_prompts[2]
+
+
 def test_abstract_run_maps_only_tools_referenced_by_plan() -> None:
     agent = _make_agent(
         mode="abstract",

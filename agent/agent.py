@@ -288,14 +288,14 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
         plan = self._planner.generate(
             query=query,
             tools=self.concrete_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             planner_context=planner_context,
-            **kwargs,
+            **llm_kwargs,
         )
         self._latest_plan = plan
         self._emit(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": plan.to_dict()})
@@ -306,9 +306,13 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
-        self.abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        self.abstract_tools = self._abstract_tool_generator.generate(
+            query, abstract_context=abstract_context, **llm_kwargs
+        )
         self._emit(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": self.abstract_tools.to_dict()})
 
         plan = self._planner.generate(
@@ -316,19 +320,18 @@ class Agent:
             tools=self.abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             planner_context=planner_context,
-            **kwargs,
+            **llm_kwargs,
         )
         self._latest_plan = plan
         self._emit(AGENT_PROGRESS_DSL_PLAN, {"plan": plan.to_dict()})
 
         planned_tool_names = collect_tool_step_names(plan)
         self.tool_mappings = self._tool_mapper.generate(
-            query=query,
             abstract_tools=self.abstract_tools,
             concrete_tools=self.concrete_tools,
             abstract_tool_names=planned_tool_names,
-            plan=plan,
-            **kwargs,
+            mapper_context=mapper_context,
+            **llm_kwargs,
         )
         self._emit(AGENT_PROGRESS_TOOL_MAPPINGS, {"tool_mappings": self.tool_mappings.to_dict()})
         return plan
@@ -338,11 +341,19 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
         if self.mode == "abstract":
-            return self._plan_abstract(query, planner_context=planner_context, **kwargs)
-        return self._plan_concrete(query, planner_context=planner_context, **kwargs)
+            return self._plan_abstract(
+                query,
+                planner_context=planner_context,
+                abstract_context=abstract_context,
+                mapper_context=mapper_context,
+                **llm_kwargs,
+            )
+        return self._plan_concrete(query, planner_context=planner_context, **llm_kwargs)
 
     # ------------------------------------------------------------------
     # Execution
@@ -354,7 +365,9 @@ class Agent:
         *,
         raise_on_dsl_error: bool = False,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> AgentResult:
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
@@ -362,7 +375,13 @@ class Agent:
         )
         self._latest_plan = None
         try:
-            plan = self.plan(query, planner_context=planner_context, **kwargs)
+            plan = self.plan(
+                query,
+                planner_context=planner_context,
+                abstract_context=abstract_context,
+                mapper_context=mapper_context,
+                **llm_kwargs,
+            )
 
             self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
 

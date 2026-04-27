@@ -53,6 +53,27 @@ class _QueuedModel:
 
 
 @dataclass
+class _CaptureDeveloperPrompt:
+    """Records ``developer_prompt`` from the last ``model.generate`` call."""
+
+    last_developer: str = ""
+
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        self.last_developer = str(kwargs.get("developer_prompt", prompt))
+        return json.dumps(
+            {
+                "abstract_tool": "lookup_profile",
+                "concrete_tool": "fetch_profile",
+                "status": "failure",
+                "rationale": "",
+                "error": "stop",
+                "input_mapping": "",
+                "output_mapping": "",
+            }
+        )
+
+
+@dataclass
 class _FakeEmbeddingModel:
     vectors: list[list[float]] = field(default_factory=list)
 
@@ -136,7 +157,6 @@ def test_tool_mapper_pairwise_success_and_runtime_registry() -> None:
         max_candidates_per_abstract=1,
     )
     mapping_set = mapper.generate(
-        query="unused for pairwise mapper",
         abstract_tools=_abstract_tools(),
         concrete_tools=_concrete_tools(),
     )
@@ -216,7 +236,6 @@ def test_tool_mapper_generate_can_limit_to_requested_abstract_tools() -> None:
     )
 
     mapping_set = mapper.generate(
-        query="unused",
         abstract_tools=abstract_tools,
         concrete_tools=_concrete_tools_two(),
         abstract_tool_names={"use_me"},
@@ -233,7 +252,6 @@ def test_tool_mapper_rejects_abstract_name_not_in_palette() -> None:
     )
     with pytest.raises(AgentToolMappingError) as excinfo:
         mapper.generate(
-            query="unused",
             abstract_tools=_abstract_tools(),
             concrete_tools=_concrete_tools(),
             abstract_tool_names={"not_in_palette"},
@@ -247,7 +265,6 @@ def test_tool_mapper_empty_name_set_maps_nothing() -> None:
         model=_QueuedModel(responses=[]),
         embedding_model=_FakeEmbeddingModel(vectors=[]),
     ).generate(
-        query="unused",
         abstract_tools=_abstract_tools(),
         concrete_tools=_concrete_tools(),
         abstract_tool_names=set(),
@@ -279,7 +296,6 @@ def test_tool_mapping_set_roundtrip_preserves_similarity() -> None:
         max_candidates_per_abstract=1,
     )
     original = mapper.generate(
-        query="unused",
         abstract_tools=_abstract_tools(),
         concrete_tools=_concrete_tools(),
     )
@@ -302,7 +318,6 @@ def test_tool_mapper_rejects_zero_norm_embeddings() -> None:
     )
     with pytest.raises(ValueError, match="zero-norm vector"):
         mapper.generate(
-            query="unused",
             abstract_tools=_abstract_tools(),
             concrete_tools=_concrete_tools(),
         )
@@ -319,7 +334,6 @@ def test_tool_mapper_raises_typed_error_when_no_candidates_pass_threshold() -> N
     )
     with pytest.raises(NoMappingCandidatesError) as excinfo:
         mapper.generate(
-            query="unused",
             abstract_tools=_abstract_tools(),
             concrete_tools=_concrete_tools(),
         )
@@ -354,7 +368,6 @@ def test_tool_mapper_hard_fails_when_pairwise_mapping_fails() -> None:
     )
     with pytest.raises(NoSuccessfulToolMappingError, match="unable to map abstract tool") as excinfo:
         mapper.generate(
-            query="unused",
             abstract_tools=_abstract_tools(),
             concrete_tools=_concrete_tools(),
         )
@@ -383,6 +396,21 @@ def test_run_pairwise_llm_call_invalid_json_returns_failure_candidate() -> None:
     assert "pairwise" in result.error.lower()
 
 
+def test_run_pairwise_llm_call_includes_mapper_context_in_developer_prompt() -> None:
+    model = _CaptureDeveloperPrompt()
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=_FakeEmbeddingModel(vectors=[[1.0, 0.0], [1.0, 0.0]]),
+    )
+    abstract_row = _abstract_tools().to_dict()["tools"][0]
+    concrete_row = _concrete_tools().to_dict()["tools"][0]
+    ctx = "Tools and data are confined to the EU region for this run."
+    mapper._run_pairwise_llm_call(
+        abstract_row, concrete_row, 0.5, mapper_context=ctx
+    )
+    assert ctx in model.last_developer
+
+
 def test_tool_mapper_recovers_after_invalid_json_on_first_candidate() -> None:
     good = json.dumps(
         {
@@ -409,7 +437,6 @@ def test_tool_mapper_recovers_after_invalid_json_on_first_candidate() -> None:
         max_candidates_per_abstract=2,
     )
     mapping_set = mapper.generate(
-        query="unused",
         abstract_tools=_abstract_tools(),
         concrete_tools=_concrete_tools_two(),
     )

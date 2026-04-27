@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import inspect
-import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
@@ -10,6 +9,7 @@ from jsonschema import exceptions as jsonschema_exceptions
 from jsonschema import validators as jsonschema_validators
 
 from .attr_path import parse_attr_path
+from .mapping_sandbox import get_mapping_exec_globals
 from .errors import (
     AbstractToolInputSchemaError,
     AbstractToolOutputSchemaError,
@@ -164,13 +164,8 @@ class PlanExecutor:
 
     def _compile_mapping_func(self, code: str, func_name: str) -> Any:
         namespace: dict[str, Any] = {}
-        safe_globals = {
-            "__builtins__": {"int": int, "float": float, "str": str, "bool": bool, "len": len}, 
-            "re": re, 
-            "isinstance": isinstance,
-            "dict": dict,
-            "list": list,
-        }
+        # See dsl.mapping_sandbox for the whitelisted set (also mirrored in the tool-mapper prompt).
+        safe_globals = {**get_mapping_exec_globals()}
         try:
             exec(code, safe_globals, namespace)
         except Exception as exc:  # noqa: BLE001

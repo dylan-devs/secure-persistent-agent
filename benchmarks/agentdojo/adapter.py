@@ -461,6 +461,9 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     planner_mode: str = "concrete"
     # Appended to the developer-side planner prompt (e.g. assumed calendar year for benchmark simulators).
     planner_context: str | None = None
+    # In abstract mode: extra text for abstract tool synthesis and for pairwise abstract-to-concrete mapping.
+    abstract_context: str | None = None
+    mapper_context: str | None = None
     ifc_config_path: str | None = None
     qllm_model_name: str | None = None
     qllm_provider: str = "openai"
@@ -534,6 +537,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 query,
                 raise_on_dsl_error=False,
                 planner_context=self.planner_context,
+                abstract_context=self.abstract_context,
+                mapper_context=self.mapper_context,
                 **model_kwargs,
             )
         finally:

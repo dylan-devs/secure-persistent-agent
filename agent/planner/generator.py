@@ -46,8 +46,9 @@ class DSLPlanner:
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
         planner_context: str | None = None,
-        **kwargs: Any,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
+        """``llm_kwargs`` are passed through to the underlying ``model.generate`` (e.g. max_tokens, temperature)."""
         developer_prompt, user_prompt = self._build_prompts(
             query,
             tools,
@@ -58,7 +59,7 @@ class DSLPlanner:
             developer_prompt,
             developer_prompt=developer_prompt,
             user_prompt=user_prompt,
-            **kwargs,
+            **llm_kwargs,
         )
         try:
             parsed = parse_json_response(raw_response)

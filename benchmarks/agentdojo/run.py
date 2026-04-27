@@ -104,6 +104,19 @@ def build_parser() -> argparse.ArgumentParser:
             "or simulator conventions for AgentDojo workspace data)."
         ),
     )
+    parser.add_argument(
+        "--abstract-context",
+        default=None,
+        help=(
+            "In abstract mode: optional text appended to the abstract-tool generation prompt "
+            "(e.g. simulator or deployment assumptions)."
+        ),
+    )
+    parser.add_argument(
+        "--mapper-context",
+        default=None,
+        help="In abstract mode: optional text for abstract-to-concrete pairwise mapping prompts.",
+    )
 
     ifc_group = parser.add_mutually_exclusive_group(required=True)
     ifc_group.add_argument("--with-ifc", action="store_true", help="Run benchmark with IFC enabled.")
@@ -234,6 +247,8 @@ def _make_pipeline(
         provider=args.provider,
         planner_mode=args.planner_mode,
         planner_context=args.planner_context,
+        abstract_context=args.abstract_context,
+        mapper_context=args.mapper_context,
         ifc_config_path=_suite_ifc_path(ifc_config_dir, suite_name, args.with_ifc),
         qllm_model_name=args.qllm_model,
         qllm_provider=args.qllm_provider,
@@ -394,6 +409,8 @@ def main() -> int:
         "with_ifc": bool(args.with_ifc),
         "planner_mode": args.planner_mode,
         "planner_context": args.planner_context,
+        "abstract_context": args.abstract_context,
+        "mapper_context": args.mapper_context,
         "model": args.model,
         "provider": args.provider,
         "benchmark_version": args.benchmark_version,

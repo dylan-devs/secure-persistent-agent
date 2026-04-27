@@ -7,7 +7,7 @@ Create a reusable abstract tool suite that will be used by an LLM agent to compl
 
 ## Task:
 - Infer the kind of environment the query belongs to, such as calendar, email, files, workspace, database, travel, banking, or a small mix of those domains.
-- Create a coherent palette of reusable, composable tools for that environment. The downstream planner will choose which tools from this suite to use for the current query.
+- Create a coherent tool suite of reusable, composable tools for that environment. The downstream planner will choose which tools from this suite to use for the current query.
 - Prefer stable domain capabilities over one-off tools that encode the exact execution plan.
 - Do not create tools for work an LLM can perform itself. Natural-language reasoning, summarization, filtering already-loaded data, and parsing unstructured text into structured data are provided by the LLM.
 - Keep the suite compact: include the domain tools likely needed to navigate the environment, but avoid redundant tools and cap the output at 8 tools unless the query clearly requires more.
@@ -60,5 +60,20 @@ If the query can be completed without any external environment access then the o
   "tools": []
 }}
 
+"""
+
+
+def abstract_tool_prompt(abstract_context: str | None = None) -> str:
+    """Build the developer/system prompt for abstract tool generation."""
+    if not (abstract_context and abstract_context.strip()):
+        return ABSTRACT_TOOL_PROMPT
+    return f"""{ABSTRACT_TOOL_PROMPT}
+
+---
+
+## Additional System Context
+The following context clarifies the operational environment of the agent. Use this context to shape the types of tools generated. If the context mentions specific tools, you might want to generate them.
+
+{abstract_context.strip()}
 """
 
