@@ -91,8 +91,8 @@ class Agent:
     embedding_model: SupportsEmbed | None = None
     ifc_config_path: str | None = None
     mode: str = "concrete"
-    mapping_similarity_threshold: float = 0.45
-    mapping_max_candidates_per_abstract: int = 6
+    mapping_similarity_threshold: float = 0.6
+    mapping_max_candidates_per_abstract: int = 3
     on_progress: Callable[[str, dict[str, Any]], None] | None = None
 
     # Populated during abstract planning; exposed so callers can inspect results.

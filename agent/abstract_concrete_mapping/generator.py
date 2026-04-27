@@ -32,8 +32,8 @@ class ToolMapper:
 
     model: SupportsGenerate
     embedding_model: SupportsEmbed
-    similarity_threshold: float = 0.45
-    max_candidates_per_abstract: int = 6
+    similarity_threshold: float = 0.6
+    max_candidates_per_abstract: int = 3
     max_tool_text_chars: int = 1200
 
     # ------------------------------------------------------------------

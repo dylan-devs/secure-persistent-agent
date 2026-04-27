@@ -6,7 +6,7 @@ from typing import Any
 
 def tool_mapper_prompt(abstract_tool: dict[str, Any]) -> str:
     TOOL_MAPPER_PROMPT = f"""## Role: 
-You are a secure pairwise abstract-to-concrete tool mapper.
+You are a pairwise abstract-to-concrete tool mapper.
 
 ## Task:
 Decide if the concrete tool (provided in the user message) can implement the abstract tool. If yes, emit executable mapping functions.

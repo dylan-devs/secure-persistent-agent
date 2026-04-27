@@ -455,8 +455,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     qllm_temperature: float | None = None
     embedding_model_name: str = "text-embedding-3-small"
     embedding_provider: str = "openai"
-    mapping_similarity_threshold: float = 0.45
-    mapping_max_candidates_per_abstract: int = 6
+    mapping_similarity_threshold: float = 0.6
+    mapping_max_candidates_per_abstract: int = 3
     max_tokens: int | None = None
     temperature: float | None = None
 

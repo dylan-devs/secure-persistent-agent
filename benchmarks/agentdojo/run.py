@@ -61,13 +61,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mapping-similarity-threshold",
         type=float,
-        default=0.45,
+        default=0.6,
         help="Embedding similarity cutoff for abstract-to-concrete tool candidates.",
     )
     parser.add_argument(
         "--mapping-max-candidates-per-abstract",
         type=int,
-        default=6,
+        default=3,
         help="Maximum concrete candidates to ask the pairwise mapper about per abstract tool.",
     )
     parser.add_argument("--qllm-model", default=None, help="Optional q-llm model name for structured steps.")

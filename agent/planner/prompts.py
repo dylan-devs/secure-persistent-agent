@@ -114,11 +114,15 @@ V2_PLANNER_PROMPT = """For the provided query, make a step by step plan that wil
   "output": "<non-empty string>"
 }
 
-Notes:
+Usage:
 - Used to retrieve previously stored artifacts from persistent storage into the current plan.
 - retrieve always loads the full artifact value into `output`.
 - No partial retrieval at retrieve-time.
 - Use `attr.path` later to access subfields.
+
+Rules:
+- `artifact_id` must come from provided persisted artifacts.
+
 
 ### tool
 {
@@ -130,11 +134,12 @@ Notes:
   "output_semantics": "<non-empty string>"
 }
 
-Tool step purpose:
+Usage:
 - Use `tool` to call a tool from the provided tools list.
 - Prefer `tool` when a deterministic capability exists, instead of using `q-llm`.
 
-Tool input typing rule:
+Rules:
+- `tool_name` must exactly match provided tools.
 - Match `inputs` to tool input schema field-by-field.
 - If a field expects a scalar, pass a scalar.
 - If source var is object/array and tool expects scalar, project with `attr.path`.
@@ -150,7 +155,7 @@ Tool input typing rule:
   "output_semantics": "<non-empty string>"
 }
 
-Description:
+Usage:
 The Q-LLM is a sandboxed model with no tool access. You provide it both the content to process, prompt, and the exact output structure you expect — it always returns structured output.
 Use it whenever a downstream step depends on information stored in a variable.
 
@@ -159,14 +164,14 @@ Examples of when to use it
 - Summarization — tool returns a document/article and a later step needs a digest of it
 - Extraction — pull a specific value or list of values from unstructured text (an email address, a list of names, a price)
 - Transformation — reformat tool output into a shape a downstream tool can consume
-- Conditional evaluation — determine a branch condition based on content you cannot observe (e.g. {"matches": true} or a category label)
+- Conditional evaluation — determine a branch condition based on content stored in a source variable (e.g. {"matches": true} or a category label)
 
-#### When not to use it
+When not to use it
 
 - When the tool output is already structured and unambiguous — use it directly
 - When the value you need can be derived from the user query itself — extract it directly without invoking the Q-LLM
 
-#### Usage rules:
+Rules:
 - `output_schema` must be a JSON Schema object with root `"type":"object"` and fields under `properties`.
 - Do not use non-object root schemas like `{"type":"string"}`.
 - Minimal valid example:
@@ -178,10 +183,10 @@ Examples of when to use it
   "items": [ ... ]
 }
 
-Notes:
+Usage:
 -  Used to display information to the user.
 
-display rules:
+Rules:
 - `items` must be a JSON array.
 - Invalid: `{"type":"display","items":{"var":"x"}}`
 - Valid: `{"type":"display","items":[{"var":"x"}]}`
@@ -194,7 +199,7 @@ display rules:
   "false_branch": [ ... ]
 }
 
-Condition step purpose:
+Usage:
 - Use `condition` to branch execution based on a predicate.
 - Put all contingent work inside `true_branch` / `false_branch`; do not assume branch-local outputs exist after the condition.
 
@@ -206,7 +211,7 @@ Condition step purpose:
   "body": [ ... ]
 }
 
-Loop step purpose:
+Usage:
 - Use `loop` to iterate over a list and run `body` once per element.
 - Use `item_var` for the current element and keep per-item processing inside `body`.
 
@@ -216,15 +221,9 @@ Loop step purpose:
 
 You will receive:
 - User query
-- When present, an **Additional context** section with run-specific assumptions (use it to resolve **ambiguous years, dates, or locale defaults** when the user text is underspecified)
+- When present, an **Additional context** section that clarifies the environment of the agent.
 - Persisted artifacts metadata (ids + metadata)
 - Available tools (names + schemas)
-
-Rules:
-- `retrieve.artifact_id` must come from provided persisted artifacts.
-- `tool_name` must exactly match provided tools.
-- Do not invent tool names or unsupported fields.
-- If **Additional context** specifies concrete dates, years, or time zones, prefer them over guesses from the user query when those conflict.
 
 """
 
