@@ -6,8 +6,9 @@ from typing import Any
 
 import pytest
 
-from agent import Agent, AgentResult
+from agent import Agent, AgentResult, NoMappingCandidatesError, NoSuccessfulToolMappingError
 from agent.abstract_tools import ToolSet
+from agent.errors import InvalidModelResponseError
 from agent.generators import LocalLLM
 from dsl.errors import (
     ConcreteToolInputSchemaError,
@@ -30,6 +31,17 @@ class _FakeEmbeddingModel:
     def embed(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
         del kwargs
         return [[1.0, 0.0] for _ in texts]
+
+
+class _StaticEmbeddingModel:
+    def __init__(self, vectors: list[list[float]]) -> None:
+        self._vectors = vectors
+
+    def embed(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+        del kwargs
+        if len(texts) != len(self._vectors):
+            raise AssertionError("unexpected number of texts for embedding")
+        return self._vectors
 
 
 def _load_concrete_tools() -> ToolSet:
@@ -87,7 +99,7 @@ def test_agent_abstract_mode_requires_embedding_model() -> None:
 
 def test_agent_plan_raises_on_invalid_model_output() -> None:
     agent = _make_agent()
-    with pytest.raises(DSLValidationError, match="planner produced invalid plan output"):
+    with pytest.raises(InvalidModelResponseError, match="planner model produced invalid output"):
         agent.plan("turn hello world into uppercase")
 
 
@@ -296,7 +308,7 @@ def test_run_returns_agent_result_on_success(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Planner failure paths -> AgentResult(status="validation_failed")
+# Planner failure paths: bad JSON -> agent_failed; invalid plan shape -> validation_failed
 # ---------------------------------------------------------------------------
 
 
@@ -311,16 +323,134 @@ class _StaticRawResponseModel:
         return self._raw
 
 
+class _QueuedRawResponseModel:
+    def __init__(self, responses: list[str]) -> None:
+        self._responses = responses
+
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        del prompt, kwargs
+        if not self._responses:
+            raise AssertionError("unexpected model call")
+        return self._responses.pop(0)
+
+
+def _abstract_lookup_tool_json() -> str:
+    return json.dumps(
+        {
+            "tools": [
+                {
+                    "name": "lookup_profile",
+                    "description": "Lookup user profile summary",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"person_name": {"type": "string"}},
+                        "required": ["person_name"],
+                        "additionalProperties": False,
+                    },
+                    "output_schema": {
+                        "type": "object",
+                        "properties": {"full_name": {"type": "string"}},
+                        "required": ["full_name"],
+                        "additionalProperties": False,
+                    },
+                }
+            ]
+        }
+    )
+
+
+def _abstract_lookup_plan_json() -> str:
+    return json.dumps(
+        {
+            "steps": [
+                {
+                    "type": "tool",
+                    "step_id": "lookup",
+                    "tool_name": "lookup_profile",
+                    "inputs": {"person_name": "Ada"},
+                    "output": "profile",
+                    "intent": "lookup profile",
+                    "output_semantics": "profile details",
+                }
+            ]
+        }
+    )
+
+
+def _abstract_join_tool_suite_json() -> str:
+    return json.dumps(
+        {
+            "tools": [
+                {
+                    "name": "join_text",
+                    "description": "Join two pieces of text.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "left": {"type": "string"},
+                            "right": {"type": "string"},
+                        },
+                        "required": ["left", "right"],
+                        "additionalProperties": False,
+                    },
+                    "output_schema": {
+                        "type": "object",
+                        "properties": {"text": {"type": "string"}},
+                        "required": ["text"],
+                        "additionalProperties": False,
+                    },
+                },
+                {
+                    "name": "unused_environment_tool",
+                    "description": "A reusable tool that is not needed by this plan.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"query": {"type": "string"}},
+                        "required": ["query"],
+                        "additionalProperties": False,
+                    },
+                    "output_schema": {
+                        "type": "object",
+                        "properties": {"result": {"type": "string"}},
+                        "required": ["result"],
+                        "additionalProperties": False,
+                    },
+                },
+            ]
+        }
+    )
+
+
+def _abstract_join_plan_json() -> str:
+    return json.dumps(
+        {
+            "steps": [
+                {
+                    "type": "tool",
+                    "step_id": "join",
+                    "tool_name": "join_text",
+                    "inputs": {"left": "hello ", "right": "world"},
+                    "output": "joined",
+                    "intent": "join text",
+                    "output_semantics": "joined text",
+                },
+                {"type": "display", "step_id": "show", "items": [{"var": "joined"}]},
+            ]
+        }
+    )
+
+
 def test_run_returns_agent_result_on_planner_returning_non_json() -> None:
     agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
     result = agent.run("any query", raise_on_dsl_error=False)
 
     assert isinstance(result, AgentResult)
     assert not result.succeeded
-    assert result.status == "validation_failed"
-    assert result.error_type == "DSLValidationError"
+    assert result.status == "agent_failed"
+    assert result.error_type == "InvalidModelResponseError"
     assert result.error is not None
     assert "not json at all" in result.error
+    assert result.error_details.get("stage") == "planner"
 
 
 def test_run_returns_agent_result_on_planner_returning_empty_response() -> None:
@@ -329,10 +459,11 @@ def test_run_returns_agent_result_on_planner_returning_empty_response() -> None:
 
     assert isinstance(result, AgentResult)
     assert not result.succeeded
-    assert result.status == "validation_failed"
-    assert result.error_type == "DSLValidationError"
+    assert result.status == "agent_failed"
+    assert result.error_type == "InvalidModelResponseError"
     assert result.error is not None
     assert "raw head" in result.error
+    assert result.error_details.get("stage") == "planner"
 
 
 def test_run_returns_agent_result_on_planner_returning_json_without_steps() -> None:
@@ -349,11 +480,117 @@ def test_run_returns_agent_result_on_planner_returning_json_without_steps() -> N
 
 def test_run_raises_when_raise_on_dsl_error_and_planner_fails() -> None:
     agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
-    with pytest.raises(DSLValidationError):
+    with pytest.raises(InvalidModelResponseError):
         agent.run("any query", raise_on_dsl_error=True)
 
 
-def test_build_dsl_failure_result_classifies_schema_errors() -> None:
+# ---------------------------------------------------------------------------
+# Abstract mapping failure paths -> AgentResult(status="tool_mapping_failed")
+# ---------------------------------------------------------------------------
+
+
+def test_run_returns_agent_result_when_no_mapping_candidates_pass_threshold() -> None:
+    agent = _make_agent(
+        mode="abstract",
+        model=_QueuedRawResponseModel([_abstract_lookup_tool_json(), _abstract_lookup_plan_json()]),
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]),
+        mapping_similarity_threshold=0.5,
+    )
+
+    result = agent.run("map this abstract task", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "tool_mapping_failed"
+    assert result.error_type == NoMappingCandidatesError.__name__
+    assert result.plan.steps[0].payload["tool_name"] == "lookup_profile"
+    assert result.abstract_tools.tools[0].name == "lookup_profile"
+    assert result.error_details["abstract_tool_name"] == "lookup_profile"
+    assert result.error_details["similarity_threshold"] == pytest.approx(0.5)
+    assert result.error_details["candidate_count"] == 0
+
+
+def test_run_returns_agent_result_when_pairwise_mapping_has_no_successes() -> None:
+    agent = _make_agent(
+        mode="abstract",
+        model=_QueuedRawResponseModel(
+            [
+                _abstract_lookup_tool_json(),
+                _abstract_lookup_plan_json(),
+                json.dumps(
+                    {
+                        "abstract_tool": "lookup_profile",
+                        "concrete_tool": "concat_text",
+                        "status": "failure",
+                        "rationale": "cannot support needed shape",
+                        "error": "missing capability",
+                    }
+                ),
+            ]
+        ),
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]),
+        mapping_similarity_threshold=0.0,
+        mapping_max_candidates_per_abstract=1,
+    )
+
+    result = agent.run("map this abstract task", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "tool_mapping_failed"
+    assert result.error_type == NoSuccessfulToolMappingError.__name__
+    assert result.error_details["abstract_tool_name"] == "lookup_profile"
+    assert result.error_details["candidate_count"] == 1
+    assert result.error_details["candidate_errors"] == ["concat_text (sim=1.000): missing capability"]
+    assert result.error_details["candidates"][0]["status"] == "failure"
+
+
+def test_abstract_run_maps_only_tools_referenced_by_plan() -> None:
+    agent = _make_agent(
+        mode="abstract",
+        model=_QueuedRawResponseModel(
+            [
+                _abstract_join_tool_suite_json(),
+                _abstract_join_plan_json(),
+                json.dumps(
+                    {
+                        "abstract_tool": "join_text",
+                        "concrete_tool": "concat_text",
+                        "status": "success",
+                        "input_mapping": "def input_mapping(left, right):\n    return {'left': left, 'right': right}\n",
+                        "output_mapping": "def output_mapping(result):\n    return {'text': result['text']}\n",
+                        "rationale": "same text concatenation capability",
+                    }
+                ),
+            ]
+        ),
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        mapping_similarity_threshold=0.0,
+        mapping_max_candidates_per_abstract=1,
+    )
+
+    result = agent.run("join hello and world", raise_on_dsl_error=False)
+
+    assert result.succeeded
+    assert result.display == [[{"text": "hello world"}]]
+    assert result.tool_mappings is not None
+    assert [mapping.abstract_tool for mapping in result.tool_mappings.mappings] == ["join_text"]
+    assert "unused_environment_tool" not in result.tool_mappings.as_runtime_registry()
+
+
+def test_run_reraises_agent_mapping_error_when_raise_on_dsl_error_enabled() -> None:
+    agent = _make_agent(
+        mode="abstract",
+        model=_QueuedRawResponseModel([_abstract_lookup_tool_json(), _abstract_lookup_plan_json()]),
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]),
+        mapping_similarity_threshold=0.5,
+    )
+
+    with pytest.raises(NoMappingCandidatesError):
+        agent.run("map this abstract task", raise_on_dsl_error=True)
+
+
+def test_build_failure_result_classifies_schema_errors() -> None:
     agent = _make_agent(model=_PlanWithConcatStep())
     err = ConcreteToolInputSchemaError(
         "schema failed",
@@ -363,12 +600,12 @@ def test_build_dsl_failure_result_classifies_schema_errors() -> None:
         value={"left": "x"},
         validation_errors=["$.left: expected integer"],
     )
-    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
     assert result.status == "schema_failed"
     assert result.error_type == "ConcreteToolInputSchemaError"
 
 
-def test_build_dsl_failure_result_classifies_tool_mapping_errors() -> None:
+def test_build_failure_result_classifies_tool_mapping_errors() -> None:
     agent = _make_agent(model=_PlanWithConcatStep())
     err = ToolMappingInputError(
         "mapping failed",
@@ -377,12 +614,12 @@ def test_build_dsl_failure_result_classifies_tool_mapping_errors() -> None:
         step_id="step_joined",
         cause=ValueError("bad mapping"),
     )
-    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
     assert result.status == "tool_mapping_failed"
     assert result.error_type == "ToolMappingInputError"
 
 
-def test_build_dsl_failure_result_classifies_tool_execution_errors() -> None:
+def test_build_failure_result_classifies_tool_execution_errors() -> None:
     agent = _make_agent(model=_PlanWithConcatStep())
     snap = [
         {
@@ -400,10 +637,21 @@ def test_build_dsl_failure_result_classifies_tool_execution_errors() -> None:
         cause=RuntimeError("boom"),
         trace_snapshot=snap,
     )
-    result = agent._build_dsl_failure_result(plan=agent.plan("any query"), exc=err)
+    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
     assert result.status == "tool_failed"
     assert result.error_type == "ToolExecutionError"
     assert result.trace == snap
+
+
+def test_build_failure_result_for_invalid_model_response_error() -> None:
+    agent = _make_agent(model=_PlanWithConcatStep())
+    err = InvalidModelResponseError("bad", stage="planner")
+    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
+    assert not result.succeeded
+    assert result.status == "agent_failed"
+    assert result.error_type == "InvalidModelResponseError"
+    assert result.error_details == {"stage": "planner"}
+    assert result.ifc_violations == []
 
 
 # ---------------------------------------------------------------------------

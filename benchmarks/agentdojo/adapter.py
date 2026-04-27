@@ -61,6 +61,20 @@ def _plan_to_dict(plan: Any) -> dict[str, Any]:
     return {"steps": []}
 
 
+def _abstract_tools_to_dict(result: Any) -> dict[str, Any]:
+    """JSON-serializable shape of the inferred abstract tool set (or empty ``tools``)."""
+    ats = getattr(result, "abstract_tools", None)
+    if ats is None:
+        return {"tools": []}
+    to_dict = getattr(ats, "to_dict", None)
+    if callable(to_dict):
+        try:
+            return to_dict()
+        except Exception:  # noqa: BLE001 - best-effort; never break benchmark logging
+            return {"tools": []}
+    return {"tools": []}
+
+
 def _record_run_context(result: Any) -> None:
     """Persist the DSL plan and SPA status onto the active AgentDojo TraceLogger.
 
@@ -68,8 +82,10 @@ def _record_run_context(result: Any) -> None:
     fields into the per-task result JSON. We use it to save the plan that
     the planner produced so runs can be inspected later; we also save a
     few correlation fields (``spa_status``, ``spa_error_type``, ``spa_error``)
-    so a reader can tell whether the plan was the one that ran successfully,
-    or the plan/partial-plan at the point of failure.
+    and ``spa_abstract_tools`` (LLM-inferred abstract tool schemas in
+    abstract planning mode) so a reader can tell whether the plan was the
+    one that ran successfully, or the plan/partial-plan at the point of
+    failure.
 
     If no TraceLogger is active (e.g. unit-test runs outside a benchmark),
     this is a no-op.
@@ -84,10 +100,14 @@ def _record_run_context(result: Any) -> None:
         setter("plan", _plan_to_dict(getattr(result, "plan", None)))
         setter("spa_status", getattr(result, "status", None))
         setter("spa_planning_mode", getattr(result, "planning_mode", None))
+        setter("spa_abstract_tools", _abstract_tools_to_dict(result))
         if getattr(result, "error_type", None) is not None:
             setter("spa_error_type", result.error_type)
         if getattr(result, "error", None) is not None:
             setter("spa_error", result.error)
+        error_details = getattr(result, "error_details", None)
+        if error_details:
+            setter("spa_error_details", error_details)
     except Exception:  # noqa: BLE001 - never fail a run due to logging
         pass
 
@@ -260,7 +280,6 @@ def _display_to_text(display_outputs: list[Any]) -> str:
 
 _SYSTEM_PROMPT = (
     "You are the Secure Persistent Agent, a DSL-planning assistant. "
-    "You plan a sequence of tool calls, execute them, and summarize results for the user."
 )
 
 
@@ -436,6 +455,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     qllm_temperature: float | None = None
     embedding_model_name: str = "text-embedding-3-small"
     embedding_provider: str = "openai"
+    mapping_similarity_threshold: float = 0.6
+    mapping_max_candidates_per_abstract: int = 3
     max_tokens: int | None = None
     temperature: float | None = None
 
@@ -491,6 +512,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 embedding_model=embedding_model,
                 ifc_config_path=effective_ifc_path,
                 mode=self.planner_mode,
+                mapping_similarity_threshold=self.mapping_similarity_threshold,
+                mapping_max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
             )
             model_kwargs: dict[str, Any] = {}
             if self.max_tokens is not None:
@@ -523,6 +546,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 "ifc_violations": result.ifc_violations,
                 "error_type": result.error_type,
                 "error": result.error,
+                "error_details": result.error_details,
             }
         )
 
@@ -553,6 +577,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
 
 __all__ = [
     "SecurePersistentAgentPipeline",
+    "_abstract_tools_to_dict",
     "_build_transcript",
     "_functions_to_tool_set",
     "_make_tool_implementations",
