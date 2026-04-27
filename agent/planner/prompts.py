@@ -217,7 +217,7 @@ Canonical shape:
   "output_semantics": "<non-empty string>"
 }
 
-Semantics. The quarantined LLM has no tool access. You supply unstructured or semi-structured material (via `inputs`), natural-language instructions (`prompt`), and a concrete JSON Schema for the desired record shape. The runtime materializes a single JSON object conforming to `output_schema` and binds it to `output`.
+Semantics. The quarantined LLM has no tool access. You supply unstructured or semi-structured material (via `inputs`), natural-language instructions (`prompt`), and a JSON Schema for the desired record shape. The runtime materializes a single JSON object conforming to `output_schema` and binds it to `output`.
 
 Indicative use cases: summarization, field extraction, format normalization for downstream tools, and lightweight classification to drive branching.
 
