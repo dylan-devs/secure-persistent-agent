@@ -19,15 +19,13 @@ dependencies = [
 ]
 
 [project.scripts]
-abstract-tools = "cli.abstract_tools:main"
-plan = "cli.planner:main"
-plan-and-map = "cli.abstract_planning_with_mapping:main"
 agent-cli = "cli.app:main"
 benchmark-agentdojo = "benchmarks.agentdojo.run:main"
 benchmark-agentdojo-tool-schemas = "benchmarks.agentdojo.print_tool_schemas:main"
+build-tool-runner-image = "scripts.build_tool_runner_image:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["agent", "benchmarks", "cli", "dsl"]
+packages = ["agent", "benchmarks", "cli", "dsl", "scripts"]
 
 [tool.pytest.ini_options]
 markers = [
