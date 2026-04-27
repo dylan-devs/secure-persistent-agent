@@ -18,6 +18,9 @@
       "output": {
         "confidentiality": "internal",
         "integrity": "trusted"
+      },
+      "execution": {
+        "mode": "docker"
       }
     }
   },

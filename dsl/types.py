@@ -7,6 +7,7 @@ from .errors import IFCViolation
 
 ALLOWED_OPERATORS = {"eq", "neq", "lt", "lte", "gt", "gte", "in", "exists"}
 STEP_TYPES = {"retrieve", "q-llm", "tool", "display", "condition", "loop"}
+DEFAULT_DOCKER_TOOL_IMAGE = "secure-persistent-agent-tool-runner:latest"
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,16 @@ class QLLMConfig:
 
 
 @dataclass(frozen=True)
+class ToolExecutionConfig:
+    """Tool invocation backend configuration."""
+
+    mode: str = "in_process"
+    image: str | None = None
+    timeout_sec: int = 30
+    network: str = "none"
+
+
+@dataclass(frozen=True)
 class DSLRuntimeConfig:
     """Top-level runtime configuration."""
 
@@ -104,6 +115,7 @@ class DSLRuntimeConfig:
     tool_registry: dict[str, str]
     qllm: QLLMConfig
     references: dict[str, ReferenceArtifact]
+    tool_execution_policies: dict[str, ToolExecutionConfig] = field(default_factory=dict)
     concrete_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     concrete_tool_output_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)
     abstract_tool_input_schemas: dict[str, dict[str, Any]] = field(default_factory=dict)

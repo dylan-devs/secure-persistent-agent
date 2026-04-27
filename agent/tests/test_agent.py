@@ -17,7 +17,7 @@ from dsl.errors import (
     ToolMappingInputError,
 )
 from dsl.ifc.policies import ToolPolicyStore
-from dsl.types import SecurityLabel
+from dsl.types import DEFAULT_DOCKER_TOOL_IMAGE, SecurityLabel
 
 from .tool_impls import concat_text, uppercase_text
 
@@ -150,6 +150,24 @@ def test_agent_loads_ifc_config_from_file(tmp_path: Path) -> None:
         confidentiality=cfg["display_policy"]["confidentiality"],
         integrity=cfg["display_policy"]["integrity"],
     )
+
+
+def test_agent_loads_tool_execution_policies_from_ifc_config(tmp_path: Path) -> None:
+    cfg = _permissive_ifc_cfg()
+    cfg["tool_policies"]["concat_text"]["execution"] = {"mode": "docker", "timeout_sec": 11}
+    cfg["tool_policies"]["uppercase_text"]["execution"] = {
+        "mode": "docker",
+        "image": "example/custom-image:latest",
+        "network": "bridge",
+    }
+    cfg_path = tmp_path / "ifc.json"
+    _write_ifc_config(cfg_path, cfg)
+    agent = _make_agent(ifc_config_path=str(cfg_path))
+    assert agent._executor.tool_execution_policies["concat_text"].mode == "docker"
+    assert agent._executor.tool_execution_policies["concat_text"].image == DEFAULT_DOCKER_TOOL_IMAGE
+    assert agent._executor.tool_execution_policies["concat_text"].timeout_sec == 11
+    assert agent._executor.tool_execution_policies["uppercase_text"].image == "example/custom-image:latest"
+    assert agent._executor.tool_execution_policies["uppercase_text"].network == "bridge"
 
 
 def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:

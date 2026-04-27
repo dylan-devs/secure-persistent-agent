@@ -16,7 +16,7 @@ from dsl.errors import (
     ToolMappingOutputError,
 )
 from dsl.runtime import DSLRuntime
-from dsl.types import SecurityLabel
+from dsl.types import DEFAULT_DOCKER_TOOL_IMAGE, SecurityLabel
 from dsl.tests.helpers import (
     make_config,
     make_linear_lattice,
@@ -345,3 +345,120 @@ def test_runtime_raises_tool_execution_error(runtime: DSLRuntime) -> None:
     assert last.get("concrete_tool_name") == "concat_text"
     assert "tool failed" in (last.get("error") or "")
     assert last.get("result") is None
+
+
+def test_runtime_docker_tool_execution_success(
+    runtime: DSLRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = make_config()
+    config["tool_policies"]["concat_text"]["execution"] = {
+        "mode": "docker",
+        "image": "example/tool-runner:latest",
+        "timeout_sec": 7,
+    }
+    calls: list[dict] = []
+
+    def fake_run(command, *, input, text, capture_output, timeout, check):
+        calls.append(
+            {
+                "command": command,
+                "input": json.loads(input),
+                "text": text,
+                "capture_output": capture_output,
+                "timeout": timeout,
+                "check": check,
+            }
+        )
+
+        class Completed:
+            returncode = 0
+            stdout = json.dumps({"ok": True, "result": {"text": "hello world"}})
+            stderr = ""
+
+        return Completed()
+
+    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
+
+    result = runtime.run(
+        config=config,
+        plan=_plan_single_tool_step(tool_name="concat_text"),
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+    )
+
+    assert result.outputs["variables"]["joined"] == {"text": "hello world"}
+    assert calls[0]["input"] == {
+        "tool_name": "concat_text",
+        "inputs": {"left": "hello ", "right": "world"},
+    }
+    assert calls[0]["timeout"] == 7
+    assert "--rm" in calls[0]["command"]
+    assert "--read-only" in calls[0]["command"]
+    assert calls[0]["command"][-1] == "example/tool-runner:latest"
+    tool_trace = result.trace[-1]
+    assert tool_trace["concrete_tool_name"] == "concat_text"
+    assert tool_trace["result"] == {"text": "hello world"}
+
+
+def test_runtime_docker_tool_execution_failure_preserves_tool_error_trace(
+    runtime: DSLRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = make_config()
+    config["tool_policies"]["concat_text"]["execution"] = {
+        "mode": "docker",
+        "image": "example/tool-runner:latest",
+    }
+
+    def fake_run(command, *, input, text, capture_output, timeout, check):
+        class Completed:
+            returncode = 0
+            stdout = json.dumps({"ok": False, "error": "sandbox denied tool"})
+            stderr = ""
+
+        return Completed()
+
+    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
+
+    with pytest.raises(ToolExecutionError) as exc_info:
+        runtime.run(
+            config=config,
+            plan=_plan_single_tool_step(tool_name="concat_text"),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.tool_name == "concat_text"
+    assert exc_info.value.step_id == "tool_step_1"
+    assert exc_info.value.inputs == {"left": "hello ", "right": "world"}
+    assert exc_info.value.trace_snapshot is not None
+    last = exc_info.value.trace_snapshot[-1]
+    assert last.get("concrete_tool_name") == "concat_text"
+    assert "sandbox denied tool" in (last.get("error") or "")
+    assert last.get("result") is None
+
+
+def test_runtime_docker_tool_execution_uses_default_image(
+    runtime: DSLRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = make_config()
+    config["tool_policies"]["concat_text"]["execution"] = {"mode": "docker"}
+    calls: list[dict] = []
+
+    def fake_run(command, *, input, text, capture_output, timeout, check):
+        calls.append({"command": command})
+
+        class Completed:
+            returncode = 0
+            stdout = json.dumps({"ok": True, "result": {"text": "hello world"}})
+            stderr = ""
+
+        return Completed()
+
+    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
+    runtime.run(
+        config=config,
+        plan=_plan_single_tool_step(tool_name="concat_text"),
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+    )
+    assert calls[0]["command"][-1] == DEFAULT_DOCKER_TOOL_IMAGE

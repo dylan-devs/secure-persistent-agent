@@ -12,7 +12,7 @@ from .ifc.verifier import DualLattice, verify_plan_ifc
 from .parser import parse_plan
 from .qllm import QuarantineLLM, SupportsQuarantineGenerate
 from .references import ReferenceStore
-from .registry import ToolRegistry
+from .registry import PolicyDispatchRunner, ToolRegistry
 from .types import DSLPlan, DSLRuntimeResult, IFCResult, PlanStep, SecurityLabel
 from .validator import validate_plan
 
@@ -131,11 +131,23 @@ class DSLRuntime:
                 violations=ifc.violations,
             )
 
-        registry = (
-            ToolRegistry(tools=tool_registry_override)
-            if tool_registry_override is not None
-            else ToolRegistry.from_import_paths(runtime_cfg.tool_registry)
-        )
+        if tool_registry_override is not None:
+            registry = ToolRegistry(
+                tools=tool_registry_override,
+                runner=PolicyDispatchRunner(
+                    tools=tool_registry_override,
+                    policies=runtime_cfg.tool_execution_policies,
+                ),
+            )
+        else:
+            imported_registry = ToolRegistry.from_import_paths(runtime_cfg.tool_registry)
+            registry = ToolRegistry(
+                tools=imported_registry.tools,
+                runner=PolicyDispatchRunner(
+                    tools=imported_registry.tools,
+                    policies=runtime_cfg.tool_execution_policies,
+                ),
+            )
         executor = PlanExecutor(
             registry=registry,
             references=references,

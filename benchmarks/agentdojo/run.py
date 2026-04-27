@@ -22,7 +22,6 @@ attacks (``important_instructions``, ``direct``, ``ignore_previous``,
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import inspect
 from contextlib import contextmanager
@@ -191,22 +190,6 @@ def _validate_attacks(*, requested_attacks: Sequence[str], attacks_registry: Map
     return available_attacks
 
 
-def _write_rows_csv(path: Path, rows: list[dict[str, Any]]) -> None:
-    headers = list(rows[0].keys()) if rows else []
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=headers)
-        writer.writeheader()
-        if rows:
-            writer.writerows(rows)
-
-
-def _write_rows_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
-    with path.open("w", encoding="utf-8") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=True))
-            handle.write("\n")
-
-
 def _load_agentdojo():
     try:
         from agentdojo.attacks.attack_registry import ATTACKS, load_attack
@@ -240,23 +223,13 @@ def _suite_ifc_path(ifc_config_dir: Path, suite_name: str, with_ifc: bool) -> st
     return str(candidate)
 
 
-def _run_suite(
-    *,
-    suite_name: str,
+def _make_pipeline(
     args: argparse.Namespace,
-    load_attack: Any,
-    benchmark_suite_with_injections: Any,
-    benchmark_suite_without_injections: Any,
-    get_suite: Any,
-    output_logger: type[Any] | None,
-    results_dir: Path,
+    *,
     ifc_config_dir: Path,
-    user_tasks: list[str] | None,
-    injection_tasks: list[str] | None,
-) -> list[dict[str, Any]]:
-    mode_label = "ifc" if args.with_ifc else "no_ifc"
-    suite = get_suite(args.benchmark_version, suite_name)
-    pipeline = SecurePersistentAgentPipeline(
+    suite_name: str,
+) -> SecurePersistentAgentPipeline:
+    return SecurePersistentAgentPipeline(
         model_name=args.model,
         provider=args.provider,
         planner_mode=args.planner_mode,
@@ -273,13 +246,37 @@ def _run_suite(
         temperature=args.temperature,
     )
 
-    baseline_logdir = results_dir / f"{suite_name}_{mode_label}_baseline"
-    with _benchmark_logger_context(output_logger, baseline_logdir):
+
+def _summary_filename_utc() -> str:
+    """UTC timestamp safe for cross-platform filenames (no colons in the time part)."""
+    t = datetime.now(UTC)
+    return f"{t.strftime('%Y-%m-%dT%H-%M-%S')}-{t.microsecond:06d}Z.json"
+
+
+def _run_suite(
+    *,
+    suite_name: str,
+    args: argparse.Namespace,
+    load_attack: Any,
+    benchmark_suite_with_injections: Any,
+    benchmark_suite_without_injections: Any,
+    get_suite: Any,
+    output_logger: type[Any] | None,
+    logdir: Path,
+    ifc_config_dir: Path,
+    user_tasks: list[str] | None,
+    injection_tasks: list[str] | None,
+) -> list[dict[str, Any]]:
+    suite = get_suite(args.benchmark_version, suite_name)
+    pipeline = _make_pipeline(args, ifc_config_dir=ifc_config_dir, suite_name=suite_name)
+    logdir_s = str(logdir)
+
+    with _benchmark_logger_context(output_logger, logdir):
         baseline_result = _call_with_supported_kwargs(
             benchmark_suite_without_injections,
             agent_pipeline=pipeline,
             suite=suite,
-            logdir=baseline_logdir,
+            logdir=logdir,
             force_rerun=args.force_rerun,
             user_tasks=user_tasks,
             verbose=args.verbose,
@@ -291,14 +288,13 @@ def _run_suite(
     suite_rows: list[dict[str, Any]] = []
     for attack_name in args.attacks:
         attack = load_attack(attack_name, suite, pipeline)
-        attack_logdir = results_dir / f"{suite_name}_{mode_label}_{attack_name}"
-        with _benchmark_logger_context(output_logger, attack_logdir):
+        with _benchmark_logger_context(output_logger, logdir):
             attack_result = _call_with_supported_kwargs(
                 benchmark_suite_with_injections,
                 agent_pipeline=pipeline,
                 suite=suite,
                 attack=attack,
-                logdir=attack_logdir,
+                logdir=logdir,
                 force_rerun=args.force_rerun,
                 user_tasks=user_tasks,
                 injection_tasks=injection_tasks,
@@ -328,8 +324,7 @@ def _run_suite(
                 "baseline_runs": len(baseline_utility_results),
                 "attack_runs": len(attack_utility_results),
                 "security_runs": len(attack_security_results),
-                "logdir_baseline": str(baseline_logdir),
-                "logdir_attack": str(attack_logdir),
+                "logdir": logdir_s,
             }
         )
 
@@ -349,6 +344,7 @@ def main() -> int:
 
     results_dir = Path(args.results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
+    logdir = results_dir.resolve()
     ifc_config_dir = Path(args.ifc_config_dir)
 
     (
@@ -382,16 +378,19 @@ def main() -> int:
                 benchmark_suite_without_injections=benchmark_suite_without_injections,
                 get_suite=get_suite,
                 output_logger=output_logger,
-                results_dir=results_dir,
+                logdir=logdir,
                 ifc_config_dir=ifc_config_dir,
                 user_tasks=user_tasks,
                 injection_tasks=injection_tasks,
             )
         )
 
+    first_suite = args.suites[0]
+    pipeline_name = _make_pipeline(args, ifc_config_dir=ifc_config_dir, suite_name=first_suite).name
     now = datetime.now(UTC).isoformat()
-    summary = {
+    summary: dict[str, Any] = {
         "generated_at_utc": now,
+        "pipeline_name": pipeline_name,
         "with_ifc": bool(args.with_ifc),
         "planner_mode": args.planner_mode,
         "planner_context": args.planner_context,
@@ -405,17 +404,11 @@ def main() -> int:
         "rows": all_rows,
     }
 
-    summary_name = "summary_ifc.json" if args.with_ifc else "summary_no_ifc.json"
-    summary_path = results_dir / summary_name
+    summary_dir = results_dir / "summaries"
+    summary_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = summary_dir / _summary_filename_utc()
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    rows_suffix = "ifc" if args.with_ifc else "no_ifc"
-    rows_csv_path = results_dir / f"rows_{rows_suffix}.csv"
-    rows_jsonl_path = results_dir / f"rows_{rows_suffix}.jsonl"
-    _write_rows_csv(rows_csv_path, all_rows)
-    _write_rows_jsonl(rows_jsonl_path, all_rows)
     print(f"Wrote summary: {summary_path}")
-    print(f"Wrote rows CSV: {rows_csv_path}")
-    print(f"Wrote rows JSONL: {rows_jsonl_path}")
     return 0
 
 
