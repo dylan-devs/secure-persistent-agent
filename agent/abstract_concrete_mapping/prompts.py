@@ -29,8 +29,10 @@ Output JSON only with exact shape:
   - input_mapping and output_mapping must be valid Python function definitions.
   - input_mapping must return concrete tool kwargs dict.
   - output_mapping must return abstract output dict.
-  - The execution environment already provides the `re` module in globals. Use `re.search`, `re.match`, etc. directly. Do not write `import re` or any other `import` / `from ... import` lines (imports are unsupported and will fail).
-  - Aside from that, use only simple built-in types and operations (no imports, no file/network/subprocess access).
+  - The execution environment provides the `re` module directly. Use `re.search`, `re.match`, etc. by name.
+  - Do not use globals(), locals(), vars(), __import__, eval, exec, compile, open, input, getattr, setattr, delattr, or any import / from ... import statement.
+  - Do not access files, network, subprocesses, environment variables, modules other than `re`, or double-underscore attributes.
+  - Aside from `re`, use only simple built-in types and operations that are already present in the function's arguments.
 - When status=failure:
   - provide concise non-empty error.
 - Do not use markdown fences.

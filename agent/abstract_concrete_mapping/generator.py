@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.abstract_tools import ToolSet
-from agent.errors import NoMappingCandidatesError, NoSuccessfulToolMappingError
+from agent.errors import AgentToolMappingError, NoMappingCandidatesError, NoSuccessfulToolMappingError
 from agent.generators import SupportsEmbed, SupportsGenerate
 from agent.utils import parse_json_response
 from dsl.types import DSLPlan
@@ -32,8 +32,9 @@ class ToolMapper:
 
     model: SupportsGenerate
     embedding_model: SupportsEmbed
-    similarity_threshold: float = 0.5
-    max_candidates_per_abstract: int = 4
+    similarity_threshold: float = 0.45
+    max_candidates_per_abstract: int = 6
+    max_tool_text_chars: int = 1200
 
     # ------------------------------------------------------------------
     # Vector helpers
@@ -56,9 +57,49 @@ class ToolMapper:
         """Build the text string used for embedding a tool row."""
         name = str(tool_row.get("name", "")).strip()
         description = str(tool_row.get("description", "")).strip()
-        parts = [f"Tool: {name}", description]
+        parts = [
+            f"Tool: {name}",
+            description,
+            self._schema_summary("input", tool_row.get("input_schema")),
+            self._schema_summary("output", tool_row.get("output_schema")),
+        ]
         text = "\n".join(p for p in parts if p).strip()
+        if len(text) > self.max_tool_text_chars:
+            return text[: self.max_tool_text_chars].rstrip()
         return text if text else name
+
+    def _schema_summary(self, label: str, schema: Any) -> str:
+        """Return a compact deterministic schema hint for embedding search."""
+        if not isinstance(schema, dict):
+            return ""
+        properties = schema.get("properties")
+        if not isinstance(properties, dict):
+            properties = {}
+        required = schema.get("required")
+        if not isinstance(required, list):
+            required = []
+
+        field_parts: list[str] = []
+        for field_name in sorted(str(key) for key in properties):
+            raw_field = properties.get(field_name)
+            field_type = ""
+            description = ""
+            if isinstance(raw_field, dict):
+                raw_type = raw_field.get("type")
+                if isinstance(raw_type, list):
+                    field_type = "|".join(str(item) for item in raw_type)
+                elif raw_type is not None:
+                    field_type = str(raw_type)
+                description = str(raw_field.get("description", "")).strip()
+            field = f"{field_name}:{field_type or 'any'}"
+            if description:
+                field = f"{field} ({description})"
+            field_parts.append(field)
+
+        bits = [f"{label}_fields={', '.join(field_parts) if field_parts else 'none'}"]
+        if required:
+            bits.append(f"{label}_required={', '.join(sorted(str(item) for item in required))}")
+        return "; ".join(bits)
 
     # ------------------------------------------------------------------
     # Stage 1 – embed all tools and return name → normalised vector map
@@ -103,11 +144,11 @@ class ToolMapper:
         vectors: dict[str, list[float]],
     ) -> list[tuple[float, dict[str, Any]]]:
         """Return concrete tools above the similarity threshold, best-first."""
-        scored = [
-            (self._cosine_similarity(abstract_vec, vectors[str(row["name"])]), row)
-            for row in concrete_rows
-            if self._cosine_similarity(abstract_vec, vectors[str(row["name"])]) >= self.similarity_threshold
-        ]
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for row in concrete_rows:
+            similarity = self._cosine_similarity(abstract_vec, vectors[str(row["name"])])
+            if similarity >= self.similarity_threshold:
+                scored.append((similarity, row))
         scored.sort(key=lambda item: (-item[0], str(item[1]["name"])))
         candidates = scored[: self.max_candidates_per_abstract]
 
@@ -230,10 +271,29 @@ class ToolMapper:
         self,
         abstract_tools: ToolSet,
         concrete_tools: ToolSet,
+        abstract_tool_names: set[str] | None = None,
         **kwargs: Any,
     ) -> ToolMappingSet:
-
         abstract_rows = abstract_tools.to_dict()["tools"]
+        if abstract_tool_names is not None:
+            requested = {str(name).strip() for name in abstract_tool_names if str(name).strip()}
+            palette_names = {str(row.get("name", "")).strip() for row in abstract_rows if str(row.get("name", "")).strip()}
+            missing = sorted(requested - palette_names)
+            if missing:
+                name = missing[0]
+                raise AgentToolMappingError(
+                    f"unknown abstract tool '{name}' referenced by the plan (not present in the abstract tool palette)",
+                    abstract_tool_name=name,
+                    candidate_count=0,
+                )
+            if not requested:
+                empty = ToolSet(tools=[])
+                return ToolMappingSet.from_dict(
+                    {"mappings": [], "candidates": []},
+                    expected_abstract_tools=empty,
+                )
+            abstract_rows = [row for row in abstract_rows if str(row.get("name", "")).strip() in requested]
+            abstract_tools = ToolSet.from_dict({"tools": abstract_rows})
         concrete_rows = concrete_tools.to_dict()["tools"]
 
         if not abstract_rows:

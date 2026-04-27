@@ -8,7 +8,7 @@ import pytest
 
 from agent.abstract_concrete_mapping import ToolMapper, ToolMappingSet
 from agent.abstract_tools import ToolSet
-from agent.errors import NoMappingCandidatesError, NoSuccessfulToolMappingError
+from agent.errors import AgentToolMappingError, NoMappingCandidatesError, NoSuccessfulToolMappingError
 
 
 def _tool_row(name: str) -> dict[str, Any]:
@@ -148,6 +148,112 @@ def test_tool_mapper_pairwise_success_and_runtime_registry() -> None:
     assert mapping_set.candidates[0].status == "success"
     assert mapping_set.mappings[0].similarity == pytest.approx(1.0)
     assert mapping_set.candidates[0].similarity == pytest.approx(1.0)
+
+
+def test_tool_mapper_text_includes_schema_hints_and_is_capped() -> None:
+    mapper = ToolMapper(
+        model=_QueuedModel(),
+        embedding_model=_FakeEmbeddingModel(),
+        max_tool_text_chars=120,
+    )
+    text = mapper._tool_text(
+        {
+            "name": "search_calendar_events",
+            "description": "Search calendar events by title or attendee.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "attendee_email": {
+                        "type": "string",
+                        "description": "Email address to search for.",
+                    },
+                    "query": {"type": "string", "description": "Event title search text."},
+                },
+                "required": ["query"],
+            },
+            "output_schema": {
+                "type": "object",
+                "properties": {"events": {"type": "array", "description": "Matching events."}},
+                "required": ["events"],
+            },
+        }
+    )
+
+    assert len(text) <= 120
+    assert "Tool: search_calendar_events" in text
+    assert "input_fields=" in text
+    assert "attendee_email:string" in text
+
+
+def test_tool_mapper_generate_can_limit_to_requested_abstract_tools() -> None:
+    abstract_tools = ToolSet.from_dict(
+        {
+            "tools": [
+                _tool_row("use_me"),
+                _tool_row("unused"),
+            ]
+        }
+    )
+    model = _QueuedModel(
+        responses=[
+            json.dumps(
+                {
+                    "abstract_tool": "use_me",
+                    "concrete_tool": "fetch_a",
+                    "status": "success",
+                    "input_mapping": "def input_mapping(query):\n    return {'query': query}\n",
+                    "output_mapping": "def output_mapping(result):\n    return {'profile_text': result['profile_text']}\n",
+                    "rationale": "same capability",
+                }
+            )
+        ]
+    )
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=_FakeEmbeddingModel(vectors=[[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        similarity_threshold=0.0,
+        max_candidates_per_abstract=1,
+    )
+
+    mapping_set = mapper.generate(
+        query="unused",
+        abstract_tools=abstract_tools,
+        concrete_tools=_concrete_tools_two(),
+        abstract_tool_names={"use_me"},
+    )
+
+    assert [mapping.abstract_tool for mapping in mapping_set.mappings] == ["use_me"]
+
+
+def test_tool_mapper_rejects_abstract_name_not_in_palette() -> None:
+    model = _QueuedModel(responses=[])
+    mapper = ToolMapper(
+        model=model,
+        embedding_model=_FakeEmbeddingModel(vectors=[]),
+    )
+    with pytest.raises(AgentToolMappingError) as excinfo:
+        mapper.generate(
+            query="unused",
+            abstract_tools=_abstract_tools(),
+            concrete_tools=_concrete_tools(),
+            abstract_tool_names={"not_in_palette"},
+        )
+    assert excinfo.value.abstract_tool_name == "not_in_palette"
+    assert excinfo.value.candidate_count == 0
+
+
+def test_tool_mapper_empty_name_set_maps_nothing() -> None:
+    mapping_set = ToolMapper(
+        model=_QueuedModel(responses=[]),
+        embedding_model=_FakeEmbeddingModel(vectors=[]),
+    ).generate(
+        query="unused",
+        abstract_tools=_abstract_tools(),
+        concrete_tools=_concrete_tools(),
+        abstract_tool_names=set(),
+    )
+    assert mapping_set.mappings == []
+    assert mapping_set.candidates == []
 
 
 def test_tool_mapping_set_roundtrip_preserves_similarity() -> None:

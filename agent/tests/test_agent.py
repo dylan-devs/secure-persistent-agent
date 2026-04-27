@@ -359,6 +359,87 @@ def _abstract_lookup_tool_json() -> str:
     )
 
 
+def _abstract_lookup_plan_json() -> str:
+    return json.dumps(
+        {
+            "steps": [
+                {
+                    "type": "tool",
+                    "step_id": "lookup",
+                    "tool_name": "lookup_profile",
+                    "inputs": {"person_name": "Ada"},
+                    "output": "profile",
+                    "intent": "lookup profile",
+                    "output_semantics": "profile details",
+                }
+            ]
+        }
+    )
+
+
+def _abstract_join_tool_suite_json() -> str:
+    return json.dumps(
+        {
+            "tools": [
+                {
+                    "name": "join_text",
+                    "description": "Join two pieces of text.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "left": {"type": "string"},
+                            "right": {"type": "string"},
+                        },
+                        "required": ["left", "right"],
+                        "additionalProperties": False,
+                    },
+                    "output_schema": {
+                        "type": "object",
+                        "properties": {"text": {"type": "string"}},
+                        "required": ["text"],
+                        "additionalProperties": False,
+                    },
+                },
+                {
+                    "name": "unused_environment_tool",
+                    "description": "A reusable tool that is not needed by this plan.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"query": {"type": "string"}},
+                        "required": ["query"],
+                        "additionalProperties": False,
+                    },
+                    "output_schema": {
+                        "type": "object",
+                        "properties": {"result": {"type": "string"}},
+                        "required": ["result"],
+                        "additionalProperties": False,
+                    },
+                },
+            ]
+        }
+    )
+
+
+def _abstract_join_plan_json() -> str:
+    return json.dumps(
+        {
+            "steps": [
+                {
+                    "type": "tool",
+                    "step_id": "join",
+                    "tool_name": "join_text",
+                    "inputs": {"left": "hello ", "right": "world"},
+                    "output": "joined",
+                    "intent": "join text",
+                    "output_semantics": "joined text",
+                },
+                {"type": "display", "step_id": "show", "items": [{"var": "joined"}]},
+            ]
+        }
+    )
+
+
 def test_run_returns_agent_result_on_planner_returning_non_json() -> None:
     agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
     result = agent.run("any query", raise_on_dsl_error=False)
@@ -411,7 +492,7 @@ def test_run_raises_when_raise_on_dsl_error_and_planner_fails() -> None:
 def test_run_returns_agent_result_when_no_mapping_candidates_pass_threshold() -> None:
     agent = _make_agent(
         mode="abstract",
-        model=_QueuedRawResponseModel([_abstract_lookup_tool_json()]),
+        model=_QueuedRawResponseModel([_abstract_lookup_tool_json(), _abstract_lookup_plan_json()]),
         embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]),
         mapping_similarity_threshold=0.5,
     )
@@ -422,7 +503,7 @@ def test_run_returns_agent_result_when_no_mapping_candidates_pass_threshold() ->
     assert not result.succeeded
     assert result.status == "tool_mapping_failed"
     assert result.error_type == NoMappingCandidatesError.__name__
-    assert result.plan.steps == []
+    assert result.plan.steps[0].payload["tool_name"] == "lookup_profile"
     assert result.abstract_tools.tools[0].name == "lookup_profile"
     assert result.error_details["abstract_tool_name"] == "lookup_profile"
     assert result.error_details["similarity_threshold"] == pytest.approx(0.5)
@@ -435,6 +516,7 @@ def test_run_returns_agent_result_when_pairwise_mapping_has_no_successes() -> No
         model=_QueuedRawResponseModel(
             [
                 _abstract_lookup_tool_json(),
+                _abstract_lookup_plan_json(),
                 json.dumps(
                     {
                         "abstract_tool": "lookup_profile",
@@ -463,10 +545,43 @@ def test_run_returns_agent_result_when_pairwise_mapping_has_no_successes() -> No
     assert result.error_details["candidates"][0]["status"] == "failure"
 
 
+def test_abstract_run_maps_only_tools_referenced_by_plan() -> None:
+    agent = _make_agent(
+        mode="abstract",
+        model=_QueuedRawResponseModel(
+            [
+                _abstract_join_tool_suite_json(),
+                _abstract_join_plan_json(),
+                json.dumps(
+                    {
+                        "abstract_tool": "join_text",
+                        "concrete_tool": "concat_text",
+                        "status": "success",
+                        "input_mapping": "def input_mapping(left, right):\n    return {'left': left, 'right': right}\n",
+                        "output_mapping": "def output_mapping(result):\n    return {'text': result['text']}\n",
+                        "rationale": "same text concatenation capability",
+                    }
+                ),
+            ]
+        ),
+        embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        mapping_similarity_threshold=0.0,
+        mapping_max_candidates_per_abstract=1,
+    )
+
+    result = agent.run("join hello and world", raise_on_dsl_error=False)
+
+    assert result.succeeded
+    assert result.display == [[{"text": "hello world"}]]
+    assert result.tool_mappings is not None
+    assert [mapping.abstract_tool for mapping in result.tool_mappings.mappings] == ["join_text"]
+    assert "unused_environment_tool" not in result.tool_mappings.as_runtime_registry()
+
+
 def test_run_reraises_agent_mapping_error_when_raise_on_dsl_error_enabled() -> None:
     agent = _make_agent(
         mode="abstract",
-        model=_QueuedRawResponseModel([_abstract_lookup_tool_json()]),
+        model=_QueuedRawResponseModel([_abstract_lookup_tool_json(), _abstract_lookup_plan_json()]),
         embedding_model=_StaticEmbeddingModel([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]),
         mapping_similarity_threshold=0.5,
     )

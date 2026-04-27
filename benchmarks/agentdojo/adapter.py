@@ -455,6 +455,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     qllm_temperature: float | None = None
     embedding_model_name: str = "text-embedding-3-small"
     embedding_provider: str = "openai"
+    mapping_similarity_threshold: float = 0.45
+    mapping_max_candidates_per_abstract: int = 6
     max_tokens: int | None = None
     temperature: float | None = None
 
@@ -510,6 +512,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 embedding_model=embedding_model,
                 ifc_config_path=effective_ifc_path,
                 mode=self.planner_mode,
+                mapping_similarity_threshold=self.mapping_similarity_threshold,
+                mapping_max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
             )
             model_kwargs: dict[str, Any] = {}
             if self.max_tokens is not None:

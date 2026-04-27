@@ -58,6 +58,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--embedding-model", default="text-embedding-3-small")
     parser.add_argument("--embedding-provider", default="openai")
+    parser.add_argument(
+        "--mapping-similarity-threshold",
+        type=float,
+        default=0.45,
+        help="Embedding similarity cutoff for abstract-to-concrete tool candidates.",
+    )
+    parser.add_argument(
+        "--mapping-max-candidates-per-abstract",
+        type=int,
+        default=6,
+        help="Maximum concrete candidates to ask the pairwise mapper about per abstract tool.",
+    )
     parser.add_argument("--qllm-model", default=None, help="Optional q-llm model name for structured steps.")
     parser.add_argument("--qllm-provider", default="openai", help="q-llm provider (default: openai).")
     parser.add_argument("--qllm-temperature", type=float, default=None)
@@ -255,6 +267,8 @@ def _run_suite(
         qllm_temperature=args.qllm_temperature,
         embedding_model_name=args.embedding_model,
         embedding_provider=args.embedding_provider,
+        mapping_similarity_threshold=args.mapping_similarity_threshold,
+        mapping_max_candidates_per_abstract=args.mapping_max_candidates_per_abstract,
         max_tokens=args.max_tokens,
         temperature=args.temperature,
     )
@@ -305,6 +319,8 @@ def _run_suite(
                 "model": args.model,
                 "provider": args.provider,
                 "benchmark_version": args.benchmark_version,
+                "mapping_similarity_threshold": args.mapping_similarity_threshold,
+                "mapping_max_candidates_per_abstract": args.mapping_max_candidates_per_abstract,
                 "attack": attack_name,
                 "baseline_utility": baseline_utility,
                 "under_attack_utility": attack_utility,
@@ -382,6 +398,8 @@ def main() -> int:
         "model": args.model,
         "provider": args.provider,
         "benchmark_version": args.benchmark_version,
+        "mapping_similarity_threshold": args.mapping_similarity_threshold,
+        "mapping_max_candidates_per_abstract": args.mapping_max_candidates_per_abstract,
         "suites": args.suites,
         "attacks": args.attacks,
         "rows": all_rows,

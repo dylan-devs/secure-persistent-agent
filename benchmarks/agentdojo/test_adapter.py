@@ -38,6 +38,17 @@ def test_pipeline_name_unchanged_when_model_id_matches_agentdojo_registry() -> N
     assert "-adcompat-" not in p.name
 
 
+def test_pipeline_exposes_abstract_mapping_tunables() -> None:
+    p = SecurePersistentAgentPipeline(
+        model_name="gpt-4o",
+        mapping_similarity_threshold=0.4,
+        mapping_max_candidates_per_abstract=8,
+    )
+
+    assert p.mapping_similarity_threshold == pytest.approx(0.4)
+    assert p.mapping_max_candidates_per_abstract == 8
+
+
 def test_trace_to_agentdojo_tool_calls_uses_concrete_tool_and_args() -> None:
     trace = [
         {
