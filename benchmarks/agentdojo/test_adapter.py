@@ -551,6 +551,43 @@ def test_record_run_context_is_noop_without_tracelogger() -> None:
     _record_run_context(result)
 
 
+def test_query_returns_failure_payload_when_agent_init_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _ExplodingAgent:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+            raise RuntimeError("boom during init")
+
+    class _FakeRuntime:
+        functions: dict[str, Any] = {}
+
+    monkeypatch.setattr("benchmarks.agentdojo.adapter.Agent", _ExplodingAgent)
+    monkeypatch.setattr(
+        "benchmarks.agentdojo.adapter.create_generator",
+        lambda **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "benchmarks.agentdojo.adapter.create_structured_generator",
+        lambda **kwargs: object(),
+    )
+
+    pipeline = SecurePersistentAgentPipeline(model_name="gpt-4o")
+    output_text, _runtime, _env, messages, metadata = pipeline.query(
+        query="hello",
+        runtime=_FakeRuntime(),
+        extra_args={"seed": "x"},
+    )
+
+    assert "unexpected adapter/agent failure" in output_text
+    assert metadata["seed"] == "x"
+    assert metadata["status"] == "agent_failed"
+    assert metadata["error_type"] == "RuntimeError"
+    assert metadata["error"] is not None
+    assert metadata["error_details"]["stage"] == "adapter.query"
+    assert "boom during init" in metadata["error_details"]["traceback"]
+    assert len(messages) >= 2
+    assert messages[-1]["role"] == "assistant"
+
+
 def test_transcript_round_trips_through_taskresults_validator() -> None:
     # Skip cleanly if agentdojo is not installed in this environment.
     TaskResults = pytest.importorskip("agentdojo.benchmark").TaskResults

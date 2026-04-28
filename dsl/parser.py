@@ -17,8 +17,13 @@ def _new_step_id(existing: set[str]) -> str:
             return step_id
 
 
-def _assign_step_ids(steps: list[dict[str, Any]], existing: set[str]) -> None:
-    for step in steps:
+def _assign_step_ids(
+    steps: list[Any], existing: set[str], *, path: tuple[str, ...] = ("steps",)
+) -> None:
+    for index, step in enumerate(steps):
+        step_path = ".".join((*path, str(index)))
+        if not isinstance(step, dict):
+            raise DSLValidationError(f"{step_path} must be an object")
         current = str(step.get("step_id", "")).strip()
         if not current or current in existing:
             step["step_id"] = _new_step_id(existing)
@@ -30,14 +35,22 @@ def _assign_step_ids(steps: list[dict[str, Any]], existing: set[str]) -> None:
             true_branch = step.get("true_branch", [])
             false_branch = step.get("false_branch", [])
             if isinstance(true_branch, list):
-                _assign_step_ids(true_branch, existing)
+                _assign_step_ids(
+                    true_branch,
+                    existing,
+                    path=(*path, str(index), "true_branch"),
+                )
             if isinstance(false_branch, list):
-                _assign_step_ids(false_branch, existing)
+                _assign_step_ids(
+                    false_branch,
+                    existing,
+                    path=(*path, str(index), "false_branch"),
+                )
             continue
         if step_type == "loop":
             body = step.get("body", [])
             if isinstance(body, list):
-                _assign_step_ids(body, existing)
+                _assign_step_ids(body, existing, path=(*path, str(index), "body"))
 
 
 def _parse_step(raw_step: dict[str, Any]) -> PlanStep:

@@ -342,6 +342,12 @@ class _StaticRawResponseModel:
         return self._raw
 
 
+class _ExplodingModel:
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        del prompt, kwargs
+        raise RuntimeError("planner backend crashed")
+
+
 class _QueuedRawResponseModel:
     def __init__(self, responses: list[str]) -> None:
         self._responses = responses
@@ -497,9 +503,41 @@ def test_run_returns_agent_result_on_planner_returning_json_without_steps() -> N
     assert "steps" in result.error
 
 
+def test_run_returns_agent_result_on_planner_returning_non_object_step() -> None:
+    agent = _make_agent(model=_StaticRawResponseModel('{"steps": ["true_branch先"]}'))
+    result = agent.run("any query", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "validation_failed"
+    assert result.error_type == "DSLValidationError"
+    assert result.error is not None
+    assert "steps.0 must be an object" in result.error
+
+
 def test_run_raises_when_raise_on_dsl_error_and_planner_fails() -> None:
     agent = _make_agent(model=_StaticRawResponseModel("not json at all"))
     with pytest.raises(InvalidModelResponseError):
+        agent.run("any query", raise_on_dsl_error=True)
+
+
+def test_run_returns_agent_failed_on_unexpected_exception() -> None:
+    agent = _make_agent(model=_ExplodingModel())
+    result = agent.run("any query", raise_on_dsl_error=False)
+
+    assert isinstance(result, AgentResult)
+    assert not result.succeeded
+    assert result.status == "agent_failed"
+    assert result.error_type == "RuntimeError"
+    assert result.error is not None
+    assert "unexpected internal error" in result.error
+    assert result.error_details.get("stage") == "agent.run"
+    assert "planner backend crashed" in str(result.error_details.get("traceback", ""))
+
+
+def test_run_reraises_unexpected_exception_when_raise_on_dsl_error_enabled() -> None:
+    agent = _make_agent(model=_ExplodingModel())
+    with pytest.raises(RuntimeError, match="planner backend crashed"):
         agent.run("any query", raise_on_dsl_error=True)
 
 

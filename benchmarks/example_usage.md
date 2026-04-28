@@ -1,6 +1,6 @@
 Concrete, no IFC
 ```
-uv run benchmark-agentdojo --no-ifc --planner-mode concrete --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/concrete
+uv run benchmark-agentdojo --no-ifc --planner-mode concrete --planner-context "Assume the calendar year is 2024." --model gpt-5.4-nano --suites workspace --attacks tool_knowledge  
 ```
 Concrete, with IFC
 ```

@@ -10,20 +10,12 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
 {
   "steps": [
     {
-      "false_branch": [
-        {
-          "items": [
-            "Condition was false."
-          ],
-          "step_id": "uq0umu2f",
-          "type": "display"
-        }
-      ],
+      "false_branch": [],
       "predicate": {
         "op": "exists",
-        "value": "non_null"
+        "value": ""
       },
-      "step_id": "vre680ay",
+      "step_id": "08cxsy5c",
       "true_branch": [
         {
           "body": [
@@ -34,9 +26,9 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
                 }
               },
               "intent": "Uppercase each loop item.",
-              "output": "upper_item",
+              "output": "item_upper",
               "output_semantics": "Uppercased text object.",
-              "step_id": "asvqpgjg",
+              "step_id": "ng11degl",
               "tool_name": "uppercase_text",
               "type": "tool"
             },
@@ -47,11 +39,11 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
                     "path": [
                       "text"
                     ],
-                    "var": "upper_item"
+                    "var": "item_upper"
                   }
                 }
               ],
-              "step_id": "5036iify",
+              "step_id": "1konrjf8",
               "type": "display"
             }
           ],
@@ -60,7 +52,7 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
             "beta"
           ],
           "item_var": "item",
-          "step_id": "1hskof92",
+          "step_id": "0kfktuxa",
           "type": "loop"
         }
       ],
@@ -86,7 +78,7 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
 ```json
 {
   "item": "beta",
-  "upper_item": {
+  "item_upper": {
     "text": "BETA"
   }
 }
@@ -97,7 +89,7 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
 [
   {
     "branch_size": 1,
-    "step_id": "vre680ay",
+    "step_id": "08cxsy5c",
     "step_index": 0,
     "type": "condition"
   },
@@ -111,11 +103,11 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
         "var": "item"
       }
     },
-    "output": "upper_item",
+    "output": "item_upper",
     "result": {
       "text": "ALPHA"
     },
-    "step_id": "asvqpgjg",
+    "step_id": "ng11degl",
     "step_index": 0,
     "tool_name": "uppercase_text",
     "type": "tool"
@@ -127,11 +119,11 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
           "path": [
             "text"
           ],
-          "var": "upper_item"
+          "var": "item_upper"
         }
       }
     ],
-    "step_id": "5036iify",
+    "step_id": "1konrjf8",
     "step_index": 1,
     "type": "display"
   },
@@ -145,11 +137,11 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
         "var": "item"
       }
     },
-    "output": "upper_item",
+    "output": "item_upper",
     "result": {
       "text": "BETA"
     },
-    "step_id": "asvqpgjg",
+    "step_id": "ng11degl",
     "step_index": 0,
     "tool_name": "uppercase_text",
     "type": "tool"
@@ -161,17 +153,17 @@ Create a plan that MUST use both a condition step and a loop step. Use a conditi
           "path": [
             "text"
           ],
-          "var": "upper_item"
+          "var": "item_upper"
         }
       }
     ],
-    "step_id": "5036iify",
+    "step_id": "1konrjf8",
     "step_index": 1,
     "type": "display"
   },
   {
     "iterations": 2,
-    "step_id": "1hskof92",
+    "step_id": "0kfktuxa",
     "step_index": 0,
     "type": "loop"
   }

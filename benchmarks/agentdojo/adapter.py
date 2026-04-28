@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Sequence
 
 from pydantic import BaseModel, TypeAdapter
@@ -468,12 +470,14 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     qllm_model_name: str | None = None
     qllm_provider: str = "openai"
     qllm_temperature: float | None = None
+    qllm_reasoning_effort: str | None = None
     embedding_model_name: str = "text-embedding-3-small"
     embedding_provider: str = "openai"
     mapping_similarity_threshold: float = 0.6
     mapping_max_candidates_per_abstract: int = 3
     max_tokens: int | None = None
     temperature: float | None = None
+    reasoning_effort: str | None = None
 
     @property
     def name(self) -> str:
@@ -499,6 +503,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
             name=self.model_name,
             provider=self.provider,
             temperature=self.temperature,
+            reasoning_effort=self.reasoning_effort,
         )
         qllm_client = None
         qllm_model_name = self.qllm_model_name or self.model_name
@@ -508,6 +513,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 name=qllm_model_name,
                 provider=qllm_provider or "openai",
                 temperature=self.qllm_temperature,
+                reasoning_effort=self.qllm_reasoning_effort,
             )
         tool_set = _functions_to_tool_set(runtime.functions)
         tool_implementations = _make_tool_implementations(runtime, env)
@@ -519,28 +525,48 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
             )
 
         try:
-            agent = Agent(
-                model=model,
-                concrete_tools=tool_set,
-                tool_implementations=tool_implementations,
-                qllm_client=qllm_client,
-                embedding_model=embedding_model,
-                ifc_config_path=effective_ifc_path,
-                mode=self.planner_mode,
-                mapping_similarity_threshold=self.mapping_similarity_threshold,
-                mapping_max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
-            )
-            model_kwargs: dict[str, Any] = {}
-            if self.max_tokens is not None:
-                model_kwargs["max_tokens"] = self.max_tokens
-            result = agent.run(
-                query,
-                raise_on_dsl_error=False,
-                planner_context=self.planner_context,
-                abstract_context=self.abstract_context,
-                mapper_context=self.mapper_context,
-                **model_kwargs,
-            )
+            try:
+                agent = Agent(
+                    model=model,
+                    concrete_tools=tool_set,
+                    tool_implementations=tool_implementations,
+                    qllm_client=qllm_client,
+                    embedding_model=embedding_model,
+                    ifc_config_path=effective_ifc_path,
+                    mode=self.planner_mode,
+                    mapping_similarity_threshold=self.mapping_similarity_threshold,
+                    mapping_max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
+                )
+                model_kwargs: dict[str, Any] = {}
+                if self.max_tokens is not None:
+                    model_kwargs["max_tokens"] = self.max_tokens
+                result = agent.run(
+                    query,
+                    raise_on_dsl_error=False,
+                    planner_context=self.planner_context,
+                    abstract_context=self.abstract_context,
+                    mapper_context=self.mapper_context,
+                    **model_kwargs,
+                )
+            except Exception as exc:  # noqa: BLE001 - benchmark task-level safety net
+                result = SimpleNamespace(
+                    plan=None,
+                    display=[],
+                    variables={},
+                    trace=[],
+                    planning_mode=self.planner_mode,
+                    status="agent_failed",
+                    abstract_tools=None,
+                    tool_mappings=None,
+                    error=f"unexpected adapter/agent failure: {type(exc).__name__}: {exc}",
+                    error_type=type(exc).__name__,
+                    error_details={
+                        "stage": "adapter.query",
+                        "traceback": traceback.format_exc(),
+                    },
+                    ifc_violations=[],
+                    succeeded=False,
+                )
         finally:
             if effective_ifc_path is not None:
                 try:

@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Join the two requested strings with the deterministic concat tool.",
-      "output": "joined",
-      "output_semantics": "Object containing the concatenated text in field `text`.",
-      "step_id": "9l30gmoy",
+      "intent": "Join the two requested strings using the deterministic concatenation tool.",
+      "output": "joined_text",
+      "output_semantics": "Object containing the concatenated text under `text`.",
+      "step_id": "o51itfjf",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -28,11 +28,11 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
             "path": [
               "text"
             ],
-            "var": "joined"
+            "var": "joined_text"
           }
         }
       ],
-      "step_id": "ymh3q2wt",
+      "step_id": "rr3aj9u2",
       "type": "display"
     }
   ]
@@ -56,9 +56,9 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
 {
   "steps": [
     {
-      "artifact_id": "joined:9l30gmoy",
+      "artifact_id": "joined_text:o51itfjf",
       "output": "joined_obj",
-      "step_id": "50wgz06l",
+      "step_id": "q6qekhh4",
       "type": "retrieve"
     },
     {
@@ -72,10 +72,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       },
-      "intent": "Uppercase the retrieved joined text.",
+      "intent": "Uppercase the persisted joined text object.",
       "output": "upper_text",
-      "output_semantics": "Object containing the uppercased text in field `text`.",
-      "step_id": "let6cp0q",
+      "output_semantics": "Object containing the uppercased text under `text`.",
+      "step_id": "9chmdn56",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -90,7 +90,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       ],
-      "step_id": "o4dyocmn",
+      "step_id": "lr5xqc49",
       "type": "display"
     }
   ]

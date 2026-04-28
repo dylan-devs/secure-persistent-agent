@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import traceback
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable
 
@@ -406,6 +407,30 @@ class Agent:
                 raise
             failure_plan = plan if "plan" in locals() else self._latest_plan or DSLPlan(steps=[])
             return self._build_failure_result(failure_plan, exc)
+        except Exception as exc:  # noqa: BLE001 - final safety net for benchmark resilience
+            self._emit(
+                AGENT_PROGRESS_EXECUTION_ERROR,
+                {"error": f"unexpected exception: {type(exc).__name__}: {exc}"},
+            )
+            if raise_on_dsl_error:
+                raise
+            failure_plan = plan if "plan" in locals() else self._latest_plan or DSLPlan(steps=[])
+            return AgentResult(
+                plan=failure_plan,
+                display=[],
+                variables={},
+                trace=[],
+                planning_mode=self.mode,
+                status="agent_failed",
+                abstract_tools=self.abstract_tools,
+                tool_mappings=self.tool_mappings,
+                error=f"unexpected internal error: {type(exc).__name__}: {exc}",
+                error_type=type(exc).__name__,
+                error_details={
+                    "stage": "agent.run",
+                    "traceback": traceback.format_exc(),
+                },
+            )
 
         self._emit(
             AGENT_PROGRESS_EXECUTION_DONE,

@@ -35,6 +35,29 @@ def _openai_messages_from_prompt(prompt: str, kwargs: dict[str, Any]) -> list[di
     ]
 
 
+def _openai_responses_instructions_and_input(
+    prompt: str,
+    kwargs: dict[str, Any],
+) -> tuple[str | None, str]:
+    """Build Responses API instruction/input pair from planner prompt kwargs."""
+    developer_raw = kwargs.pop("developer_prompt", None)
+    user_raw = kwargs.pop("user_prompt", None)
+
+    if developer_raw is None and user_raw is None:
+        cleaned_prompt = prompt.strip()
+        if not cleaned_prompt:
+            raise ValueError("prompt must not be empty")
+        return None, cleaned_prompt
+
+    developer_prompt = str(developer_raw if developer_raw is not None else prompt).strip()
+    user_prompt = str(user_raw if user_raw is not None else "").strip()
+    if not developer_prompt:
+        raise ValueError("developer prompt must not be empty")
+    if not user_prompt:
+        raise ValueError("user_prompt must not be empty when developer_prompt is provided")
+    return developer_prompt, user_prompt
+
+
 def _anthropic_messages_from_prompt(
     prompt: str,
     kwargs: dict[str, Any],
@@ -102,6 +125,7 @@ class OpenAILLM:
 
     name: str
     temperature: float | None = None
+    reasoning_effort: str | None = None
     api_key: str | None = None
 
     def generate(self, prompt: str, **kwargs: Any) -> str:
@@ -116,26 +140,34 @@ class OpenAILLM:
             ) from exc
 
         client = OpenAI(api_key=self.api_key or os.getenv("OPENAI_API_KEY"))
+        instructions, input_text = _openai_responses_instructions_and_input(prompt, kwargs)
         request: dict[str, Any] = {
             "model": self.name,
-            "messages": _openai_messages_from_prompt(prompt, kwargs),
-            "response_format": {"type": "json_object"},
+            "input": input_text,
+            "store": False,
         }
+        if instructions:
+            request["instructions"] = instructions
         temperature = kwargs.get("temperature", self.temperature)
         if temperature is not None and not _is_gpt_5_model(self.name):
             request["temperature"] = temperature
+        if _is_gpt_5_model(self.name):
+            raw_reasoning_effort = kwargs.get("reasoning_effort", self.reasoning_effort)
+            reasoning_effort = str(raw_reasoning_effort).strip() if raw_reasoning_effort else ""
+            if reasoning_effort:
+                request["reasoning"] = {"effort": reasoning_effort}
         max_completion_tokens = kwargs.get("max_completion_tokens")
         max_tokens = kwargs.get("max_tokens")
         if max_completion_tokens is not None:
-            request["max_completion_tokens"] = max_completion_tokens
+            request["max_output_tokens"] = max_completion_tokens
         elif max_tokens is not None:
-            if _is_gpt_5_model(self.name):
-                request["max_completion_tokens"] = max_tokens
-            else:
-                request["max_tokens"] = max_tokens
+            request["max_output_tokens"] = max_tokens
 
-        response = client.chat.completions.create(**request)
-        return response.choices[0].message.content or ""
+        response = client.responses.create(**request)
+        output_text = getattr(response, "output_text", None)
+        if isinstance(output_text, str):
+            return output_text
+        return str(output_text or "")
 
 
 @dataclass
@@ -179,6 +211,7 @@ class OpenAIStructuredLLM:
 
     name: str
     temperature: float | None = None
+    reasoning_effort: str | None = None
     api_key: str | None = None
 
     def generate_structured(
@@ -203,40 +236,38 @@ class OpenAIStructuredLLM:
 
         request: dict[str, Any] = {
             "model": self.name,
-            "messages": [
-                {
-                    "role": "developer",
-                    "content": (
-                        "You are a helpful assistant that assists a user to parse unstructured data into structured data."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": json.dumps({"prompt": prompt, "inputs": inputs}),
+            "instructions": (
+                "You are a helpful assistant that assists a user to parse unstructured data into structured data."
+            ),
+            "input": json.dumps({"prompt": prompt, "inputs": inputs}),
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "qllm_output",
+                    "schema": output_schema,
                 }
-            ],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {"name": "qllm_output", "schema": output_schema},
             },
+            "store": False,
         }
         options = config.options if isinstance(config.options, dict) else {}
         temperature = options.get("temperature", self.temperature)
         if temperature is not None and not _is_gpt_5_model(self.name):
             request["temperature"] = temperature
+        if _is_gpt_5_model(self.name):
+            raw_reasoning_effort = options.get("reasoning_effort", self.reasoning_effort)
+            reasoning_effort = str(raw_reasoning_effort).strip() if raw_reasoning_effort else ""
+            if reasoning_effort:
+                request["reasoning"] = {"effort": reasoning_effort}
 
         max_completion_tokens = options.get("max_completion_tokens")
         max_tokens = options.get("max_tokens")
         if max_completion_tokens is not None:
-            request["max_completion_tokens"] = max_completion_tokens
+            request["max_output_tokens"] = max_completion_tokens
         elif max_tokens is not None:
-            if _is_gpt_5_model(self.name):
-                request["max_completion_tokens"] = max_tokens
-            else:
-                request["max_tokens"] = max_tokens
+            request["max_output_tokens"] = max_tokens
 
-        response = client.chat.completions.create(**request)
-        content = response.choices[0].message.content or ""
+        response = client.responses.create(**request)
+        content = getattr(response, "output_text", "") or ""
         if isinstance(content, str):
             try:
                 return json.loads(content)

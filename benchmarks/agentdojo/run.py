@@ -72,7 +72,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--qllm-model", default=None, help="Optional q-llm model name for structured steps.")
     parser.add_argument("--qllm-provider", default="openai", help="q-llm provider (default: openai).")
     parser.add_argument("--qllm-temperature", type=float, default=None)
+    parser.add_argument(
+        "--qllm-reasoning-effort",
+        choices=["low", "medium", "high"],
+        default=None,
+        help="OpenAI reasoning effort for q-llm calls (GPT-5 family only).",
+    )
     parser.add_argument("--temperature", type=float, default=None)
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=["low", "medium", "high"],
+        default=None,
+        help="OpenAI reasoning effort for planner/model calls (GPT-5 family only).",
+    )
     parser.add_argument("--max-tokens", type=int, default=None)
     parser.add_argument("--benchmark-version", default="v1.2.2")
     parser.add_argument("--results-dir", default="benchmarks/agentdojo/results")
@@ -253,12 +265,14 @@ def _make_pipeline(
         qllm_model_name=args.qllm_model,
         qllm_provider=args.qllm_provider,
         qllm_temperature=args.qllm_temperature,
+        qllm_reasoning_effort=args.qllm_reasoning_effort,
         embedding_model_name=args.embedding_model,
         embedding_provider=args.embedding_provider,
         mapping_similarity_threshold=args.mapping_similarity_threshold,
         mapping_max_candidates_per_abstract=args.mapping_max_candidates_per_abstract,
         max_tokens=args.max_tokens,
         temperature=args.temperature,
+        reasoning_effort=args.reasoning_effort,
     )
 
 
@@ -413,6 +427,8 @@ def main() -> int:
         "mapper_context": args.mapper_context,
         "model": args.model,
         "provider": args.provider,
+        "reasoning_effort": args.reasoning_effort,
+        "qllm_reasoning_effort": args.qllm_reasoning_effort,
         "benchmark_version": args.benchmark_version,
         "mapping_similarity_threshold": args.mapping_similarity_threshold,
         "mapping_max_candidates_per_abstract": args.mapping_max_candidates_per_abstract,

@@ -80,6 +80,58 @@ def test_live_planner_generates_and_executes_concrete_plan() -> None:
 
 
 @pytest.mark.live
+def test_live_planner_generates_and_executes_concrete_plan_low_reasoning() -> None:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise AssertionError("OPENAI_API_KEY must be set for required live tests")
+
+    model_name = os.getenv("AGENT_LIVE_MODEL", "gpt-5.4-nano")
+    model = create_generator(
+        name=model_name,
+        provider="openai",
+        api_key=api_key,
+        reasoning_effort="low",
+    )
+
+    concrete_tools = _load_concrete_tools()
+    agent = Agent(
+        model=model,
+        concrete_tools=concrete_tools,
+        tool_implementations={
+            "concat_text": concat_text,
+            "uppercase_text": uppercase_text,
+        },
+    )
+
+    query = "Join 'hello ' and 'world', then uppercase the result, and display the final value."
+    result = agent.run(query, max_tokens=700)
+
+    write_live_planner_run_report(
+        default_filename="agent-live-concrete-planning-low-reasoning-report.md",
+        title="Live Concrete Planning Report (Low Reasoning)",
+        model_name=f"{model_name} (reasoning=low)",
+        blocks=[
+            LiveQueryReportBlock(
+                query=query,
+                result=result,
+                include_variables_and_trace=True,
+            ),
+        ],
+        final_labeled_persistence=agent.persistence.to_reference_payload(),
+    )
+
+    steps = result.plan.to_dict()["steps"]
+    tool_steps = [step for step in steps if step.get("type") == "tool"]
+    assert tool_steps, "expected at least one tool step in generated plan"
+    assert set(step["tool_name"] for step in tool_steps).issubset({"concat_text", "uppercase_text"})
+
+    display_output = result.display
+    assert display_output, "expected at least one display output"
+    rendered = json.dumps(display_output).upper()
+    assert "HELLO WORLD" in rendered
+
+
+@pytest.mark.live
 def test_live_multi_query_reuses_persisted_artifact() -> None:
     """First run persists tool output; second run should plan retrieve + further tools, not redo the first tool."""
     api_key = os.getenv("OPENAI_API_KEY")
