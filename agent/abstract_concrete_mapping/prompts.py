@@ -30,7 +30,7 @@ MAPPING_FEW_SHOT_RESPONSES: list[dict[str, Any]] = [
             "def input_mapping(**kwargs): return {'report_id': kwargs['report_token'], 'format': 'json'}"
         ),
         "output_mapping": (
-            "def output_mapping(result): return {'rows': result['data'], 'meta': {'source': 'fetch_report'}}}"
+            "def output_mapping(result): return {'rows': result['data'], 'meta': {'source': 'fetch_report'}}"
         ),
         "rationale": (
             "Abstract `batch_token` maps to concrete `report_id`; optional `format` literal. "
@@ -79,7 +79,7 @@ def _optional_mapper_context_block(mapper_context: str | None) -> str:
     if not text:
         return ""
     return f"""### Additional System Context
-The following context clarifies the operational environment of the agent using these tools. Use this context to informat your decisions about compatibility and mappings.
+The following context clarifies the operational environment of the agent using these tools. Use this context to inform your decisions about compatibility and mappings.
 
 {text}
 
@@ -105,22 +105,16 @@ Your job is to decide whether the concrete tool can **implement** the abstract t
 * `status`: `"success"` plus executable Python strings `input_mapping` and `output_mapping`, plus `rationale`, or
 * `status`: `"failure"` plus a non-empty `error` (and empty mapping strings).
 
-**Direction (read carefully; this differs from informal “ACE” prose elsewhere):**
-
-* The planner calls tools using **abstract** argument names. `input_mapping` receives those resolved values and must return a **dict of keyword arguments for the concrete tool** (keys = concrete `input_schema` properties). It does *not* receive “concrete parameters” as its formal parameters—those keys appear only in the **returned** dict.
-* `output_mapping` takes the **concrete** return value (one argument only) and returns a value matching the **abstract** `output_schema` for downstream steps.
+**Data flow (read first):** The planner calls tools with **abstract** argument names (validated against the abstract `input_schema`). `input_mapping` receives those values and must return a **dict of keyword arguments for the concrete tool**—each key must be a property of the concrete `input_schema` (no extra or invented parameters). **`output_mapping`** takes the **concrete** return value (one argument only) and returns a value matching the **abstract** `output_schema`.
 
 ---
 
 # Compatibility criteria (lenient matching)
 
 * **Prefer success** when a reasonable engineer would use this concrete tool to satisfy the abstract capability. “Massage” inputs and outputs: cast types, rename keys, reorder or wrap fields, and supply benign defaults when schemas allow it.
-* **Descriptions matter:** the concrete `description` should *implement* the same purpose as the abstract `description`. If they describe **fundamentally different** actions or domains, return failure—even if schemas could be forced syntactically.
-* **Wording vs purpose:** different wording for the **same** job is fine; a different job is not.
+* **Purpose over wording:** the concrete `description` should implement the **same** purpose as the abstract `description`. Different phrasing for the same job is fine; fundamentally different actions, domains, or jobs are not—return failure even if schemas could be forced syntactically. Also return failure if an honest mapping would require inventing data or contradicting those descriptions.
 * **Parameter names are soft:** the same role may use different names (e.g. abstract `name` vs concrete `id`, `user_id`, `query`, `keyword`, `term`). Treat vague terms (`keyword`, `term`, `id`) as umbrella concepts when intent aligns.
 * **Outputs:** assume a **single** logical tool return; reshape into the abstract `output_schema`. Be lenient on extras in the concrete payload—drop or map fields so the abstract contract is satisfied honestly.
-* **Concrete kwargs only:** every key in the dict returned by `input_mapping` must be a valid parameter for the concrete `input_schema`.
-* **Single JSON object** in your reply: no prose or code outside that object.
 
 ---
 
@@ -131,8 +125,6 @@ Your job is to decide whether the concrete tool can **implement** the abstract t
 3. The concrete return value is validated against the **concrete** `output_schema`, then passed into `output_mapping`.
 4. The value returned by `output_mapping` is validated against the **abstract** `output_schema` (or configured equivalent).
 
-If any honest mapping would require inventing data or contradicting descriptions, return `failure`.
-
 ---
 
 # `input_mapping` and `output_mapping` mechanics
@@ -141,14 +133,14 @@ The runtime builds a dict `D` whose keys are abstract `input_schema` property na
 
 * **Preferred:** `def input_mapping(<abstract fields>...):` or `def input_mapping(**kwargs):` so the runtime can call `input_mapping(**D)`.
 * **Fallback:** one positional parameter receiving the full dict, e.g. `def input_mapping(abstract_args):`, so the runtime calls `input_mapping(D)`.
-* **Return:** always a Python `dict` (concrete kwargs).
+* **Return:** always a Python `dict` (concrete kwargs; keys must be concrete `input_schema` properties).
 * **`output_mapping`:** exactly **one** parameter (the concrete result); return a value for the abstract `output_schema`.
 
 ---
 
 # Response format (exact fields)
 
-Return **one** JSON object. Avoid markdown code fences around the whole answer (raw JSON is preferred).
+Reply with **only** that JSON object—no surrounding prose or markdown code fences (raw JSON is preferred).
 
 * `abstract_tool`, `concrete_tool` (strings): must equal the `name` fields of the two tools.
 * `status`: `"success"` or `"failure"`.
