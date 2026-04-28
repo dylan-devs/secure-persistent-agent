@@ -15,9 +15,9 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "right": "world"
       },
       "intent": "Concatenate the two requested strings.",
-      "output": "joined",
-      "output_semantics": "Text object containing the joined string.",
-      "step_id": "0kdatoh1",
+      "output": "joined_text",
+      "output_semantics": "Object containing the concatenated text.",
+      "step_id": "e7fdpt63",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -28,14 +28,14 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
             "path": [
               "text"
             ],
-            "var": "joined"
+            "var": "joined_text"
           }
         }
       },
-      "intent": "Uppercase the concatenated result.",
-      "output": "uppercased",
-      "output_semantics": "Text object containing the uppercased string.",
-      "step_id": "qmw32lr4",
+      "intent": "Uppercase the concatenated text.",
+      "output": "upper_text",
+      "output_semantics": "Object containing the uppercased text.",
+      "step_id": "x0cakrx3",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -46,11 +46,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
             "path": [
               "text"
             ],
-            "var": "uppercased"
+            "var": "upper_text"
           }
         }
       ],
-      "step_id": "qb7fmcu8",
+      "step_id": "7mjtfjp5",
       "type": "display"
     }
   ]
@@ -69,10 +69,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ### Variables
 ```json
 {
-  "joined": {
+  "joined_text": {
     "text": "hello world"
   },
-  "uppercased": {
+  "upper_text": {
     "text": "HELLO WORLD"
   }
 }
@@ -91,11 +91,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
       "left": "hello ",
       "right": "world"
     },
-    "output": "joined",
+    "output": "joined_text",
     "result": {
       "text": "hello world"
     },
-    "step_id": "0kdatoh1",
+    "step_id": "e7fdpt63",
     "step_index": 0,
     "tool_name": "concat_text",
     "type": "tool"
@@ -111,15 +111,15 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           "path": [
             "text"
           ],
-          "var": "joined"
+          "var": "joined_text"
         }
       }
     },
-    "output": "uppercased",
+    "output": "upper_text",
     "result": {
       "text": "HELLO WORLD"
     },
-    "step_id": "qmw32lr4",
+    "step_id": "x0cakrx3",
     "step_index": 1,
     "tool_name": "uppercase_text",
     "type": "tool"
@@ -131,11 +131,11 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
           "path": [
             "text"
           ],
-          "var": "uppercased"
+          "var": "upper_text"
         }
       }
     ],
-    "step_id": "qb7fmcu8",
+    "step_id": "7mjtfjp5",
     "step_index": 2,
     "type": "display"
   }
@@ -145,7 +145,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
 ## Persisted References (with labels)
 ```json
 {
-  "joined:0kdatoh1": {
+  "joined_text:e7fdpt63": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -161,9 +161,9 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "intent": "Concatenate the two requested strings.",
-      "output_semantics": "Text object containing the joined string.",
-      "output_var": "joined",
-      "reference": "joined:0kdatoh1",
+      "output_semantics": "Object containing the concatenated text.",
+      "output_var": "joined_text",
+      "reference": "joined_text:e7fdpt63",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -178,7 +178,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "0kdatoh1"
+      "step_id": "e7fdpt63"
     },
     "label": {
       "confidentiality": "public",
@@ -188,7 +188,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
       "text": "hello world"
     }
   },
-  "uppercased:qmw32lr4": {
+  "upper_text:x0cakrx3": {
     "abstract_metadata": {
       "concrete_schema": {
         "additionalProperties": false,
@@ -203,10 +203,10 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         ],
         "type": "object"
       },
-      "intent": "Uppercase the concatenated result.",
-      "output_semantics": "Text object containing the uppercased string.",
-      "output_var": "uppercased",
-      "reference": "uppercased:qmw32lr4",
+      "intent": "Uppercase the concatenated text.",
+      "output_semantics": "Object containing the uppercased text.",
+      "output_var": "upper_text",
+      "reference": "upper_text:x0cakrx3",
       "schema": {
         "additionalProperties": false,
         "properties": {
@@ -221,7 +221,7 @@ Join 'hello ' and 'world', then uppercase the result, and display the final valu
         "type": "object"
       },
       "source": "tool_output",
-      "step_id": "qmw32lr4"
+      "step_id": "x0cakrx3"
     },
     "label": {
       "confidentiality": "public",
