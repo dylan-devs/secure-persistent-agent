@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -115,6 +116,27 @@ class ToolExecutionError(DSLExecutionError):
         self.step_id = step_id
         self.inputs = dict(inputs)
         self.cause = cause
+        self.trace_snapshot = (
+            [dict(s) for s in trace_snapshot] if trace_snapshot is not None else None
+        )
+
+
+class QLLMExecutionError(DSLExecutionError):
+    """Raised when a q-llm step fails (client/API error or output does not match output_schema)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        step_id: str | None,
+        cause: Exception | None = None,
+        output_schema: dict[str, Any] | None = None,
+        trace_snapshot: list[dict[str, Any]] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.step_id = step_id
+        self.cause = cause
+        self.output_schema = deepcopy(output_schema) if output_schema is not None else None
         self.trace_snapshot = (
             [dict(s) for s in trace_snapshot] if trace_snapshot is not None else None
         )

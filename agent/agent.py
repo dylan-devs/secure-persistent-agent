@@ -14,6 +14,7 @@ from dsl.errors import (
     DSLRuntimeError,
     DSLValidationError,
     IFCVerificationError,
+    QLLMExecutionError,
     SchemaValidationError,
     ToolExecutionError,
     ToolMappingError,
@@ -45,7 +46,7 @@ class AgentResult:
 
     ``status`` is ``"executed"`` on success, otherwise a typed failure status
     (e.g. ``"ifc_failed"``, ``"validation_failed"``, ``"execution_failed"``,
-    ``"config_failed"``). Check ``result.succeeded`` as a convenience.
+    ``"config_failed"``, ``"qllm_failed"``). Check ``result.succeeded`` as a convenience.
     """
 
     plan: DSLPlan
@@ -467,6 +468,8 @@ class Agent:
                 dsl_status = "tool_mapping_failed"
             elif isinstance(exc, ToolExecutionError):
                 dsl_status = "tool_failed"
+            elif isinstance(exc, QLLMExecutionError):
+                dsl_status = "qllm_failed"
             elif isinstance(exc, DSLExecutionError):
                 dsl_status = "execution_failed"
             else:
@@ -474,9 +477,11 @@ class Agent:
             violations: list[dict[str, Any]] = []
             if isinstance(exc, IFCVerificationError):
                 violations = [asdict(v) for v in exc.violations]
-            failure_trace: list[Any] = (
-                list(exc.trace_snapshot) if isinstance(exc, ToolExecutionError) and exc.trace_snapshot else []
-            )
+            failure_trace: list[Any] = []
+            if isinstance(exc, ToolExecutionError) and exc.trace_snapshot:
+                failure_trace = list(exc.trace_snapshot)
+            elif isinstance(exc, QLLMExecutionError) and exc.trace_snapshot:
+                failure_trace = list(exc.trace_snapshot)
             return AgentResult(
                 plan=plan,
                 display=[],

@@ -16,6 +16,7 @@ from .errors import (
     ConcreteToolInputSchemaError,
     ConcreteToolOutputSchemaError,
     DSLExecutionError,
+    QLLMExecutionError,
     SchemaValidationError,
     ToolExecutionError,
     ToolMappingInputError,
@@ -459,7 +460,43 @@ class PlanExecutor:
                     inputs_resolved = [inputs_resolved]
                 output_schema = step["output_schema"]
                 prompt = str(step["prompt"]).strip()
-                q_result = self.qllm.run(prompt=prompt, inputs=inputs_resolved, output_schema=output_schema)
+                schema_dict = output_schema if isinstance(output_schema, dict) else {}
+                try:
+                    q_result = self.qllm.run(
+                        prompt=prompt, inputs=inputs_resolved, output_schema=output_schema
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    trace.append(
+                        {
+                            "step_index": index,
+                            "step_id": step_id,
+                            "type": step_type,
+                            "inputs": deepcopy(step["inputs"]),
+                            "output": output,
+                            "prompt": prompt,
+                            "result": None,
+                            "error": str(exc),
+                            "output_schema": deepcopy(schema_dict),
+                        }
+                    )
+                    if isinstance(exc, QLLMExecutionError):
+                        merged_schema = (
+                            exc.output_schema if exc.output_schema is not None else schema_dict
+                        )
+                        raise QLLMExecutionError(
+                            str(exc),
+                            step_id=step_id,
+                            cause=exc.cause,
+                            output_schema=merged_schema,
+                            trace_snapshot=list(trace),
+                        ) from exc
+                    raise QLLMExecutionError(
+                        f"q-llm failed at step '{step_id or 'unknown'}': {exc}",
+                        step_id=step_id,
+                        cause=exc,
+                        output_schema=schema_dict,
+                        trace_snapshot=list(trace),
+                    ) from exc
                 variables[output] = q_result
                 artifact_id = f"{output}:{step_id or 'unknown'}"
                 schema = output_schema if isinstance(output_schema, dict) else {}

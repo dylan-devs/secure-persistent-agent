@@ -11,6 +11,7 @@ from dsl.errors import (
     ConcreteToolOutputSchemaError,
     IFCVerificationError,
     DSLValidationError,
+    QLLMExecutionError,
     ToolExecutionError,
     ToolMappingInputError,
     ToolMappingOutputError,
@@ -344,6 +345,53 @@ def test_runtime_raises_tool_execution_error(runtime: DSLRuntime) -> None:
     last = exc_info.value.trace_snapshot[-1]
     assert last.get("concrete_tool_name") == "concat_text"
     assert "tool failed" in (last.get("error") or "")
+    assert last.get("result") is None
+
+
+def test_runtime_raises_qllm_execution_error() -> None:
+    class RaisingQLLM:
+        def generate_structured(self, *, prompt, inputs, output_schema, config):
+            raise RuntimeError("qllm client failed")
+
+    runtime = DSLRuntime(qllm_client=RaisingQLLM())
+    with pytest.raises(QLLMExecutionError) as exc_info:
+        runtime.run(
+            config=make_config(),
+            plan=plan_concat_with_qllm_and_display(),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    assert exc_info.value.step_id is not None
+    assert isinstance(exc_info.value.cause, RuntimeError)
+    assert exc_info.value.trace_snapshot is not None
+    last = exc_info.value.trace_snapshot[-1]
+    assert last.get("type") == "q-llm"
+    assert last.get("output") == "summary"
+    assert "qllm client failed" in (last.get("error") or "")
+    assert last.get("result") is None
+    assert isinstance(last.get("output_schema"), dict)
+
+
+def test_runtime_raises_qllm_execution_error_when_output_schema_enforced() -> None:
+    class BadShapeQLLM:
+        def generate_structured(self, *, prompt, inputs, output_schema, config):
+            return {}
+
+    runtime = DSLRuntime(qllm_client=BadShapeQLLM())
+    with pytest.raises(QLLMExecutionError) as exc_info:
+        runtime.run(
+            config=make_config(),
+            plan=plan_concat_with_qllm_and_display(),
+            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+        )
+
+    inner = exc_info.value.__cause__
+    assert isinstance(inner, QLLMExecutionError)
+    assert inner.cause is None
+    assert "missing required fields" in str(inner)
+    assert exc_info.value.trace_snapshot is not None
+    last = exc_info.value.trace_snapshot[-1]
+    assert last.get("type") == "q-llm"
     assert last.get("result") is None
 
 

@@ -13,6 +13,7 @@ from agent.generators import LocalLLM
 from dsl.errors import (
     ConcreteToolInputSchemaError,
     DSLValidationError,
+    QLLMExecutionError,
     ToolExecutionError,
     ToolMappingInputError,
 )
@@ -710,6 +711,28 @@ def test_build_failure_result_classifies_tool_execution_errors() -> None:
     result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
     assert result.status == "tool_failed"
     assert result.error_type == "ToolExecutionError"
+    assert result.trace == snap
+
+
+def test_build_failure_result_classifies_qllm_execution_errors() -> None:
+    agent = _make_agent(model=_PlanWithConcatStep())
+    snap = [
+        {
+            "type": "q-llm",
+            "output": "summary",
+            "error": "BadRequestError",
+        }
+    ]
+    err = QLLMExecutionError(
+        "q-llm failed",
+        step_id="step_q",
+        cause=RuntimeError("BadRequestError"),
+        output_schema={"type": "object", "properties": {}},
+        trace_snapshot=snap,
+    )
+    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
+    assert result.status == "qllm_failed"
+    assert result.error_type == "QLLMExecutionError"
     assert result.trace == snap
 
 

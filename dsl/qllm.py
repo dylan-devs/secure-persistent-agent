@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .errors import DSLExecutionError
+from .errors import QLLMExecutionError
 from .types import QLLMConfig
 
 
@@ -21,13 +22,24 @@ class SupportsQuarantineGenerate(Protocol):
 def _validate_object_shape(schema: dict[str, Any], value: Any) -> None:
     if str(schema.get("type", "")).strip() != "object":
         return
+    schema_snapshot = deepcopy(schema)
     if not isinstance(value, dict):
-        raise DSLExecutionError("q-llm output must be an object per output_schema")
+        raise QLLMExecutionError(
+            "q-llm output must be an object per output_schema",
+            step_id=None,
+            cause=None,
+            output_schema=schema_snapshot,
+        )
     required = schema.get("required", [])
     if isinstance(required, list):
         missing = [name for name in required if name not in value]
         if missing:
-            raise DSLExecutionError(f"q-llm output missing required fields: {', '.join(missing)}")
+            raise QLLMExecutionError(
+                f"q-llm output missing required fields: {', '.join(missing)}",
+                step_id=None,
+                cause=None,
+                output_schema=schema_snapshot,
+            )
 
 
 @dataclass
