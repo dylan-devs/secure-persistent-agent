@@ -125,6 +125,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Disable live phase panels (abstract tools, mapping, plan, execution). Final summary unchanged.",
     )
+    parser.add_argument(
+        "--planner-context",
+        default=None,
+        help="Optional text appended to the developer-side planner prompt (domain assumptions, time zone, etc.).",
+    )
+    parser.add_argument(
+        "--abstract-context",
+        default=None,
+        help="In abstract mode: optional runtime text appended to the abstract-tool generation prompt.",
+    )
+    parser.add_argument(
+        "--mapper-context",
+        default=None,
+        help="In abstract mode: optional text for abstract-to-concrete pairwise mapping prompts.",
+    )
     return parser
 
 
@@ -134,12 +149,22 @@ def _run_query(
     query: str,
     dump_file: str,
     model_kwargs: dict[str, Any],
+    planner_context: str | None,
+    abstract_context: str | None,
+    mapper_context: str | None,
     pretty: bool,
     color_mode: ColorMode,
 ) -> bool:
     """Run one query. Returns False on IFC failure, parse/validation errors, or bad model output."""
     try:
-        result = agent.run(query, raise_on_dsl_error=False, **model_kwargs)
+        result = agent.run(
+            query,
+            raise_on_dsl_error=False,
+            planner_context=planner_context,
+            abstract_context=abstract_context,
+            mapper_context=mapper_context,
+            **model_kwargs,
+        )
     except (DSLRuntimeError, ValueError) as exc:
         print_cli_exception(query=query, exc=exc, color_mode=color_mode)
         write_dump_file(
@@ -223,6 +248,9 @@ def main() -> int:
                 query=user_query,
                 dump_file=args.dump_file,
                 model_kwargs=model_kwargs,
+                planner_context=args.planner_context,
+                abstract_context=args.abstract_context,
+                mapper_context=args.mapper_context,
                 pretty=args.pretty,
                 color_mode=color_mode,
             )
@@ -233,6 +261,9 @@ def main() -> int:
         query=args.query,
         dump_file=args.dump_file,
         model_kwargs=model_kwargs,
+        planner_context=args.planner_context,
+        abstract_context=args.abstract_context,
+        mapper_context=args.mapper_context,
         pretty=args.pretty,
         color_mode=color_mode,
     )

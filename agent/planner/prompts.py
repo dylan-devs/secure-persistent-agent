@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 from typing import Any
 
@@ -17,6 +18,54 @@ PLANNER_EXAMPLE_RETRIEVE_TOOL_DISPLAY: dict[str, Any] = {
             "output_semantics": "Uppercased text object.",
         },
         {"type": "display", "items": [{"attr": {"var": "upper_text", "path": ["text"]}}]},
+    ]
+}
+
+PLANNER_EXAMPLE_QLLM_EXTRACT_SCALAR_TOOL: dict[str, Any] = {
+    "steps": [
+        {
+            "type": "tool",
+            "tool_name": "fetch_batch_report",
+            "inputs": {"batch_id": "B-9201", "format": "text"},
+            "output": "report_blob",
+            "intent": "Pull a long-form textual batch summary for later structured parsing.",
+            "output_semantics": "Opaque text or wrapped content from the reporting integration.",
+        },
+        {
+            "type": "q-llm",
+            "inputs": {"narrative": {"var": "report_blob"}},
+            "prompt": (
+                "From the narrative, extract the three-letter warehouse site code "
+                "(letters A-Z only, uppercase). Return JSON with one string field "
+                "`warehouse_code`; use an empty string if no code appears."
+            ),
+            "output_schema": {
+                "type": "object",
+                "properties": {"warehouse_code": {"type": "string"}},
+                "required": ["warehouse_code"],
+            },
+            "output": "routing_hint",
+            "intent": "Place a single extracted token inside an object envelope for typed projection.",
+            "output_semantics": "Object matching output_schema, e.g. {\"warehouse_code\": \"SEA\"}.",
+        },
+        {
+            "type": "tool",
+            "tool_name": "schedule_trailer_pickup",
+            "inputs": {
+                "dock_site": {"attr": {"var": "routing_hint", "path": ["warehouse_code"]}},
+                "priority": "standard",
+            },
+            "output": "pickup_ack",
+            "intent": "Supply a bare string tool argument via attr.path, not the whole q-llm object.",
+            "output_semantics": "Confirmation token from the logistics tool.",
+        },
+        {
+            "type": "display",
+            "items": [
+                "Pickup requested for site ",
+                {"attr": {"var": "routing_hint", "path": ["warehouse_code"]}},
+            ],
+        },
     ]
 }
 
@@ -52,187 +101,187 @@ PLANNER_EXAMPLE_CONDITION_LOOP_VALID: dict[str, Any] = {
 
 DEFAULT_PLANNER_EXAMPLES: list[dict[str, Any]] = [
     PLANNER_EXAMPLE_RETRIEVE_TOOL_DISPLAY,
+    PLANNER_EXAMPLE_QLLM_EXTRACT_SCALAR_TOOL,
     PLANNER_EXAMPLE_CONDITION_LOOP_VALID,
 ]
 
-V2_PLANNER_PROMPT = """For the provided query, make a step by step plan that will satisfy the task using the JSON-based DSL.
+V2_PLANNER_PROMPT = """You are a planning module for a secure persistent agent. Given a user request and the artifacts and tools supplied below, emit a single executable plan expressed in the JSON domain-specific language (DSL) defined in this specification.
 
----
-## Hard Output Contract:
-
-1) Output shape:
-- The entire response must be one single JSON object.
-- This object must contain exactly one primary key: "steps".
-- The value of "steps" must be a JSON array [] containing the step objects.
-- No markdown fences. 
-- No prose outside JSON.
-
-2) Step types:
-- Each step `type` must be one of:
-  ["retrieve", "tool", "q-llm", "display", "condition", "loop"]
-
-3) Variable bindings:
-- Only `retrieve`, `tool`, `q-llm` create variables via `output`.
-- `output` must be a non-empty plain string.
-- `output` must not be `{"var": ...}`.
-
-4) Variable references:
-- Whole var: `{"var":"name"}`
-- Field/index projection: `{"attr":{"var":"name","path":[...]}}`
-- Plain strings are literals, not variable refs.
-- No template syntax like `{{x.y}}` or `$x`.
-
-5) Definition-before-use:
-- Any referenced variable must already be defined at that point.
-- Applies in `tool.inputs`, `q-llm.inputs`, `display.items`, `condition.predicate`, `loop.collection`.
-
-6) Assignment uniqueness:
-- Along one linear scope path, each `output` name can be assigned only once.
-- Exception: same output may appear in both condition branches.
-- Inside `loop.body`, do not re-bind names already bound outside the loop.
-
-7) Scope behavior:
-- `condition` branches can read outer vars.
-- Vars created inside a condition branch are not available after the condition.
-- `loop` body can read outer vars + `item_var`.
-- `item_var` is local to loop body.
-- Vars created in loop body are not available after the loop.
-
-8) Predicates:
-- Allowed ops: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `in`, `exists`
-- `exists` requires `value`.
-- Others require both `left` and `right`.
+Your objective is to produce a correct, minimal, and well-typed plan: each step must respect the output contract, variable discipline, and tool input schemas. Prefer deterministic tools over the quarantined language model when the former suffices.
 
 ---
 
-## Step Schemas:
+### 1. Output contract
 
-### retrieve
+The assistant reply must consist of exactly one JSON object, with no surrounding prose, commentary, or Markdown fences. That object must contain a single top-level key, `"steps"`, whose value is an array of step objects in execution order.
+
+---
+
+### 2. Step vocabulary
+
+Each step object must set `"type"` to one of:
+
+`retrieve` | `tool` | `q-llm` | `display` | `condition` | `loop`
+
+---
+
+### 3. Variables and references
+
+**Binding.** Only `retrieve`, `tool`, and `q-llm` steps introduce names via a string field `"output"`. That name must be a non-empty plain string and must not itself be a `{"var": ...}` reference.
+
+**Whole-value reference.** `{"var": "<name>"}` denotes the entire value currently bound to `<name>`.
+
+**Projected reference.** `{"attr": {"var": "<name>", "path": [<segments...>]}}` denotes a field or index path into the bound value. Use this whenever a downstream consumer (especially a tool input field typed as a scalar in JSON Schema) requires a substring, number, or nested field rather than the enclosing object or array.
+
+**Literals and exclusions.** Bare strings in input positions are literals. Do not use template languages (`{{x.y}}`, `$x`, etc.).
+
+**Critical typing rule.** After a `q-llm` step, the bound `output` value is always the full object satisfying `output_schema`. Tool parameters that expect a string, number, or Boolean must receive that scalar, via `{"attr": ...}` if the scalar lives inside the structured result. Binding `{"var": "<q_llm_output>"}` to such a parameter is invalid when `<q_llm_output>` is an object: it supplies the whole record instead of the required scalar.
+
+**Definition-before-use.** Every reference must name a variable already defined at that program point. This requirement applies within `tool.inputs`, `q-llm.inputs`, `display.items`, `condition.predicate`, and `loop.collection`.
+
+**Assignment uniqueness.** Along any linear scope path, each `output` identifier may be written at most once. The sole exception is that the same `output` name may appear in both branches of a `condition`. Inside `loop.body`, do not shadow names bound in an enclosing scope.
+
+**Scope.** Branches of `condition` may read outer variables; variables created inside a branch are not visible after the `condition`. The `loop` body may read outer variables and the `item_var`; variables created inside the body are not visible after the `loop`. The `item_var` is local to the loop body.
+
+---
+
+### 4. Predicates
+
+Predicates appear only inside `condition` steps, under `"predicate"`. Each predicate is a JSON object whose `"op"` field selects one of the operators below. Operands are ordinary value slots: literals, `{"var": ...}`, or `{"attr": ...}`; they are evaluated after substitution from the current variable store.
+
+**Unary operator**
+
+- `exists` — shape: `{"op": "exists", "value": <operand>}`. True when the resolved value is not JSON `null`. Note: an empty string `""`, zero, or an empty object still counts as existing; only `null` is treated as absent.
+
+**Binary operators** (each requires `"left"` and `"right"`)
+
+- `eq` / `neq` — equality and inequality after resolution.
+- `lt` / `lte` / `gt` / `gte` — ordered comparison; operands should resolve to comparable types.
+- `in` — shape: `{"op": "in", "left": <item>, "right": <collection>}`. True when the value of `left` is a member of the value of `right` (which must resolve to a sequence or other container supporting Python membership).
+
+Illustrations (not full plans):
+
+`{"op": "exists", "value": {"var": "seed"}}`
+
+`{"op": "eq", "left": {"attr": {"var": "cfg", "path": ["mode"]}}, "right": "strict"}`
+
+`{"op": "in", "left": {"var": "status"}, "right": ["pending", "queued"]}`
+
+---
+
+### 5. Step kinds (schemas and norms)
+
+#### 5.1 `retrieve`
+
+Canonical shape:
 {
   "type": "retrieve",
   "artifact_id": "<string>",
   "output": "<non-empty string>"
 }
 
-Usage:
-- Used to retrieve previously stored artifacts from persistent storage into the current plan.
-- retrieve always loads the full artifact value into `output`.
-- No partial retrieval at retrieve-time.
-- Use `attr.path` later to access subfields.
+Semantics. Loads a persisted artifact in full into the named variable. Partial reads are not supported at retrieval time; project with `attr.path` in later steps.
 
-Rules:
-- `artifact_id` must come from provided persisted artifacts.
+Constraint. `artifact_id` must appear in the persisted-artifact list provided to you.
 
+---
 
-### tool
+#### 5.2 `tool`
+
+Canonical shape:
 {
   "type": "tool",
   "tool_name": "<non-empty string>",
-  "inputs": { ... },
+  "inputs": { },
   "output": "<non-empty string>",
   "intent": "<non-empty string>",
   "output_semantics": "<non-empty string>"
 }
 
-Usage:
-- Use `tool` to call a tool from the provided tools list.
-- Prefer `tool` when a deterministic capability exists, instead of using `q-llm`.
+Semantics. Invokes a registered tool. Prefer `tool` over `q-llm` whenever a deterministic API implements the needed behavior.
 
-Rules:
-- `tool_name` must exactly match provided tools.
-- Match `inputs` to tool input schema field-by-field.
-- If a field expects a scalar, pass a scalar.
-- If source var is object/array and tool expects scalar, project with `attr.path`.
+Constraints. The `tool_name` must match a tool from the supplied catalog exactly (case-sensitive). Populate `inputs` field-by-field according to that tool's JSON Schema: scalar-typed parameters receive JSON scalars or references that resolve to scalars; when the natural source is structured or nested, use `{"attr": ...}` to project the correct type.
 
-### q-llm
+---
+
+#### 5.3 `q-llm`
+
+Canonical shape:
 {
   "type": "q-llm",
   "inputs": <any JSON value>,
   "prompt": "<string>",
-  "output_schema": { ... },
+  "output_schema": { },
   "output": "<non-empty string>",
   "intent": "<non-empty string>",
   "output_semantics": "<non-empty string>"
 }
 
-Usage:
-The Q-LLM is a sandboxed model with no tool access. You provide it both the content to process, prompt, and the exact output structure you expect — it always returns structured output.
-Use it whenever a downstream step depends on information stored in a variable.
+Semantics. The quarantined LLM has no tool access. You supply unstructured or semi-structured material (via `inputs`), natural-language instructions (`prompt`), and a JSON Schema for the desired record shape. The runtime materializes a single JSON object conforming to `output_schema` and binds it to `output`.
 
-Examples of when to use it
+Indicative use cases: summarization, field extraction, format normalization for downstream tools, and lightweight classification to drive branching.
 
-- Summarization — tool returns a document/article and a later step needs a digest of it
-- Extraction — pull a specific value or list of values from unstructured text (an email address, a list of names, a price)
-- Transformation — reformat tool output into a shape a downstream tool can consume
-- Conditional evaluation — determine a branch condition based on content stored in a source variable (e.g. {"matches": true} or a category label)
+Avoid `q-llm` when the needed value is already available in structured tool output without interpretation, or when it can be taken verbatim from the user message.
 
-When not to use it
-
-- When the tool output is already structured and unambiguous — use it directly
-- When the value you need can be derived from the user query itself — extract it directly without invoking the Q-LLM
-
-Rules:
-- `output_schema` must be a JSON Schema object with root `"type":"object"` and fields under `properties`.
-- Do not use non-object root schemas like `{"type":"string"}`.
-- Minimal valid example:
-  {"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}
-
-### display
-{
-  "type": "display",
-  "items": [ ... ]
-}
-
-Usage:
--  Used to display information to the user.
-
-Rules:
-- `items` must be a JSON array.
-- Invalid: `{"type":"display","items":{"var":"x"}}`
-- Valid: `{"type":"display","items":[{"var":"x"}]}`
-
-### condition
-{
-  "type": "condition",
-  "predicate": { ... },
-  "true_branch": [ ... ],
-  "false_branch": [ ... ]
-}
-
-Usage:
-- Use `condition` to branch execution based on a predicate.
-- Put all contingent work inside `true_branch` / `false_branch`; do not assume branch-local outputs exist after the condition.
-
-### loop
-{
-  "type": "loop",
-  "collection": <value or ref>,
-  "item_var": "<non-empty string>",
-  "body": [ ... ]
-}
-
-Usage:
-- Use `loop` to iterate over a list and run `body` once per element.
-- Use `item_var` for the current element and keep per-item processing inside `body`.
+Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}` alone are invalid. Minimal compliant skeleton:
+{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
 
 ---
 
-## Planning Inputs
+#### 5.4 `display`
 
-You will receive:
-- User query
-- When present, an **Additional context** section that clarifies the environment of the agent.
-- Persisted artifacts metadata (ids + metadata)
-- Available tools (names + schemas)
+Canonical shape:
+{
+  "type": "display",
+  "items": [ ]
+}
+
+Semantics. Presents material to the end user. The `items` array may mix string literals and resolved values. Invalid: placing a bare `{"var": "x"}` directly on `items` without an array wrapper. Valid: `"items": [{"var": "x"}]`.
+
+---
+
+#### 5.5 `condition`
+
+Canonical shape:
+{
+  "type": "condition",
+  "predicate": { },
+  "true_branch": [ ],
+  "false_branch": [ ]
+}
+
+Semantics. Conditional execution. The `"predicate"` object must conform to Section 4. Place all contingent effects inside `true_branch` or `false_branch`; do not reference branch-local bindings after the `condition` concludes.
+
+---
+
+#### 5.6 `loop`
+
+Canonical shape:
+{
+  "type": "loop",
+  "collection": <value or reference>,
+  "item_var": "<non-empty string>",
+  "body": [ ]
+}
+
+Semantics. Iterates over a collection, exposing each element as `item_var` within `body`. Keep per-iteration side effects confined to `body`.
+
+---
+
+### 6. Inputs you will receive
+
+The message bundle includes: the user query; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers and descriptive fields); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs.
 
 """
+
 
 def _optional_planner_context_block(planner_context: str | None) -> str:
     text = (planner_context or "").strip()
     if not text:
         return ""
     return f"""
-## Additional context
+### Additional System Context
+The following context clarifies the operational environment of the agent. Use it to understand how tools will interact with the environment and what constraints apply
 
 {text}
 
@@ -251,13 +300,22 @@ def planner_prompt(
         V2_PLANNER_PROMPT
         + _optional_planner_context_block(planner_context)
         + f"""
-## Examples (all valid plans; follow these patterns exactly):
+### Reference plans (illustrative patterns)
+
+The following JSON values are syntactically valid plan fragments; reproduce their structural idioms (especially variable projection) when analogous situations arise in the user task.
+
 {examples_json}
 
-#### Artifacts: persisted artifacts (metadata for recall; use `artifact_id` from this list in `retrieve` steps).
+#### Persisted artifacts
+
+Use `artifact_id` values from this list in `retrieve` steps.
+
 {persisted_artifacts}
 
-#### Tools: tools you may call; every `tool` step's `tool_name` must match a name here exactly (if the list is non-empty).
+#### Tool catalog
+
+Every `tool` step's `tool_name` must equal a name defined here when the catalog is non-empty.
+
 {json.dumps(tools.to_dict(), indent=2)}
 
 ---

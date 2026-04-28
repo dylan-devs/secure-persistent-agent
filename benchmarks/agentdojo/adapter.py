@@ -389,6 +389,19 @@ def _default_ifc_policy() -> dict[str, dict[str, str]]:
     }
 
 
+def _with_default_ifc_labels(raw_policy: Any) -> dict[str, Any]:
+    """Ensure a tool policy has IFC labels while preserving execution settings."""
+    base = _default_ifc_policy()
+    if not isinstance(raw_policy, dict):
+        return base
+    merged: dict[str, Any] = dict(raw_policy)
+    if not isinstance(merged.get("input"), dict):
+        merged["input"] = base["input"]
+    if not isinstance(merged.get("output"), dict):
+        merged["output"] = base["output"]
+    return merged
+
+
 def _materialize_runtime_ifc_config(
     ifc_config_path: str | None,
     function_names: Sequence[str],
@@ -409,8 +422,7 @@ def _materialize_runtime_ifc_config(
         tool_policies = {}
 
     for fn_name in function_names:
-        if fn_name not in tool_policies:
-            tool_policies[fn_name] = _default_ifc_policy()
+        tool_policies[fn_name] = _with_default_ifc_labels(tool_policies.get(fn_name))
     payload["tool_policies"] = tool_policies
 
     with tempfile.NamedTemporaryFile(
@@ -449,6 +461,9 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     planner_mode: str = "concrete"
     # Appended to the developer-side planner prompt (e.g. assumed calendar year for benchmark simulators).
     planner_context: str | None = None
+    # In abstract mode: extra text for abstract tool synthesis and for pairwise abstract-to-concrete mapping.
+    abstract_context: str | None = None
+    mapper_context: str | None = None
     ifc_config_path: str | None = None
     qllm_model_name: str | None = None
     qllm_provider: str = "openai"
@@ -463,7 +478,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     @property
     def name(self) -> str:
         mode = "ifc" if self.ifc_config_path else "no-ifc"
-        base = f"secure-persistent-agent-{self.provider}-{self.model_name}-{mode}"
+        base = f"secure-persistent-agent-{self.provider}-{self.model_name}-{self.planner_mode}-{mode}"
         if _pipeline_name_matches_agentdojo_model_registry(base):
             return base
         return f"{base}-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}"
@@ -522,6 +537,8 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 query,
                 raise_on_dsl_error=False,
                 planner_context=self.planner_context,
+                abstract_context=self.abstract_context,
+                mapper_context=self.mapper_context,
                 **model_kwargs,
             )
         finally:

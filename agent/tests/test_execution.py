@@ -9,7 +9,7 @@ from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.parser import parse_plan
-from dsl.types import DSLRuntimeResult, IFCResult
+from dsl.types import DSLRuntimeResult, IFCResult, ToolExecutionConfig
 from dsl.types import SecurityLabel
 
 from .tool_impls import concat_text
@@ -466,3 +466,24 @@ def test_display_policy_defaults_to_query_label_when_omitted() -> None:
         "confidentiality": "internal",
         "integrity": "trusted",
     }
+
+
+def test_runtime_config_includes_per_tool_execution_blocks_when_present() -> None:
+    executor = AgentExecutor(
+        tools={"concat_text": concat_text},
+        persistence=InMemoryPersistence(),
+        tool_execution_policies={
+            "concat_text": ToolExecutionConfig(
+                mode="docker",
+                image="example/tool-runner:latest",
+                timeout_sec=12,
+                network="bridge",
+            )
+        },
+    )
+    runtime_config = executor._build_dsl_runtime_config()
+    execution = runtime_config["tool_policies"]["concat_text"]["execution"]
+    assert execution["mode"] == "docker"
+    assert execution["image"] == "example/tool-runner:latest"
+    assert execution["timeout_sec"] == 12
+    assert execution["network"] == "bridge"

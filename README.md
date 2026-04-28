@@ -19,6 +19,18 @@ cp .env.example .env
 
 Then set required API keys in `.env`.
 
+### Default Docker Tool Runner Image
+
+If you use Docker-backed tool execution policies, build the default image once:
+
+```bash
+uv run python scripts/build_tool_runner_image.py
+```
+
+This creates `secure-persistent-agent-tool-runner:latest`, which is the default
+image used when a tool policy sets `"execution": {"mode": "docker"}` without an
+explicit image.
+
 ### Run the Agent
 
 ```bash
@@ -52,3 +64,26 @@ TBD
 ## Architecture
 
 Architecture details are documented in `ARCHITECTURE.md`.
+
+## Tool Policy Execution Settings
+
+Execution policy is configured per tool under `tool_policies.<tool>.execution`.
+Example:
+
+```json
+{
+  "tool_policies": {
+    "concat_text": {
+      "input": { "confidentiality": "internal", "integrity": "untrusted" },
+      "output": { "confidentiality": "internal", "integrity": "trusted" },
+      "execution": { "mode": "docker" }
+    }
+  }
+}
+```
+
+Defaults:
+- missing `execution` -> `in_process`
+- docker without `image` -> `secure-persistent-agent-tool-runner:latest`
+- docker `timeout_sec` default `30`
+- docker `network` default `"none"`

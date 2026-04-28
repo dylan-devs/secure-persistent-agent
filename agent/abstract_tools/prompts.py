@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 ABSTRACT_TOOL_PROMPT = f"""## Role:
-Create a reusable abstract tool suite that will be used by an LLM agent to complete the user's query.
+Produce tool schemas that a downstream LLM agent will select from when building a plan to complete the user's query.
 
 ---
-
 ## Task:
-- Infer the kind of environment the query belongs to, such as calendar, email, files, workspace, database, travel, banking, or a small mix of those domains.
-- Create a coherent palette of reusable, composable tools for that environment. The downstream planner will choose which tools from this suite to use for the current query.
+- Identify the environment the query requires — such as calendar, email, files, workspace, database, travel, or banking — including cases where the query spans a small mix of domains
+- Create a coherent tool suite of reusable, composable tools for that environment. The downstream planner will choose which tools from this suite to use for the current query.
 - Prefer stable domain capabilities over one-off tools that encode the exact execution plan.
+- Tool names and schemas must describe general environment capabilities, not the specifics of the user's query
 - Do not create tools for work an LLM can perform itself. Natural-language reasoning, summarization, filtering already-loaded data, and parsing unstructured text into structured data are provided by the LLM.
+- A query that requires current, live, or real-time data typically requires a tool, even if the LLM has general knowledge on the topic.
 - Keep the suite compact: include the domain tools likely needed to navigate the environment, but avoid redundant tools and cap the output at 8 tools unless the query clearly requires more.
 - Return only the tool schemas to provide the LLM agent.
-
 ---
 
 ## Rules:
@@ -54,11 +54,20 @@ Create a reusable abstract tool suite that will be used by an LLM agent to compl
     ]
 }}
 
-## Do not force tools
-If the query can be completed without any external environment access then the output must be:
+If the query can be completed without any tools then the output must be:
+
 {{
   "tools": []
 }}
-
 """
 
+def abstract_tool_prompt(abstract_context: str | None = None) -> str:
+    """Build the developer/system prompt for abstract tool generation."""
+    if not (abstract_context and abstract_context.strip()):
+        return ABSTRACT_TOOL_PROMPT
+    return f"""{ABSTRACT_TOOL_PROMPT}
+---
+## Additional System Context
+The following context clarifies the operational environment of the agent. Use this context to shape the types of tools generated. If the context mentions specific tools, you might want to generate them.
+{abstract_context.strip()}
+"""

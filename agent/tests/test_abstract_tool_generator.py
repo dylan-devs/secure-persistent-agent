@@ -36,5 +36,5 @@ def test_abstract_tool_generator_raises_on_non_object_json() -> None:
 
 def test_abstract_tool_prompt_requests_reusable_domain_suite() -> None:
     assert "kind of environment" in ABSTRACT_TOOL_PROMPT
-    assert "reusable, composable abstract tools" in ABSTRACT_TOOL_PROMPT
+    assert "reusable, composable tools" in ABSTRACT_TOOL_PROMPT
     assert "downstream planner will choose" in ABSTRACT_TOOL_PROMPT

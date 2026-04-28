@@ -9,7 +9,7 @@ from agent.utils import parse_json_response
 
 from .models import ToolSet
 
-from .prompts import ABSTRACT_TOOL_PROMPT
+from .prompts import abstract_tool_prompt
 
 
 @dataclass
@@ -18,23 +18,29 @@ class AbstractToolGenerator:
 
     model: SupportsGenerate
 
-    def _build_prompts(self, query: str) -> tuple[str, str]:
+    def _build_prompts(
+        self, query: str, *, abstract_context: str | None = None
+    ) -> tuple[str, str]:
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("query must not be empty")
 
-        developer_prompt = ABSTRACT_TOOL_PROMPT
+        developer_prompt = abstract_tool_prompt(abstract_context)
         user_prompt = f"""## User query:
 {cleaned_query}"""
         return developer_prompt, user_prompt
 
-    def generate(self, query: str, **kwargs: Any) -> ToolSet:
-        developer_prompt, user_prompt = self._build_prompts(query)
+    def generate(
+        self, query: str, *, abstract_context: str | None = None, **llm_kwargs: Any
+    ) -> ToolSet:
+        developer_prompt, user_prompt = self._build_prompts(
+            query, abstract_context=abstract_context
+        )
         raw_response = self.model.generate(
             developer_prompt,
             developer_prompt=developer_prompt,
             user_prompt=user_prompt,
-            **kwargs,
+            **llm_kwargs,
         )
         try:
             parsed = parse_json_response(raw_response)

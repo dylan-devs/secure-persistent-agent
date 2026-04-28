@@ -19,7 +19,7 @@ from dsl.errors import (
     ToolMappingError,
 )
 from dsl.ifc.policies import ToolPolicyStore
-from dsl.types import DSLRuntimeResult, SecurityLabel
+from dsl.types import DEFAULT_DOCKER_TOOL_IMAGE, DSLRuntimeResult, SecurityLabel, ToolExecutionConfig
 from dsl.tools import collect_tool_step_names
 
 from dsl.executor import ExecutionResult
@@ -103,7 +103,13 @@ class Agent:
     def __post_init__(self) -> None:
         self._validate_mode()
         self._validate_tool_coverage()
-        ifc_lattice, ifc_tool_policies, ifc_query_label, ifc_display_policy = self._load_ifc_components()
+        (
+            ifc_lattice,
+            ifc_tool_policies,
+            tool_execution_policies,
+            ifc_query_label,
+            ifc_display_policy,
+        ) = self._load_ifc_components()
         self._planner = DSLPlanner(model=self.model)
         self._abstract_tool_generator = AbstractToolGenerator(model=self.model)
         self._tool_mapper = ToolMapper(
@@ -120,6 +126,7 @@ class Agent:
             abstract_tools=self.abstract_tools,
             ifc_lattice=ifc_lattice,
             ifc_tool_policies=ifc_tool_policies,
+            tool_execution_policies=tool_execution_policies,
             ifc_query_label=ifc_query_label,
             ifc_display_policy=ifc_display_policy,
             planning_mode=self.mode,
@@ -151,6 +158,58 @@ class Agent:
             raise ValueError("ifc config 'tool_policies' must be an object")
         return ToolPolicyStore.from_dict(tool_policies)
 
+    def _parse_tool_execution_policies(
+        self,
+        tool_policies: dict | None,
+    ) -> dict[str, ToolExecutionConfig]:
+        if tool_policies is None:
+            return {}
+        if not isinstance(tool_policies, dict):
+            raise ValueError("ifc config 'tool_policies' must be an object")
+        parsed: dict[str, ToolExecutionConfig] = {}
+        for raw_name, raw_policy in tool_policies.items():
+            if not isinstance(raw_policy, dict):
+                raise ValueError(f"ifc config tool policy '{raw_name}' must be an object")
+            tool_name = str(raw_name).strip()
+            execution = raw_policy.get("execution")
+            if execution is None:
+                parsed[tool_name] = ToolExecutionConfig(mode="in_process")
+                continue
+            if not isinstance(execution, dict):
+                raise ValueError(f"ifc config tool policy '{tool_name}'.execution must be an object")
+            mode = str(execution.get("mode", "in_process")).strip().lower() or "in_process"
+            if mode not in {"in_process", "docker"}:
+                raise ValueError(
+                    f"ifc config tool policy '{tool_name}'.execution.mode must be one of: in_process, docker"
+                )
+            timeout_raw = execution.get("timeout_sec", 30)
+            if isinstance(timeout_raw, bool):
+                raise ValueError(
+                    f"ifc config tool policy '{tool_name}'.execution.timeout_sec must be a positive integer"
+                )
+            try:
+                timeout_sec = int(timeout_raw)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"ifc config tool policy '{tool_name}'.execution.timeout_sec must be a positive integer"
+                ) from exc
+            if timeout_sec <= 0:
+                raise ValueError(
+                    f"ifc config tool policy '{tool_name}'.execution.timeout_sec must be a positive integer"
+                )
+            network = str(execution.get("network", "none")).strip() or "none"
+            image_raw = execution.get("image")
+            image = str(image_raw).strip() if image_raw is not None else None
+            if mode == "docker" and not image:
+                image = DEFAULT_DOCKER_TOOL_IMAGE
+            parsed[tool_name] = ToolExecutionConfig(
+                mode=mode,
+                image=image,
+                timeout_sec=timeout_sec,
+                network=network,
+            )
+        return parsed
+
 
     def _parse_query_label(self, query_label: dict | None) -> SecurityLabel | None:
         if query_label is None:
@@ -177,7 +236,13 @@ class Agent:
 
     def _load_ifc_components(
         self,
-    ) -> tuple[dict[str, Any] | None, ToolPolicyStore | None, SecurityLabel | None, SecurityLabel | None]:
+    ) -> tuple[
+        dict[str, Any] | None,
+        ToolPolicyStore | None,
+        dict[str, ToolExecutionConfig],
+        SecurityLabel | None,
+        SecurityLabel | None,
+    ]:
         """Load and validate the optional IFC config file.
 
         Returns (lattice, tool_policies, query_label, display_policy), each of which
@@ -191,13 +256,20 @@ class Agent:
 
         tool_policies = cfg.get("tool_policies")
         parsed_tool_policies = self._parse_tool_policies(tool_policies)
+        parsed_tool_execution_policies = self._parse_tool_execution_policies(tool_policies)
 
         query_label = cfg.get("query_label")
         parsed_query_label = self._parse_query_label(query_label)
         display_policy = cfg.get("display_policy")
         parsed_display_policy = self._parse_display_policy(display_policy)
 
-        return lattice, parsed_tool_policies, parsed_query_label, parsed_display_policy
+        return (
+            lattice,
+            parsed_tool_policies,
+            parsed_tool_execution_policies,
+            parsed_query_label,
+            parsed_display_policy,
+        )
 
     # ------------------------------------------------------------------
     # Progress helper
@@ -216,14 +288,14 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
         plan = self._planner.generate(
             query=query,
             tools=self.concrete_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             planner_context=planner_context,
-            **kwargs,
+            **llm_kwargs,
         )
         self._latest_plan = plan
         self._emit(AGENT_PROGRESS_CONCRETE_PLAN, {"plan": plan.to_dict()})
@@ -234,9 +306,13 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
-        self.abstract_tools = self._abstract_tool_generator.generate(query, **kwargs)
+        self.abstract_tools = self._abstract_tool_generator.generate(
+            query, abstract_context=abstract_context, **llm_kwargs
+        )
         self._emit(AGENT_PROGRESS_ABSTRACT_TOOLS, {"abstract_tools": self.abstract_tools.to_dict()})
 
         plan = self._planner.generate(
@@ -244,19 +320,18 @@ class Agent:
             tools=self.abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
             planner_context=planner_context,
-            **kwargs,
+            **llm_kwargs,
         )
         self._latest_plan = plan
         self._emit(AGENT_PROGRESS_DSL_PLAN, {"plan": plan.to_dict()})
 
         planned_tool_names = collect_tool_step_names(plan)
         self.tool_mappings = self._tool_mapper.generate(
-            query=query,
             abstract_tools=self.abstract_tools,
             concrete_tools=self.concrete_tools,
             abstract_tool_names=planned_tool_names,
-            plan=plan,
-            **kwargs,
+            mapper_context=mapper_context,
+            **llm_kwargs,
         )
         self._emit(AGENT_PROGRESS_TOOL_MAPPINGS, {"tool_mappings": self.tool_mappings.to_dict()})
         return plan
@@ -266,11 +341,19 @@ class Agent:
         query: str,
         *,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> DSLPlan:
         if self.mode == "abstract":
-            return self._plan_abstract(query, planner_context=planner_context, **kwargs)
-        return self._plan_concrete(query, planner_context=planner_context, **kwargs)
+            return self._plan_abstract(
+                query,
+                planner_context=planner_context,
+                abstract_context=abstract_context,
+                mapper_context=mapper_context,
+                **llm_kwargs,
+            )
+        return self._plan_concrete(query, planner_context=planner_context, **llm_kwargs)
 
     # ------------------------------------------------------------------
     # Execution
@@ -282,7 +365,9 @@ class Agent:
         *,
         raise_on_dsl_error: bool = False,
         planner_context: str | None = None,
-        **kwargs: Any,
+        abstract_context: str | None = None,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> AgentResult:
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
@@ -290,7 +375,13 @@ class Agent:
         )
         self._latest_plan = None
         try:
-            plan = self.plan(query, planner_context=planner_context, **kwargs)
+            plan = self.plan(
+                query,
+                planner_context=planner_context,
+                abstract_context=abstract_context,
+                mapper_context=mapper_context,
+                **llm_kwargs,
+            )
 
             self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
 

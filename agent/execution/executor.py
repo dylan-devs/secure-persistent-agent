@@ -9,7 +9,7 @@ from agent.abstract_tools import ToolSet
 from dsl.executor import ExecutionResult
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.runtime import DSLRuntime
-from dsl.types import DSLPlan, DSLRuntimeResult, SecurityLabel
+from dsl.types import DSLPlan, DSLRuntimeResult, SecurityLabel, ToolExecutionConfig
 
 from agent.generators import SupportsStructuredGenerate
 from agent.persistence import InMemoryPersistence
@@ -36,6 +36,7 @@ class AgentExecutor:
     ifc_tool_policies: ToolPolicyStore | None = None
     ifc_query_label: SecurityLabel | None = None
     ifc_display_policy: SecurityLabel | None = None
+    tool_execution_policies: dict[str, ToolExecutionConfig] | None = None
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] | None = None
     last_runtime_result: DSLRuntimeResult | None = None
@@ -55,6 +56,7 @@ class AgentExecutor:
             confidentiality=self.ifc_query_label.confidentiality,
             integrity=self.ifc_query_label.integrity,
         )
+        self.tool_execution_policies = copy.deepcopy(self.tool_execution_policies or {})
         self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
         self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
 
@@ -105,8 +107,8 @@ class AgentExecutor:
             else dict(self.tool_mapping_registry or {})
         )
         return {
+            "tool_policies": self._runtime_tool_policies_payload(),
             "lattice": self.ifc_lattice,
-            "tool_policies": self.ifc_tool_policies.to_dict(),
             "display_policy": {
                 "confidentiality": self.ifc_display_policy.confidentiality,
                 "integrity": self.ifc_display_policy.integrity,
@@ -121,6 +123,19 @@ class AgentExecutor:
             "planning_mode": self.planning_mode,
             "tool_mapping_registry": effective_mapping_registry,
         }
+
+    def _runtime_tool_policies_payload(self) -> dict[str, dict[str, Any]]:
+        payload = self.ifc_tool_policies.to_dict()
+        for tool_name, execution in self.tool_execution_policies.items():
+            if tool_name not in payload:
+                continue
+            payload[tool_name]["execution"] = {
+                "mode": execution.mode,
+                "image": execution.image,
+                "timeout_sec": execution.timeout_sec,
+                "network": execution.network,
+            }
+        return payload
 
     # ------------------------------------------------------------------
     # Execution

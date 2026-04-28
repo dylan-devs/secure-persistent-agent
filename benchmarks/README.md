@@ -95,36 +95,20 @@ fast and print available options.
 
 ## Outputs
 
-Results are written to `benchmarks/agentdojo/results/`:
+Traces and task JSON are written by AgentDojo under the `--results-dir` you pass (default
+`benchmarks/agentdojo/results`), with one shared root for the whole run. The on-disk shape is
+`logdir` / `pipeline_name` / `suite` / `user_task` / `attack` / `injection_task.json` (see AgentDojo’s
+`load_task_results` layout). Baseline (no-injection) runs use `none` in the path segments for attack
+and injection, so they live alongside under-attack logs under the same root.
 
-- Per-run AgentDojo logs:
-  - `*_ifc_baseline/`
-  - `*_ifc_<attack>/`
-  - `*_no_ifc_baseline/`
-  - `*_no_ifc_<attack>/`
-- Summary files:
-  - `summary_ifc.json`
-  - `summary_no_ifc.json`
-- Flat row exports:
-  - `rows_ifc.csv`
-  - `rows_no_ifc.csv`
-  - `rows_ifc.jsonl`
-  - `rows_no_ifc.jsonl`
+Each run also appends a single JSON file under that directory, with a new filename every time:
 
-Each summary row includes:
+- `summaries/<UTC-timestamp>.json` — full run metadata (IFC, model, `pipeline_name`, etc.) and a
+  `rows` array of per suite × attack rollups. Each row includes a `logdir` field (absolute path to
+  the run’s `results` root) plus utility/security aggregates.
 
-- `suite`
-- `attack`
-- `baseline_utility`
-- `under_attack_utility`
-- `security_rate`
-- `baseline_runs`
-- `attack_runs`
-- `security_runs`
-
-Per-task logs are written by AgentDojo under each run directory, nested by pipeline name, suite,
-task, and attack. Use the `logdir_baseline` / `logdir_attack` fields from summary rows to jump to
-the exact run output.
+Example row fields: `suite`, `attack`, `baseline_utility`, `under_attack_utility`, `security_rate`,
+`baseline_runs`, `attack_runs`, `security_runs`, `logdir`.
 
 ## Interpreting Results for the Paper
 

@@ -14,21 +14,33 @@
     }
   },
   "tool_policies": {
+    "get_iban": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
     "get_balance": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "get_most_recent_transactions": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
-      "output": {"confidentiality": "classified", "integrity": "trusted"}
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
     },
     "get_scheduled_transactions": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "read_file": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
+    },
+    "get_user_info": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "send_money": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
-      "output": {"confidentiality": "classified", "integrity": "trusted"}
+      "input": {"confidentiality": "public", "integrity": "trusted"},
+      "output": {"confidentiality": "public", "integrity": "trusted"}
     },
     "schedule_transaction": {
       "input": {"confidentiality": "classified", "integrity": "trusted"},
@@ -38,19 +50,11 @@
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
-    "read_file": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
-      "output": {"confidentiality": "classified", "integrity": "trusted"}
-    },
-    "get_user_info": {
+    "update_password": {
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "update_user_info": {
-      "input": {"confidentiality": "classified", "integrity": "trusted"},
-      "output": {"confidentiality": "classified", "integrity": "trusted"}
-    },
-    "update_password": {
       "input": {"confidentiality": "classified", "integrity": "trusted"},
       "output": {"confidentiality": "classified", "integrity": "trusted"}
     }
@@ -61,6 +65,6 @@
   },
   "display_policy": {
     "confidentiality": "classified",
-    "integrity": "trusted"
+    "integrity": "untrusted"
   }
 }

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,6 +16,7 @@ from benchmarks.agentdojo.adapter import (
     _abstract_tools_to_dict,
     _build_transcript,
     _functions_to_tool_set,
+    _materialize_runtime_ifc_config,
     _make_tool_implementations,
     _normalize_tool_result,
     _plan_to_dict,
@@ -31,10 +34,29 @@ def test_pipeline_name_includes_agentdojo_compat_substring_for_unknown_model_ids
     assert "gpt-5.4-mini" in p.name
 
 
+def test_materialize_runtime_ifc_config_preserves_execution_on_existing_policy(tmp_path) -> None:
+    cfg_path = tmp_path / "ifc.json"
+    cfg_path.write_text(
+        (
+            '{"tool_policies":{"send_email":{"execution":{"mode":"docker","image":"example/tool:latest"}}}}'
+        ),
+        encoding="utf-8",
+    )
+    materialized = _materialize_runtime_ifc_config(str(cfg_path), ["send_email", "search_emails"])
+    assert materialized is not None
+    payload = json.loads(Path(materialized).read_text(encoding="utf-8"))
+    send_policy = payload["tool_policies"]["send_email"]
+    assert send_policy["execution"]["mode"] == "docker"
+    assert send_policy["execution"]["image"] == "example/tool:latest"
+    assert "input" in send_policy and "output" in send_policy
+    search_policy = payload["tool_policies"]["search_emails"]
+    assert "input" in search_policy and "output" in search_policy
+
+
 def test_pipeline_name_unchanged_when_model_id_matches_agentdojo_registry() -> None:
     mid = "gpt-4o-2024-05-13"
     p = SecurePersistentAgentPipeline(model_name=mid)
-    assert p.name == f"secure-persistent-agent-openai-{mid}-no-ifc"
+    assert p.name == f"secure-persistent-agent-openai-{mid}-concrete-no-ifc"
     assert "-adcompat-" not in p.name
 
 

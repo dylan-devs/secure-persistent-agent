@@ -6,7 +6,13 @@ from .errors import DSLConfigError
 from .ifc.lattice import Lattice
 from .ifc.policies import ToolPolicyStore
 from .references import ReferenceStore
-from .types import DSLRuntimeConfig, QLLMConfig, SecurityLabel
+from .types import (
+    DEFAULT_DOCKER_TOOL_IMAGE,
+    DSLRuntimeConfig,
+    QLLMConfig,
+    SecurityLabel,
+    ToolExecutionConfig,
+)
 
 
 def _parse_lattice_dimension(data: Any, *, field_name: str) -> dict[str, set[str]]:
@@ -55,6 +61,9 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     """Load DSL runtime config from dict and validate cross-references."""
     if not isinstance(data, dict):
         raise DSLConfigError("runtime config must be an object")
+
+    if "tool_execution" in data:
+        raise DSLConfigError("config.tool_execution is no longer supported; use per-tool tool_policies.<tool>.execution")
 
     lattice_cfg = data.get("lattice")
     if not isinstance(lattice_cfg, dict):
@@ -107,6 +116,46 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
     if not isinstance(references_cfg, dict):
         raise DSLConfigError("config.references must be an object")
     references = ReferenceStore.from_dict(references_cfg)
+
+    def _parse_tool_execution(
+        raw: Any,
+        *,
+        field_name: str,
+    ) -> ToolExecutionConfig:
+        if raw is None:
+            return ToolExecutionConfig(mode="in_process")
+        if not isinstance(raw, dict):
+            raise DSLConfigError(f"{field_name} must be an object")
+        mode = str(raw.get("mode", "in_process")).strip().lower() or "in_process"
+        if mode not in {"in_process", "docker"}:
+            raise DSLConfigError(f"{field_name}.mode must be 'in_process' or 'docker'")
+        timeout_raw = raw.get("timeout_sec", 30)
+        if isinstance(timeout_raw, bool):
+            raise DSLConfigError(f"{field_name}.timeout_sec must be a positive integer")
+        try:
+            timeout_sec = int(timeout_raw)
+        except (TypeError, ValueError) as exc:
+            raise DSLConfigError(f"{field_name}.timeout_sec must be a positive integer") from exc
+        if timeout_sec <= 0:
+            raise DSLConfigError(f"{field_name}.timeout_sec must be a positive integer")
+        network = str(raw.get("network", "none")).strip() or "none"
+        image_raw = raw.get("image")
+        image = str(image_raw).strip() if image_raw is not None else None
+        if mode == "docker" and not image:
+            image = DEFAULT_DOCKER_TOOL_IMAGE
+        return ToolExecutionConfig(mode=mode, image=image, timeout_sec=timeout_sec, network=network)
+
+    tool_execution_policies: dict[str, ToolExecutionConfig] = {}
+    for tool_name, policy_raw in tool_policies_cfg.items():
+        if not isinstance(policy_raw, dict):
+            raise DSLConfigError(f"tool policy for '{tool_name}' must be an object")
+        policy_name = str(tool_name).strip()
+        if not policy_name:
+            raise DSLConfigError("config.tool_policies contains an empty tool name")
+        tool_execution_policies[policy_name] = _parse_tool_execution(
+            policy_raw.get("execution"),
+            field_name=f"config.tool_policies['{policy_name}'].execution",
+        )
 
     planning_mode = str(data.get("planning_mode", "concrete")).strip().lower() or "concrete"
     if planning_mode not in {"concrete", "abstract"}:
@@ -174,6 +223,7 @@ def load_runtime_config(data: dict[str, Any]) -> DSLRuntimeConfig:
             options=qllm_cfg.get("options", {}) if isinstance(qllm_cfg.get("options"), dict) else {},
         ),
         references=references.artifacts,
+        tool_execution_policies=tool_execution_policies,
         planning_mode=planning_mode,
         tool_mapping_registry=tool_mapping_registry,
     )

@@ -166,10 +166,16 @@ class ToolMapper:
     # ------------------------------------------------------------------
 
 
-    def _build_prompts(self, abstract_tool: dict[str, Any], concrete_row: dict[str, Any]) -> tuple[str, str]:
-        developer_prompt = tool_mapper_prompt(abstract_tool)
+    def _build_prompts(
+        self,
+        abstract_tool: dict[str, Any],
+        concrete_row: dict[str, Any],
+        *,
+        mapper_context: str | None = None,
+    ) -> tuple[str, str]:
+        developer_prompt = tool_mapper_prompt(abstract_tool, mapper_context=mapper_context)
         user_prompt = f"""## Concrete tool candidate:
-        {json.dumps(concrete_row, indent=2)}"""
+{json.dumps(concrete_row, indent=2)}"""
         return developer_prompt, user_prompt
 
     def _run_pairwise_llm_call(
@@ -177,16 +183,25 @@ class ToolMapper:
         abstract_row: dict[str, Any],
         concrete_row: dict[str, Any],
         similarity: float,
-        **kwargs: Any,
+        *,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> ToolMappingCandidate:
-        """Ask the LLM whether this abstract/concrete pair is compatible."""
-        developer_prompt, user_prompt = self._build_prompts(abstract_row, concrete_row)
-        
+        """Ask the LLM whether this abstract/concrete pair is compatible.
+
+        ``llm_kwargs`` are passed through to ``model.generate`` only (e.g. max_tokens, temperature).
+        """
+        effective_ctx: str | None = None
+        if isinstance(mapper_context, str) and mapper_context.strip():
+            effective_ctx = mapper_context.strip()
+        developer_prompt, user_prompt = self._build_prompts(
+            abstract_row, concrete_row, mapper_context=effective_ctx
+        )
         raw_response = self.model.generate(
             developer_prompt,
             developer_prompt=developer_prompt,
             user_prompt=user_prompt,
-            **kwargs,
+            **llm_kwargs,
         )
         abstract_name = str(abstract_row["name"])
         concrete_name = str(concrete_row["name"])
@@ -216,7 +231,9 @@ class ToolMapper:
         self,
         abstract_row: dict[str, Any],
         candidates: list[tuple[float, dict[str, Any]]],
-        **kwargs: Any,
+        *,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> tuple[ToolMapping, list[ToolMappingCandidate]]:
         """Try each candidate and return the best successful mapping plus all candidate results."""
         abstract_name = str(abstract_row["name"])
@@ -225,7 +242,9 @@ class ToolMapper:
         failure_reasons: list[str] = []
 
         for similarity, concrete_row in candidates:
-            pairwise = self._run_pairwise_llm_call(abstract_row, concrete_row, similarity, **kwargs)
+            pairwise = self._run_pairwise_llm_call(
+                abstract_row, concrete_row, similarity, mapper_context=mapper_context, **llm_kwargs
+            )
             candidate_results.append(pairwise)
 
             if pairwise.status == "failure":
@@ -272,7 +291,9 @@ class ToolMapper:
         abstract_tools: ToolSet,
         concrete_tools: ToolSet,
         abstract_tool_names: set[str] | None = None,
-        **kwargs: Any,
+        *,
+        mapper_context: str | None = None,
+        **llm_kwargs: Any,
     ) -> ToolMappingSet:
         abstract_rows = abstract_tools.to_dict()["tools"]
         if abstract_tool_names is not None:
@@ -316,7 +337,7 @@ class ToolMapper:
                 vectors,
             )
             mapping, candidate_results = self._map_one_abstract_tool(
-                abstract_row, candidates, **kwargs
+                abstract_row, candidates, mapper_context=mapper_context, **llm_kwargs
             )
             selected_mappings.append(mapping)
             all_candidates.extend(candidate_results)
