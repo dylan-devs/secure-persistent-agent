@@ -5,7 +5,8 @@ from typing import Any
 
 from dsl.mapping_sandbox import format_mapping_sandbox_for_prompt
 
-# Full pairwise model outputs (same schema as required at inference). One-line defs reduce JSON escaping issues.
+# Full pairwise model outputs (same schema as required at inference). Prefer one-line defs to limit noise;
+# one example uses multiline Python (embedded newlines in the JSON string) as models may emit for readability.
 MAPPING_FEW_SHOT_RESPONSES: list[dict[str, Any]] = [
     {
         "abstract_tool": "lookup_contact",
@@ -57,7 +58,10 @@ MAPPING_FEW_SHOT_RESPONSES: list[dict[str, Any]] = [
             "def input_mapping(abstract_args): return {'keyword': abstract_args['term'], 'scope': abstract_args.get('scope', 'all')}"
         ),
         "output_mapping": (
-            "def output_mapping(result): return {'hits': [{'id': h['sku'], 'title': h['label']} for h in result['items']]}"
+            "def output_mapping(result):\n"
+            "    items = result.get('items', [])\n"
+            "    hits = [{'id': h['sku'], 'title': h['label']} for h in items]\n"
+            "    return {'hits': hits}"
         ),
         "rationale": (
             "Single-parameter `abstract_args` when keyword signature is awkward. "
