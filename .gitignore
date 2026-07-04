@@ -19,3 +19,4 @@ wheels/
 agent_runtime_dump.json
 
 # Benchmark outputs
+benchmarks/agentdojo/results/

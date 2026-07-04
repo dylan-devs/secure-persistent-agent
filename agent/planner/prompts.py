@@ -131,7 +131,7 @@ Each step object must set `"type"` to one of:
 
 **Whole-value reference.** `{"var": "<name>"}` denotes the entire value currently bound to `<name>`.
 
-**Projected reference.** `{"attr": {"var": "<name>", "path": [<segments...>]}}` denotes a field or index path into the bound value. Use this whenever a downstream consumer (especially a tool input field typed as a scalar in JSON Schema) requires a substring, number, or nested field rather than the enclosing object or array.
+**Projected reference.** `{"attr": {"var": "<name>", "path": [<segments...>]}}` denotes a field or index path into the bound value. Use this whenever a downstream consumer (especially a tool input field typed as a scalar in JSON Schema) requires a substring, number, or nested field rather than the enclosing object or array. When referencing a variable and not projecting it, use a **whole-value reference.** `{"var": "<name>"}` instead.
 
 **Literals and exclusions.** Bare strings in input positions are literals. Do not use template languages (`{{x.y}}`, `$x`, etc.).
 
@@ -223,8 +223,8 @@ Indicative use cases: summarization, field extraction, format normalization for 
 
 Avoid `q-llm` when the needed value is already available in structured tool output without interpretation, or when it can be taken verbatim from the user message.
 
-Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}` alone are invalid. Minimal compliant skeleton:
-{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
+Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}` alone are invalid. For OpenAI structured outputs compatibility, every schema node with `"type": "object"` (root and nested) must explicitly include `"additionalProperties": false`. Minimal compliant skeleton:
+{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false}
 
 ---
 
