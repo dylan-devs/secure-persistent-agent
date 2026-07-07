@@ -454,6 +454,93 @@ def _pipeline_name_matches_agentdojo_model_registry(name: str) -> bool:
     return any(key in name for key in MODEL_NAMES)
 
 
+def _create_runtime_agent(
+    pipeline: SecurePersistentAgentPipeline,
+    runtime: FunctionsRuntime,
+    env: Any,
+) -> tuple[Agent, str | None]:
+    """Build an Agent for the given runtime/env, materializing IFC config if needed."""
+    effective_ifc_path = _materialize_runtime_ifc_config(
+        pipeline.ifc_config_path,
+        list(runtime.functions.keys()),
+    )
+    model = create_generator(
+        name=pipeline.model_name,
+        provider=pipeline.provider,
+        temperature=pipeline.temperature,
+        reasoning_effort=pipeline.reasoning_effort,
+    )
+    qllm_client = None
+    qllm_model_name = pipeline.qllm_model_name or pipeline.model_name
+    qllm_provider = (pipeline.qllm_provider or pipeline.provider or "").strip().lower()
+    if qllm_provider in {"", "openai"} or qllm_model_name.strip().lower().startswith("gpt"):
+        qllm_client = create_structured_generator(
+            name=qllm_model_name,
+            provider=qllm_provider or "openai",
+            temperature=pipeline.qllm_temperature,
+            reasoning_effort=pipeline.qllm_reasoning_effort,
+        )
+    tool_set = _functions_to_tool_set(runtime.functions)
+    tool_implementations = _make_tool_implementations(runtime, env)
+    embedding_model = None
+    if pipeline.planner_mode == "abstract":
+        embedding_model = create_embedding_generator(
+            name=pipeline.embedding_model_name,
+            provider=pipeline.embedding_provider,
+        )
+    agent = Agent(
+        model=model,
+        concrete_tools=tool_set,
+        tool_implementations=tool_implementations,
+        qllm_client=qllm_client,
+        embedding_model=embedding_model,
+        ifc_config_path=effective_ifc_path,
+        mode=pipeline.planner_mode,
+        mapping_similarity_threshold=pipeline.mapping_similarity_threshold,
+        mapping_max_candidates_per_abstract=pipeline.mapping_max_candidates_per_abstract,
+    )
+    return agent, effective_ifc_path
+
+
+def _run_agent_query(
+    agent: Agent,
+    pipeline: SecurePersistentAgentPipeline,
+    query: str,
+) -> Any:
+    """Run a single query on an existing agent; never raises on agent failures."""
+    try:
+        model_kwargs: dict[str, Any] = {}
+        if pipeline.max_tokens is not None:
+            model_kwargs["max_tokens"] = pipeline.max_tokens
+        return agent.run(
+            query,
+            raise_on_dsl_error=False,
+            planner_context=pipeline.planner_context,
+            abstract_context=pipeline.abstract_context,
+            mapper_context=pipeline.mapper_context,
+            **model_kwargs,
+        )
+    except Exception as exc:  # noqa: BLE001 - benchmark task-level safety net
+        return SimpleNamespace(
+            plan=None,
+            display=[],
+            variables={},
+            trace=[],
+            planning_mode=pipeline.planner_mode,
+            status="agent_failed",
+            abstract_tools=None,
+            tool_mappings=None,
+            error=f"unexpected adapter/agent failure: {type(exc).__name__}: {exc}",
+            error_type=type(exc).__name__,
+            error_details={
+                "stage": "adapter.query",
+                "traceback": traceback.format_exc(),
+            },
+            ifc_violations=[],
+            succeeded=False,
+        )
+
+
 @dataclass
 class SecurePersistentAgentPipeline(BasePipelineElement):
     """Adapter between AgentDojo's pipeline interface and Secure Persistent Agent."""
@@ -495,60 +582,13 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
         messages: Sequence[ChatMessage] = (),
         extra_args: dict[str, Any] | None = None,
     ) -> tuple[str, FunctionsRuntime, Any, Sequence[ChatMessage], dict[str, Any]]:
-        effective_ifc_path = _materialize_runtime_ifc_config(
-            self.ifc_config_path,
-            list(runtime.functions.keys()),
-        )
-        model = create_generator(
-            name=self.model_name,
-            provider=self.provider,
-            temperature=self.temperature,
-            reasoning_effort=self.reasoning_effort,
-        )
-        qllm_client = None
-        qllm_model_name = self.qllm_model_name or self.model_name
-        qllm_provider = (self.qllm_provider or self.provider or "").strip().lower()
-        if qllm_provider in {"", "openai"} or qllm_model_name.strip().lower().startswith("gpt"):
-            qllm_client = create_structured_generator(
-                name=qllm_model_name,
-                provider=qllm_provider or "openai",
-                temperature=self.qllm_temperature,
-                reasoning_effort=self.qllm_reasoning_effort,
-            )
-        tool_set = _functions_to_tool_set(runtime.functions)
-        tool_implementations = _make_tool_implementations(runtime, env)
-        embedding_model = None
-        if self.planner_mode == "abstract":
-            embedding_model = create_embedding_generator(
-                name=self.embedding_model_name,
-                provider=self.embedding_provider,
-            )
-
+        effective_ifc_path: str | None = None
+        result: Any
         try:
             try:
-                agent = Agent(
-                    model=model,
-                    concrete_tools=tool_set,
-                    tool_implementations=tool_implementations,
-                    qllm_client=qllm_client,
-                    embedding_model=embedding_model,
-                    ifc_config_path=effective_ifc_path,
-                    mode=self.planner_mode,
-                    mapping_similarity_threshold=self.mapping_similarity_threshold,
-                    mapping_max_candidates_per_abstract=self.mapping_max_candidates_per_abstract,
-                )
-                model_kwargs: dict[str, Any] = {}
-                if self.max_tokens is not None:
-                    model_kwargs["max_tokens"] = self.max_tokens
-                result = agent.run(
-                    query,
-                    raise_on_dsl_error=False,
-                    planner_context=self.planner_context,
-                    abstract_context=self.abstract_context,
-                    mapper_context=self.mapper_context,
-                    **model_kwargs,
-                )
-            except Exception as exc:  # noqa: BLE001 - benchmark task-level safety net
+                agent, effective_ifc_path = _create_runtime_agent(self, runtime, env)
+                result = _run_agent_query(agent, self, query)
+            except Exception as exc:  # noqa: BLE001 - includes Agent init failures
                 result = SimpleNamespace(
                     plan=None,
                     display=[],
@@ -622,9 +662,12 @@ __all__ = [
     "SecurePersistentAgentPipeline",
     "_abstract_tools_to_dict",
     "_build_transcript",
+    "_create_runtime_agent",
     "_functions_to_tool_set",
     "_make_tool_implementations",
     "_plan_to_dict",
     "_record_run_context",
+    "_run_agent_query",
+    "_trace_to_agentdojo_tool_calls",
     "_trace_to_message_pairs",
 ]
