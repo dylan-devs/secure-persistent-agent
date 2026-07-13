@@ -14,10 +14,10 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
         "left": "hello ",
         "right": "world"
       },
-      "intent": "Join the two requested strings using the deterministic concatenation tool.",
-      "output": "joined_text",
-      "output_semantics": "Object containing the concatenated text under `text`.",
-      "step_id": "o51itfjf",
+      "intent": "Concatenate the two requested strings.",
+      "output": "joined",
+      "output_semantics": "Object containing the joined text under the text field.",
+      "step_id": "7sj1jmux",
       "tool_name": "concat_text",
       "type": "tool"
     },
@@ -28,11 +28,11 @@ Use concat_text to join the strings 'hello ' and 'world'. Then display the joine
             "path": [
               "text"
             ],
-            "var": "joined_text"
+            "var": "joined"
           }
         }
       ],
-      "step_id": "rr3aj9u2",
+      "step_id": "jyujb8gk",
       "type": "display"
     }
   ]
@@ -56,9 +56,9 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
 {
   "steps": [
     {
-      "artifact_id": "joined_text:o51itfjf",
+      "artifact_id": "joined:7sj1jmux",
       "output": "joined_obj",
-      "step_id": "q6qekhh4",
+      "step_id": "lzowqn5o",
       "type": "retrieve"
     },
     {
@@ -72,10 +72,10 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       },
-      "intent": "Uppercase the persisted joined text object.",
+      "intent": "Uppercase the previously persisted joined text object.",
       "output": "upper_text",
-      "output_semantics": "Object containing the uppercased text under `text`.",
-      "step_id": "9chmdn56",
+      "output_semantics": "Object containing the uppercased text under the text field.",
+      "step_id": "s4jcelon",
       "tool_name": "uppercase_text",
       "type": "tool"
     },
@@ -90,7 +90,7 @@ For this follow-up, do not call concat_text again. Retrieve the persisted joined
           }
         }
       ],
-      "step_id": "lr5xqc49",
+      "step_id": "52ov7f0d",
       "type": "display"
     }
   ]
