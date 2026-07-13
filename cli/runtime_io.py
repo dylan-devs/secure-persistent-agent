@@ -37,15 +37,52 @@ def to_serializable(value: Any) -> Any:
     return value
 
 
+def print_session_query_history(
+    *,
+    session_queries: list[dict[str, Any]],
+    color_mode: ColorMode,
+    title: str = "Session query history",
+) -> None:
+    """Show completed queries in the current agent session."""
+    if not session_queries:
+        return
+
+    console = rich_console(color_mode=color_mode, file=sys.stdout)
+    blocks: list[Text] = []
+    for record in session_queries:
+        if not isinstance(record, dict):
+            continue
+        query_id = str(record.get("query_id", "?"))
+        query_text = str(record.get("query", "")).strip()
+        artifacts = record.get("produced_artifacts", [])
+        if not isinstance(artifacts, list):
+            artifacts = []
+        artifact_refs = ", ".join(str(item) for item in artifacts) if artifacts else "(none)"
+        blocks.append(Text.assemble((f"{query_id}: ", "bold cyan"), (query_text, "")))
+        blocks.append(Text(f"  produced artifacts: {artifact_refs}", style="dim"))
+        blocks.append(Text(""))
+
+    console.print(
+        Panel(
+            Group(*blocks),
+            title=title,
+            border_style="blue",
+            box=box.ROUNDED,
+        )
+    )
+
+
 def write_dump_file(
     *,
     dump_file: str,
     query: str,
     agent_result: Any,
     pretty: bool,
+    session_queries: list[dict[str, Any]] | None = None,
 ) -> None:
     payload = {
         "query": query,
+        "session_queries": session_queries or [],
         "agent_result": to_serializable(agent_result),
     }
     dump_path = Path(dump_file)
@@ -100,11 +137,20 @@ def print_progress_phase(
     phase: str,
     payload: dict[str, Any],
     pretty: bool,
+    current_query: str | None = None,
 ) -> None:
     """Live updates as planning / execution phases complete (agent-cli)."""
     console = rich_console(color_mode=color_mode, file=sys.stdout)
 
     if phase == AGENT_PROGRESS_ARTIFACT_STORE:
+        prior_queries = payload.get("prior_queries", [])
+        if isinstance(prior_queries, list) and prior_queries:
+            print_session_query_history(
+                session_queries=prior_queries,
+                color_mode=color_mode,
+                title="Prior queries in this session",
+            )
+
         artifacts = payload.get("artifacts", [])
         n = len(artifacts) if isinstance(artifacts, list) else 0
         if n == 0:
@@ -130,6 +176,10 @@ def print_progress_phase(
 
     if phase == AGENT_PROGRESS_CONCRETE_PLAN:
         plan = payload.get("plan")
+        if current_query:
+            console.print(
+                Panel(Text(current_query, style="dim"), title="Current query", border_style="blue", box=box.ROUNDED)
+            )
         console.print(
             Panel(
                 Text("Concrete planner finished.", style="bold green"),
@@ -175,6 +225,10 @@ def print_progress_phase(
 
     if phase == AGENT_PROGRESS_DSL_PLAN:
         plan = payload.get("plan")
+        if current_query:
+            console.print(
+                Panel(Text(current_query, style="dim"), title="Current query", border_style="blue", box=box.ROUNDED)
+            )
         console.print(
             Panel(
                 Text("DSL plan generated for abstract tools.", style="bold green"),
@@ -296,8 +350,6 @@ def print_agent_cli_result(
     """Full Rich summary after a run (plan, mappings, trace, display, variables)."""
     out = rich_console(color_mode=color_mode, file=sys.stdout)
     err = rich_console(color_mode=color_mode, file=sys.stderr)
-
-    out.print(Panel(Text(query, style="dim"), title="Query", border_style="blue", box=box.ROUNDED))
 
     if not result.succeeded:
         err_msg = result.error or ""
