@@ -15,3 +15,12 @@ class PersistedArtifact:
     )
     metadata: dict[str, Any] = field(default_factory=dict)
 
+
+@dataclass(frozen=True)
+class QueryRecord:
+    """A completed user query within the current agent session."""
+
+    query_id: str
+    query: str
+    artifact_ids: list[str] = field(default_factory=list)
+

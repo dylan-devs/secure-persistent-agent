@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from agent.abstract_concrete_mapping.models import ToolMappingSet
@@ -40,6 +40,7 @@ class AgentExecutor:
     planning_mode: str = "concrete"
     tool_mapping_registry: dict[str, dict[str, Any]] | None = None
     last_runtime_result: DSLRuntimeResult | None = None
+    last_persisted_artifact_ids: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.concrete_tools = self.concrete_tools if self.concrete_tools is not None else ToolSet(tools=[])
@@ -147,6 +148,7 @@ class AgentExecutor:
         *,
         abstract_tools: ToolSet | None = None,
         tool_mapping: ToolMappingSet | None = None,
+        source_query_id: str | None = None,
     ) -> ExecutionResult:
         runtime = DSLRuntime(qllm_client=self.qllm_client or _FailingStructuredGenerator())
         runtime_result = runtime.run(
@@ -165,14 +167,25 @@ class AgentExecutor:
             display_outputs=list(runtime_result.outputs.get("display", [])),
             trace=list(runtime_result.trace),
         )
-        self._persist_artifacts(result, runtime_result)
+        self.last_persisted_artifact_ids = self._persist_artifacts(
+            result,
+            runtime_result,
+            source_query_id=source_query_id,
+        )
         return result
 
-    def _persist_artifacts(self, result: ExecutionResult, runtime_result: DSLRuntimeResult) -> None:
+    def _persist_artifacts(
+        self,
+        result: ExecutionResult,
+        runtime_result: DSLRuntimeResult,
+        *,
+        source_query_id: str | None = None,
+    ) -> list[str]:
         """Write tool and q-llm output artifacts from this execution into persistence."""
+        persisted_artifact_ids: list[str] = []
         persisted_artifacts = runtime_result.outputs.get("persisted_artifacts", [])
         if not isinstance(persisted_artifacts, list):
-            return
+            return persisted_artifact_ids
 
         for item in persisted_artifacts:
             if not isinstance(item, dict):
@@ -191,12 +204,19 @@ class AgentExecutor:
             if label is None:
                 continue
 
+            stamped_metadata = dict(metadata)
+            if source_query_id:
+                stamped_metadata["source_query_id"] = source_query_id
+
             self.persistence.put(
                 artifact_id=artifact_id,
                 value=result.variables[variable_name],
                 label=label,
-                metadata=metadata,
+                metadata=stamped_metadata,
             )
+            persisted_artifact_ids.append(artifact_id)
+
+        return persisted_artifact_ids
 
     def _label_for_variable(
         self,

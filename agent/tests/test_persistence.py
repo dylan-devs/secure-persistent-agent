@@ -84,3 +84,59 @@ def test_persistence_artifacts_for_planner_is_sorted_and_omits_values() -> None:
             "schema": {"type": "object"},
         },
     ]
+
+
+def test_persistence_query_history_lifecycle() -> None:
+    store = InMemoryPersistence()
+
+    q1 = store.begin_query("first question")
+    assert q1 == "q1"
+    assert store.current_query_id() == "q1"
+    assert store.queries_for_planner() == []
+
+    store.finish_query(q1, ["joined:step1"])
+    assert store.current_query_id() is None
+    assert store.queries_for_planner() == [
+        {
+            "query_id": "q1",
+            "query": "first question",
+            "produced_artifacts": ["joined:step1"],
+        }
+    ]
+
+    q2 = store.begin_query("second question")
+    assert q2 == "q2"
+    assert store.queries_for_planner() == [
+        {
+            "query_id": "q1",
+            "query": "first question",
+            "produced_artifacts": ["joined:step1"],
+        }
+    ]
+    store.finish_query(q2, [])
+    assert len(store.queries_for_planner()) == 2
+
+
+def test_persistence_artifacts_for_planner_includes_source_query_id() -> None:
+    store = InMemoryPersistence()
+    store.put(
+        "joined:step1",
+        {"text": "hello"},
+        metadata={
+            "reference": "joined:step1",
+            "intent": "join",
+            "output_semantics": "joined text",
+            "schema": {"type": "object"},
+            "source_query_id": "q1",
+        },
+    )
+
+    assert store.artifacts_for_planner() == [
+        {
+            "reference": "joined:step1",
+            "intent": "join",
+            "output_semantics": "joined text",
+            "schema": {"type": "object"},
+            "source_query_id": "q1",
+        }
+    ]

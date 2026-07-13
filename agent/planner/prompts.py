@@ -270,7 +270,7 @@ Semantics. Iterates over a collection, exposing each element as `item_var` withi
 
 ### 6. Inputs you will receive
 
-The message bundle includes: the user query; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers and descriptive fields); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs.
+The message bundle includes: the **current user query** (in the user message); prior completed queries in this session when present; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers, descriptive fields, and optional `source_query_id` linking each artifact to the query that produced it); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs.
 
 """
 
@@ -289,13 +289,30 @@ The following context clarifies the operational environment of the agent. Use it
 """
 
 
+def _prior_queries_block(prior_queries: list[dict[str, Any]] | None) -> str:
+    rows = prior_queries or []
+    if not rows:
+        return ""
+    return f"""
+#### Prior queries in this session
+
+Use `query_id` values below to interpret `source_query_id` on persisted artifacts. These are completed earlier requests in the current session and provide session context to inform the current plan. The current user query is provided separately in the user message.
+
+{json.dumps(rows, indent=2)}
+
+---
+"""
+
+
 def planner_prompt(
     persisted_artifacts: list[dict[str, Any]] | None,
     tools: ToolSet,
     *,
+    prior_queries: list[dict[str, Any]] | None = None,
     planner_context: str | None = None,
 ) -> str:
     examples_json = json.dumps(DEFAULT_PLANNER_EXAMPLES, indent=2)
+    artifacts_json = json.dumps(persisted_artifacts or [], indent=2)
     return (
         V2_PLANNER_PROMPT
         + _optional_planner_context_block(planner_context)
@@ -305,12 +322,14 @@ def planner_prompt(
 The following JSON values are syntactically valid plan fragments; reproduce their structural idioms (especially variable projection) when analogous situations arise in the user task.
 
 {examples_json}
-
+"""
+        + _prior_queries_block(prior_queries)
+        + f"""
 #### Persisted artifacts
 
-Use `artifact_id` values from this list in `retrieve` steps.
+Each entry may include `source_query_id` linking it to a prior query above. Use `artifact_id` / `reference` values from this list in `retrieve` steps.
 
-{persisted_artifacts}
+{artifacts_json}
 
 #### Tool catalog
 
