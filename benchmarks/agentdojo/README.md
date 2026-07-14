@@ -20,18 +20,7 @@ The integration supports the AgentDojo suites available in the installed package
 ## Why AgentDojo Fits This Project
 
 AgentDojo is a strong fit for this paper because it jointly measures security and utility under
-tool-using conditions, which aligns directly with this project's IFC + DSL design.
-
-## Additional Benchmark Candidates
-
-The following are good future candidates for extending this folder:
-
-- **InjecAgent** (security-heavy, indirect prompt injection through tool output)
-- **ASB / Agent Security Bench** (broad security attack coverage)
-- **AgentHarm** (harmful multi-step behavior red-teaming)
-- **tau-bench** (utility/policy-following tool use)
-- **GAIA** (general multi-step utility benchmark)
-- **BFCL** (function-calling utility and schema adherence)
+tool-using conditions, which aligns directly with this project's architecture + IFC + DSL design.
 
 ## Installation
 
