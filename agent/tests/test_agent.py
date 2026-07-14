@@ -801,3 +801,84 @@ def test_on_progress_receives_concrete_plan_phase() -> None:
 
     phases = [phase for phase, _ in received]
     assert "concrete_plan" in phases
+
+
+class _CapturingPlannerModel:
+    """Returns queued plans and records developer prompts from planner calls."""
+
+    def __init__(self, responses: list[str]) -> None:
+        self._responses = list(responses)
+        self.developer_prompts: list[str] = []
+
+    def generate(self, prompt: str, **kwargs: Any) -> str:
+        self.developer_prompts.append(str(kwargs.get("developer_prompt", "")))
+        if not self._responses:
+            raise AssertionError("no queued model response")
+        return self._responses.pop(0)
+
+
+def _retrieve_uppercase_plan_json(artifact_id: str) -> str:
+    return json.dumps(
+        {
+            "steps": [
+                {"type": "retrieve", "artifact_id": artifact_id, "output": "joined"},
+                {
+                    "type": "tool",
+                    "step_id": "upper",
+                    "tool_name": "uppercase_text",
+                    "inputs": {"text": {"attr": {"var": "joined", "path": ["text"]}}},
+                    "output": "upper_text",
+                    "intent": "uppercase joined text",
+                    "output_semantics": "uppercased text",
+                },
+            ]
+        }
+    )
+
+
+def test_run_records_query_history_and_links_artifacts(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "ifc.json"
+    _write_ifc_config(cfg_path, _permissive_ifc_cfg())
+
+    model = _CapturingPlannerModel(
+        [
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "type": "tool",
+                            "step_id": "step_joined",
+                            "tool_name": "concat_text",
+                            "inputs": {"left": "hello ", "right": "world"},
+                            "output": "joined",
+                            "intent": "join values",
+                            "output_semantics": "joined text",
+                        }
+                    ]
+                }
+            ),
+            _retrieve_uppercase_plan_json("joined:step_joined"),
+        ]
+    )
+    agent = _make_agent(model=model, ifc_config_path=str(cfg_path))
+
+    result_one = agent.run("join hello and world")
+    assert result_one.succeeded
+    assert agent.persistence.queries_for_planner() == [
+        {
+            "query_id": "q1",
+            "query": "join hello and world",
+            "produced_artifacts": ["joined:step_joined"],
+        }
+    ]
+    artifact_rows = agent.persistence.artifacts_for_planner()
+    assert len(artifact_rows) == 1
+    assert artifact_rows[0]["source_query_id"] == "q1"
+
+    result_two = agent.run("uppercase the joined text from before")
+    assert result_two.succeeded
+    assert len(model.developer_prompts) == 2
+    second_prompt = model.developer_prompts[1]
+    assert '"query_id": "q1"' in second_prompt
+    assert "join hello and world" in second_prompt
+    assert agent.persistence.queries_for_planner()[1]["query_id"] == "q2"

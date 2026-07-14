@@ -25,6 +25,7 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
+        prior_queries: list[dict[str, Any]] | None = None,
         planner_context: str | None = None,
     ) -> tuple[str, str]:
         cleaned_query = query.strip()
@@ -32,9 +33,12 @@ class DSLPlanner:
             raise ValueError("query must not be empty")
 
         developer_prompt = planner_prompt(
-            persisted_artifacts, tools, planner_context=planner_context
+            persisted_artifacts,
+            tools,
+            prior_queries=prior_queries,
+            planner_context=planner_context,
         )
-        user_prompt = f"""## User query:
+        user_prompt = f"""## Current user query
 {cleaned_query}"""
 
         return developer_prompt, user_prompt
@@ -45,6 +49,7 @@ class DSLPlanner:
         tools: ToolSet,
         *,
         persisted_artifacts: list[dict[str, Any]] | None = None,
+        prior_queries: list[dict[str, Any]] | None = None,
         planner_context: str | None = None,
         **llm_kwargs: Any,
     ) -> DSLPlan:
@@ -53,6 +58,7 @@ class DSLPlanner:
             query,
             tools,
             persisted_artifacts=persisted_artifacts,
+            prior_queries=prior_queries,
             planner_context=planner_context,
         )
         raw_response = self.model.generate(

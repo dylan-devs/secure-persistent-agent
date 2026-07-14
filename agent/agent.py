@@ -296,6 +296,7 @@ class Agent:
             query=query,
             tools=self.concrete_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
+            prior_queries=self.persistence.queries_for_planner(),
             planner_context=planner_context,
             **llm_kwargs,
         )
@@ -321,6 +322,7 @@ class Agent:
             query=query,
             tools=self.abstract_tools,
             persisted_artifacts=self.persistence.artifacts_for_planner(),
+            prior_queries=self.persistence.queries_for_planner(),
             planner_context=planner_context,
             **llm_kwargs,
         )
@@ -371,9 +373,14 @@ class Agent:
         mapper_context: str | None = None,
         **llm_kwargs: Any,
     ) -> AgentResult:
+        query_id = self.persistence.begin_query(query)
+        artifact_ids: list[str] = []
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
-            {"artifacts": self.persistence.artifacts_for_planner()},
+            {
+                "artifacts": self.persistence.artifacts_for_planner(),
+                "prior_queries": self.persistence.queries_for_planner(),
+            },
         )
         self._latest_plan = None
         try:
@@ -387,14 +394,17 @@ class Agent:
 
             self._emit(AGENT_PROGRESS_EXECUTION_START, {"step_count": len(plan.steps)})
 
-            execute_kwargs = {}
+            execute_kwargs: dict[str, Any] = {"source_query_id": query_id}
             if self.mode == "abstract":
-                execute_kwargs = {
-                    "abstract_tools": self.abstract_tools,
-                    "tool_mapping": self.tool_mappings,
-                }
+                execute_kwargs.update(
+                    {
+                        "abstract_tools": self.abstract_tools,
+                        "tool_mapping": self.tool_mappings,
+                    }
+                )
 
             execution = self._executor.execute(plan, **execute_kwargs)
+            artifact_ids = list(self._executor.last_persisted_artifact_ids)
         except DSLRuntimeError as exc:
             self._emit(AGENT_PROGRESS_EXECUTION_ERROR, {"error": str(exc)})
             if raise_on_dsl_error:
@@ -431,15 +441,17 @@ class Agent:
                     "traceback": traceback.format_exc(),
                 },
             )
-
-        self._emit(
-            AGENT_PROGRESS_EXECUTION_DONE,
-            {
-                "trace_steps": len(execution.trace),
-                "display_batches": len(execution.display_outputs),
-            },
-        )
-        return self._build_success_result(plan, execution)
+        else:
+            self._emit(
+                AGENT_PROGRESS_EXECUTION_DONE,
+                {
+                    "trace_steps": len(execution.trace),
+                    "display_batches": len(execution.display_outputs),
+                },
+            )
+            return self._build_success_result(plan, execution)
+        finally:
+            self.persistence.finish_query(query_id, artifact_ids)
 
     # ------------------------------------------------------------------
     # Result builders

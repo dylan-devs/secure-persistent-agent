@@ -20,3 +20,7 @@ agent_runtime_dump.json
 
 # Benchmark outputs
 benchmarks/agentdojo/results/
+benchmarks/agentdojo_mq/results/
+
+# Test outputs
+test_results/

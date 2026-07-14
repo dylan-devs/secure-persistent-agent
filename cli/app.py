@@ -8,7 +8,12 @@ from dotenv import load_dotenv
 from agent import Agent
 from agent.generators import create_embedding_generator, create_generator, create_structured_generator
 from agent.loading import load_concrete_tool_set, load_tool_implementations
-from cli.runtime_io import print_agent_cli_result, print_cli_exception, print_progress_phase, write_dump_file
+from cli.runtime_io import (
+    print_agent_cli_result,
+    print_cli_exception,
+    print_progress_phase,
+    write_dump_file,
+)
 from cli.seed import seed_persistence
 from cli.terminal import ColorMode
 from dsl.errors import DSLRuntimeError
@@ -154,8 +159,11 @@ def _run_query(
     mapper_context: str | None,
     pretty: bool,
     color_mode: ColorMode,
+    progress_query_holder: dict[str, str] | None = None,
 ) -> bool:
     """Run one query. Returns False on IFC failure, parse/validation errors, or bad model output."""
+    if progress_query_holder is not None:
+        progress_query_holder["current"] = query
     try:
         result = agent.run(
             query,
@@ -172,6 +180,7 @@ def _run_query(
             query=query,
             agent_result={"status": "error", "error": str(exc), "exception": exc.__class__.__name__},
             pretty=pretty,
+            session_queries=agent.persistence.queries_for_planner(),
         )
         return False
 
@@ -180,8 +189,14 @@ def _run_query(
         query=query,
         agent_result=result,
         pretty=pretty,
+        session_queries=agent.persistence.queries_for_planner(),
     )
-    print_agent_cli_result(query=query, result=result, pretty=pretty, color_mode=color_mode)
+    print_agent_cli_result(
+        query=query,
+        result=result,
+        pretty=pretty,
+        color_mode=color_mode,
+    )
     return result.succeeded
 
 
@@ -216,9 +231,16 @@ def main() -> int:
         )
 
     color_mode: ColorMode = args.color  # type: ignore[assignment]
+    progress_query_holder: dict[str, str] = {"current": ""}
 
     def _on_progress(phase: str, payload: dict[str, Any]) -> None:
-        print_progress_phase(color_mode=color_mode, phase=phase, payload=payload, pretty=args.pretty)
+        print_progress_phase(
+            color_mode=color_mode,
+            phase=phase,
+            payload=payload,
+            pretty=args.pretty,
+            current_query=progress_query_holder.get("current") or None,
+        )
 
     agent = Agent(
         model=model,
@@ -253,6 +275,7 @@ def main() -> int:
                 mapper_context=args.mapper_context,
                 pretty=args.pretty,
                 color_mode=color_mode,
+                progress_query_holder=progress_query_holder,
             )
         return 0
 
@@ -266,6 +289,7 @@ def main() -> int:
         mapper_context=args.mapper_context,
         pretty=args.pretty,
         color_mode=color_mode,
+        progress_query_holder=progress_query_holder,
     )
     return 0 if ok else 1
 
