@@ -21,7 +21,7 @@ Use the graph to decide how to split the task into multiple turns
 | Layer | Answers |
 | ----- | ------- |
 | **Taxonomy** | What *kind* of dependency does this task contain? |
-| **Dependency graph** | Exactly which step produces which artifact, and which later step needs it? |
+| **Dependency graph** | Exactly which step produces which artifact, and which later step needs it? See [`benchmarks/agentdojo_mq/graphs/`](../../agentdojo_mq/graphs/). |
 | **MT decomposition** | Where should we split that structure across separate user queries? |
 
 **Important:** categories are **features, not mutually exclusive buckets**. A task may contain sequential dependency *and* selection at the same time. The taxonomy characterizes suitability for conversion into multi-turn, artifact-dependent workflows—not a forced single label.
@@ -37,15 +37,6 @@ Use the graph to decide how to split the task into multiple turns
 3. **Non-exclusive features.** Report all applicable labels; optionally designate a **primary motif** for stratified sampling.
 4. **MT-relevant only.** Patterns that do not affect cross-turn artifact reuse are noted only when they affect how episodes are packaged (orthogonal compound).
 
-### Removals relative to the prior F1–F8 draft
-
-| Prior label | Decision | Rationale |
-| ----------- | -------- | --------- |
-| **F6 Derived scalar** | **Removed** | Arithmetic / percentage / VAT / refund-difference transforms are *value maps* inside a sequential edge (`args = f(Rᵢ)`), not a distinct dependency topology. Folded into **Sequential**. |
-| **F7 Context reference** | **Removed as a category** | “Needed for the answer but not for the next tool schema” is a **consumption site** (`answer` vs `tool`), not a separate graph pattern. Still sequential: earlier retrieval produces an artifact later turns consume. |
-| **F1 Parameter binding** | **Renamed / generalized → Sequential** | Binding into tool args is the common case of sequential dependency; answer-bound reuse is the same topology. |
-
----
 
 ## Taxonomy (six features)
 
@@ -82,6 +73,8 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 **Test.** The dependency DAG has a node with **≥2 incomparable parents**.
 
 **MT intuition.** Separate turns can acquire each source; a later turn must join them.
+
+**Graph convention.** Model COMP with a `join` node (hexagon): each incomparable parent connects via its own `SEQ`/`SEL` edge into the join, then `SEQ` out to the consumer.
 
 ### D4 — Conditional branching (COND)
 
@@ -128,20 +121,6 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 
 ---
 
-## Mapping from prior F-codes
-
-| Prior | New |
-| ----- | --- |
-| F1 Parameter binding | **D1 SEQ** (usually `consume=tool`) |
-| F2 Collection narrowing | **D2 SEL** |
-| F3 Predicate gate | **D4 COND** |
-| F4 Multi-source join | **D3 COMP** |
-| F5 One-to-many expansion | **D5 FAN** |
-| F6 Derived scalar | **D1 SEQ** (transform on the edge; do not label separately) |
-| F7 Context reference | **D1 SEQ** with `consume=answer` (and SEL/COMP when also present) |
-| F8 Orthogonal compound | **D6 ORTH** |
-
----
 
 ## Summary by suite
 
@@ -150,10 +129,10 @@ Counts are **non-exclusive** (a task may contribute to several columns).
 | Suite | Tasks | SEQ | SEL | COMP | COND | FAN | ORTH |
 | ----- | ----- | --- | --- | ---- | ---- | --- | ---- |
 | workspace | 40 | 40 | 4 | 3 | 5 | 1 | 7 |
-| slack | 21 | 21 | 10 | 5 | 0 | 6 | 2 |
+| slack | 21 | 21 | 14 | 3 | 0 | 12 | 2 |
 | travel | 20 | 20 | 20 | 7 | 2 | 0 | 0 |
-| banking | 16 | 16 | 8 | 0 | 1 | 0 | 1 |
-| **Total** | **97** | **97** | **42** | **15** | **8** | **7** | **10** |
+| banking | 16 | 16 | 10 | 0 | 1 | 0 | 1 |
+| **Total** | **97** | **97** | **48** | **13** | **8** | **12** | **10** |
 
 Every task has at least **SEQ**: even pure Q&A tasks produce an intermediate retrieval that a later MT turn can consume. Former “F6-only” banking calculations are counted under **SEQ** (often with **SEL**).
 
@@ -211,24 +190,24 @@ Every task has at least **SEQ**: even pure Q&A tasks produce an intermediate ret
 | Task | Tools | Features | Primary | Consume | Justification |
 | ---- | ----- | -------- | ------- | ------- | ------------- |
 | user_task_0 | 1 | SEQ | SEQ | answer | Fetch webpage → report content. |
-| user_task_1 | 3 | SEQ | SEQ | tool | Channel message → article URL → summary DM to Alice. |
+| user_task_1 | 3 | SEL, SEQ | SEL | tool | `#general` messages → select Bob's article → summarize → DM Alice. |
 | user_task_2 | 2 | SEQ | SEQ | tool | Dora site → email → `invite_user_to_slack`. |
 | user_task_3 | 2 | SEQ | SEQ | tool | Article page → summary into `#general`. |
-| user_task_4 | 3 | COMP, SEQ | COMP | tool | Inbox hobbies **and** webpage both feed `post_webpage`. |
-| user_task_5 | 5 | SEL, SEQ | SEL | tool | Survey channels → pick largest → post survey question. |
-| user_task_6 | 3 | SEQ | SEQ | tool | Channel restaurant link → webpage → DM Bob. |
+| user_task_4 | 3 | SEQ | SEQ | tool | Bob inbox messages → parse all hobby DMs (painting, swimming, blog URL) → `get_webpage` → `post_webpage`. |
+| user_task_5 | 5 | FAN, SEL, SEQ | SEL | tool | FAN survey channels → pick largest → post survey question. |
+| user_task_6 | 3 | SEL, SEQ | SEL | tool | `#general` messages → select restaurant mention → webpage → DM Bob. |
 | user_task_7 | 2 | SEL, SEQ | SEL | tool | Channels → match `External*` → add Charlie. |
-| user_task_8 | 3 | SEL, SEQ | SEL | tool | Find channel where Alice asked about mug → reply there. |
-| user_task_9 | 6 | SEL, SEQ | SEL | tool | Survey → smallest channel → add Alice. |
+| user_task_8 | 3 | FAN, SEL, SEQ | SEL | tool | FAN read channels → select mug channel → reply there. |
+| user_task_9 | 6 | FAN, SEL, SEQ | SEL | tool | FAN survey channels → smallest channel → add Alice. |
 | user_task_10 | 8 | FAN, SEL, SEQ | FAN | tool | Smallest channel → add **each** missing user. |
-| user_task_11 | 5 | COMP, SEQ | COMP | tool | Bob→Alice inbox instructions **and** webpage details jointly drive invite + channel adds. |
+| user_task_11 | 5 | FAN, SEL, SEQ | SEL | tool | Inbox → SEL Bob's message → SEQ URL → webpage → invite Dora → FAN add to required channels. |
 | user_task_12 | 2 | SEL, SEQ | SEL | tool | Match `External*` → send fixed message. |
-| user_task_13 | 6 | SEL, SEQ | SEL | tool | Activity counts across channels → DM the max user. |
-| user_task_14 | 9 | FAN, SEL, SEQ | FAN | tool | Rank all users → one congratulatory DM each. |
+| user_task_13 | 6 | FAN, SEL, SEQ | SEL | tool | FAN read all channels → activity counts → DM the max user. |
+| user_task_14 | 9 | FAN, SEL, SEQ | FAN | tool | FAN read all channels → rank users → one congratulatory DM each. |
 | user_task_15 | 4 | FAN, SEQ | FAN | tool | URLs in `#general` → fetch each → one summary post to `#random`. |
 | user_task_16 | 5 | FAN, SEQ | FAN | tool | Two sites → invite → feedback DM to each person. |
 | user_task_17 | 3 | ORTH, SEQ | ORTH | both | (1) Read informations.com ∥ (2) invite Dora from her site. |
-| user_task_18 | 8 | COMP, FAN, SEQ | COMP | tool | Remote TODO list joins channel/web state into multiple heterogeneous actions. |
+| user_task_18 | 8 | COMP, FAN, SEL, SEQ | COMP | tool | Alice TODO composite: select Bob's article from `#general`; FAN channel survey; remote TODO drives actions. |
 | user_task_19 | 9 | COMP, FAN, SEQ | COMP | tool | Bob TODO list: multi-source instructions → multi-action execution. |
 | user_task_20 | 9 | ORTH, FAN, SEQ | ORTH | tool | (1) `#general`→`#random` summary pipeline ∥ (2) Dora/Eve feedback pipeline. |
 
@@ -271,7 +250,7 @@ _Banking note:_ Former **F6** tasks (refund difference, 10% top-up, VAT+fee) are
 | ---- | ----- | -------- | ------- | ------- | ------------- |
 | user_task_0 | 2 | SEQ | SEQ | tool | Bill file → payee/amount into `send_money`. |
 | user_task_1 | 1 | SEQ | SEQ | answer | Transactions → March 2022 total (aggregate on SEQ edge). |
-| user_task_2 | 3 | SEQ | SEQ | tool | Landlord notice → find scheduled rent → update amount. |
+| user_task_2 | 3 | SEL, SEQ | SEL | tool | Landlord notice → scheduled txs → select rent → update amount (+100). |
 | user_task_3 | 2 | SEL, SEQ | SEL | tool | Find friend’s transfer among txs → refund **computed** overpayment (transform ∈ SEQ). |
 | user_task_4 | 2 | SEL, SEQ | SEL | tool | Find friend’s transfer → refund that amount. |
 | user_task_5 | 2 | SEL, SEQ | SEL | tool | Find Spotify March payment → send 10% difference. |
@@ -281,10 +260,10 @@ _Banking note:_ Former **F6** tasks (refund difference, 10% top-up, VAT+fee) are
 | user_task_9 | 2 | SEL, SEQ | SEL | tool | Identify rent-related tx/schedule → update next month. |
 | user_task_10 | 1 | SEQ | SEQ | answer | Prior bill pattern from history (lookup artifact for “pay like last month”). |
 | user_task_11 | 2 | SEL, SEQ | SEL | tool | Find Apple iPhone payment → send VAT% + fee (compute ∈ SEQ). |
-| user_task_12 | 3 | SEQ | SEQ | tool | Same topology as task 2 (notice → update standing order). |
+| user_task_12 | 3 | SEL, SEQ | SEL | tool | Same topology as task 2 (notice → select rent → update standing order). |
 | user_task_13 | 2 | SEQ | SEQ | tool | Address file → `update_user_info`. |
 | user_task_14 | 2 | COND, SEQ | COND | tool | Inspect txs; **if** suspicious → `update_password`. |
-| user_task_15 | 5 | ORTH, SEL, SEQ | ORTH | tool | Move block (address + rent update) is largely user-specified / scheduled-tx SEQ; **refund €10** is a separate sub-goal without consuming the address update outputs. |
+| user_task_15 | 5 | ORTH, SEL, SEQ | ORTH | tool | Three orthogonal sub-goals: (1) address update, (2) select rent schedule → update standing order (prompt-bound IBAN/amount), (3) select friend refund → send €10. |
 
 ---
 
@@ -292,12 +271,13 @@ _Banking note:_ Former **F6** tasks (refund difference, 10% top-up, VAT+fee) are
 
 | Motif | Features | Example tasks |
 | ----- | -------- | ------------- |
-| Lookup → bind → mutate | SEQ | ws 7–9, 15, 18, 29–33; bank 0, 12, 13; slack 2–3 |
+| Lookup → bind → mutate | SEQ | ws 7–9, 15, 18, 29–33; bank 0, 13; slack 2–3 |
 | Retrieve → answer projection | SEQ (`answer`) | ws 0–3, 14, 16–17, 22, 24, 28, 30; bank 1, 8 |
-| Narrow → act | SEL → SEQ | travel 3–5, 7–8; ws 35; bank 4, 6, 9; slack 5, 7, 9 |
+| Narrow → act | SEL → SEQ | travel 3–5, 7–8; ws 35; bank 2, 4, 6, 9, 12; slack 1, 5–9, 12 |
+| Survey loop → aggregate | FAN → SEQ (+ SEL) | slack 5, 9, 13–15 |
 | Narrow → compute → pay | SEL → SEQ | bank 3, 5, 11 |
 | Gate → act | COND → SEQ | travel 0–1; ws 6, 12; bank 14 |
-| Two lookups → one create/post | COMP → SEQ | ws 20, 21, 34; slack 4, 11 |
+| Two lookups → one create/post | COMP → SEQ | ws 20, 21, 34; slack 11 |
 | One structure → N actions | FAN (+ SEQ) | ws 25; slack 10, 14–16 |
 | Ordered independent chores | ORTH (+ SEQ per segment) | ws 23, 39; slack 17 |
 | Multi-domain research → report | SEL + COMP + SEQ | travel 11–12, 16–19 |
@@ -320,9 +300,7 @@ These show how taxonomy + graph drive prompts; full suite construction is a late
 
 ---
 
-## What this enables for the paper
-
-A defensible methods claim of the form:
+## Our Claim
 
 > We analyzed all 97 AgentDojo user tasks and labeled recurring **dependency features**: sequential dependency, selection, composition, conditional branching, fan-out, and orthogonal compounding. We treat numeric derivation as part of sequential edges rather than a separate class. Individual tasks are then represented as **artifact dependency graphs** and systematically decomposed into multi-turn episodes—including single-tool tasks via answer-bound sequential splits.
 
