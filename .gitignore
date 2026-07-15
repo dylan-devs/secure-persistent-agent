@@ -24,3 +24,6 @@ benchmarks/agentdojo_mq/results/
 
 # Test outputs
 test_results/
+
+# Graphs
+benchmarks/agentdojo_mq/graphs/
