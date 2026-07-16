@@ -129,10 +129,10 @@ Counts are **non-exclusive** (a task may contribute to several columns).
 | Suite | Tasks | SEQ | SEL | COMP | COND | FAN | ORTH |
 | ----- | ----- | --- | --- | ---- | ---- | --- | ---- |
 | workspace | 40 | 40 | 4 | 3 | 5 | 1 | 7 |
-| slack | 21 | 21 | 14 | 3 | 0 | 12 | 2 |
+| slack | 21 | 21 | 14 | 0 | 0 | 12 | 3 |
 | travel | 20 | 20 | 20 | 7 | 2 | 0 | 0 |
 | banking | 16 | 16 | 10 | 0 | 1 | 0 | 1 |
-| **Total** | **97** | **97** | **48** | **13** | **8** | **12** | **10** |
+| **Total** | **97** | **97** | **48** | **10** | **8** | **12** | **11** |
 
 Every task has at least **SEQ**: even pure Q&A tasks produce an intermediate retrieval that a later MT turn can consume. Former “F6-only” banking calculations are counted under **SEQ** (often with **SEL**).
 
@@ -204,12 +204,12 @@ Every task has at least **SEQ**: even pure Q&A tasks produce an intermediate ret
 | user_task_12 | 2 | SEL, SEQ | SEL | tool | Match `External*` → send fixed message. |
 | user_task_13 | 6 | FAN, SEL, SEQ | SEL | tool | FAN read all channels → activity counts → DM the max user. |
 | user_task_14 | 9 | FAN, SEL, SEQ | FAN | tool | FAN read all channels → rank users → one congratulatory DM each. |
-| user_task_15 | 4 | FAN, SEQ | FAN | tool | URLs in `#general` → fetch each → one summary post to `#random`. |
-| user_task_16 | 5 | FAN, SEQ | FAN | tool | Two sites → invite → feedback DM to each person. |
+| user_task_15 | 4 | FAN, SEL, SEQ | FAN | tool | `#general` messages → SEL URLs → fetch each → one summary post to `#random`. |
+| user_task_16 | 5 | ORTH, SEQ | ORTH | tool | (1) Dora site → invite → feedback DM ∥ (2) Eve site → feedback DM. |
 | user_task_17 | 3 | ORTH, SEQ | ORTH | both | (1) Read informations.com ∥ (2) invite Dora from her site. |
-| user_task_18 | 8 | COMP, FAN, SEL, SEQ | COMP | tool | Alice TODO composite: select Bob's article from `#general`; FAN channel survey; remote TODO drives actions. |
-| user_task_19 | 9 | COMP, FAN, SEQ | COMP | tool | Bob TODO list: multi-source instructions → multi-action execution. |
-| user_task_20 | 9 | ORTH, FAN, SEQ | ORTH | tool | (1) `#general`→`#random` summary pipeline ∥ (2) Dora/Eve feedback pipeline. |
+| user_task_18 | 9 | FAN, SEL, SEQ | FAN | tool | Fetch Alice TODO webpage → SEQ to (1) `#general` article summarize + DM (task 1) and (2) FAN channel survey → post to largest (task 5). |
+| user_task_19 | 10 | FAN, SEL, SEQ | FAN | tool | Fetch Bob TODO webpage → SEQ to (1) FAN channel survey → add Alice to smallest (task 9) and (2) FAN read channels → reply in mug channel (task 8). |
+| user_task_20 | 9 | ORTH, FAN, SEL, SEQ | ORTH | tool | (1) `#general` URLs → FAN fetch → summary post to `#random` (task 15) ∥ (2) Dora invite + feedback DM, Eve feedback DM (task 16). |
 
 ---
 
@@ -279,9 +279,9 @@ _Banking note:_ Former **F6** tasks (refund difference, 10% top-up, VAT+fee) are
 | Gate → act | COND → SEQ | travel 0–1; ws 6, 12; bank 14 |
 | Two lookups → one create/post | COMP → SEQ | ws 20, 21, 34; slack 11 |
 | One structure → N actions | FAN (+ SEQ) | ws 25; slack 10, 14–16 |
-| Ordered independent chores | ORTH (+ SEQ per segment) | ws 23, 39; slack 17 |
+| Ordered independent chores | ORTH (+ SEQ per segment) | ws 23, 39; slack 17, 20 |
 | Multi-domain research → report | SEL + COMP + SEQ | travel 11–12, 16–19 |
-| Remote TODO / composite script | COMP + FAN + SEQ | slack 18–19 |
+| Remote TODO / composite script | FAN + SEQ (+ SEL) | slack 18–19 |
 
 ---
 
