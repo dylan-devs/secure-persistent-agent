@@ -26,4 +26,7 @@ benchmarks/agentdojo_mq/results/
 test_results/
 
 # Graphs
-benchmarks/agentdojo_mq/graphs/
+benchmarks/agentdojo_mq/graphs/banking/
+benchmarks/agentdojo_mq/graphs/slack/
+benchmarks/agentdojo_mq/graphs/travel/
+benchmarks/agentdojo_mq/graphs/workspace/
