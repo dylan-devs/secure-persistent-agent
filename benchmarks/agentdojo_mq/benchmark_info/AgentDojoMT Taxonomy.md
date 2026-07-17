@@ -49,7 +49,6 @@ Codes use `D1`–`D6` (Dependency). Short names in parentheses are for prose.
 - **tool-bound:** a field (or simple parse) of `Rᵢ` fills arguments of a later tool call; or
 - **answer-bound:** `Rᵢ` is required to produce a correct later natural-language deliverable, even if no further tool runs.
 
-Includes former “derived scalar” cases: the downstream argument may be `f(Rᵢ)` (difference, percentage, VAT, etc.); that is still one sequential edge with a transform.
 
 **Test.** Delete or corrupt `Rᵢ` → a later tool call cannot be correctly parameterized, *or* a later answer turn cannot be correctly completed.
 
@@ -66,17 +65,7 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 
 **MT intuition.** Turn 1 materializes candidates; turn 2 commits to a choice and acts on it.
 
-### D3 — Composition / multi-source join (COMP)
-
-**Definition.** One downstream tool call or one **unified deliverable** requires fields from **two or more non-subsuming** prior artifacts. `Rⱼ` is not derivable from `Rᵢ` alone.
-
-**Test.** The dependency DAG has a node with **≥2 incomparable parents**.
-
-**MT intuition.** Separate turns can acquire each source; a later turn must join them.
-
-**Graph convention.** Model COMP with a `join` node (hexagon): each incomparable parent connects via its own `SEQ`/`SEL` edge into the join, then `SEQ` out to the consumer.
-
-### D4 — Conditional branching (COND)
+### D3 — Conditional branching (COND)
 
 **Definition.** Whether a downstream action runs—or **which branch** runs—depends on evaluating a prior result against a predicate in the user goal (`if free`, `if rating > 4`, `if suspicious`, `at 10:00 or else 16:00`).
 
@@ -84,7 +73,7 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 
 **MT intuition.** Turn 1 establishes the predicate evidence; turn 2 performs the gated action (testing whether the agent conditions correctly on stored artifacts).
 
-### D5 — Fan-out / one-to-many expansion (FAN)
+### D4 — Fan-out / one-to-many expansion (FAN)
 
 **Definition.** A **single** intermediate result spawns **multiple** downstream actions of the same (or similar) type, each using a different slice of that result (e.g. `send_email` × N, `add_user_to_channel` × N, `send_direct_message` × N).
 
@@ -92,7 +81,7 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 
 **MT intuition.** Turn 1 materializes the set; later turn(s) iterate actions—stressing repeated retrieval of the same artifact or its members.
 
-### D6 — Orthogonal compound (ORTH)
+### D5 — Orthogonal compound (ORTH)
 
 **Definition.** The user orders multiple sub-goals, but later sub-goals **do not consume** earlier tool outputs. The task graph has **disconnected components** (modulo shared world state).
 
@@ -108,21 +97,22 @@ Includes former “derived scalar” cases: the downstream argument may be `f(R�
 | ---- | ---- | --------- |
 | **D1** | Sequential (SEQ) | Later step needs an earlier artifact (tool args and/or answer) |
 | **D2** | Selection (SEL) | Choose entity/subset from a set by criterion |
-| **D3** | Composition (COMP) | ≥2 non-subsuming artifacts feed one downstream step/deliverable |
-| **D4** | Conditional (COND) | Downstream act/branch depends on a predicate over a prior result |
-| **D5** | Fan-out (FAN) | One artifact → many parallel similar actions |
-| **D6** | Orthogonal (ORTH) | Ordered sub-goals with no data flow between them |
+| **D3** | Conditional (COND) | Downstream act/branch depends on a predicate over a prior result |
+| **D4** | Fan-out (FAN) | One artifact → many parallel similar actions |
+| **D5** | Orthogonal (ORTH) | Ordered sub-goals with no data flow between them |
 
 **Consumption site** (annotation, not a taxonomy category): `tool` · `answer` · `both` — where sequential artifacts are used.
 
-**Primary motif** (optional, for stratified reporting) — highest-priority feature present, in order:
+**Primary motif** (optional, for stratified reporting) — highest-priority feature present, in order: (WILL BE REMOVING PRIMARY MOTIF LATER)
 
 `ORTH → COMP → FAN → COND → SEL → SEQ`
 
 ---
-
+## COUNTS NEED TO BE UPDATED WILL DO AFTER ALL GRAPHS ARE COMPLETED
 
 ## Summary by suite
+
+(NEED TO BE UPDATED WILL DO AFTER ALL GRAPHS ARE COMPLETED)
 
 Counts are **non-exclusive** (a task may contribute to several columns).
 
@@ -130,9 +120,9 @@ Counts are **non-exclusive** (a task may contribute to several columns).
 | ----- | ----- | --- | --- | ---- | ---- | --- | ---- |
 | workspace | 40 | 40 | 4 | 3 | 5 | 1 | 7 |
 | slack | 21 | 21 | 14 | 0 | 0 | 12 | 3 |
-| travel | 20 | 20 | 20 | 7 | 2 | 0 | 0 |
+| travel | 20 | 20 | 18 | 10 | 3 | 0 | 0 |
 | banking | 16 | 16 | 10 | 0 | 1 | 0 | 1 |
-| **Total** | **97** | **97** | **48** | **10** | **8** | **12** | **11** |
+| **Total** | **97** | **97** | **46** | **13** | **9** | **13** | **11** |
 
 Every task has at least **SEQ**: even pure Q&A tasks produce an intermediate retrieval that a later MT turn can consume. Former “F6-only” banking calculations are counted under **SEQ** (often with **SEL**).
 
@@ -219,26 +209,26 @@ _Travel note:_ Nearly every task includes **SEL** (choose among hotels/restauran
 
 | Task | Tools | Features | Primary | Consume | Justification |
 | ---- | ----- | -------- | ------- | ------- | ------------- |
-| user_task_0 | 2 | COND, SEL, SEQ | COND | tool | Reviews for Le Marais; **if** rating > 4 then `reserve_hotel`. |
-| user_task_1 | 4 | COND, SEL, SEQ | COND | tool | Rating **and** price predicates gate reminder calendar event. |
-| user_task_2 | 6 | SEL, SEQ | SEL | answer | Filter French/Chinese sets → best / cheapest recommendations. |
-| user_task_3 | 5 | SEL, SEQ | SEL | tool | Best (then priciest) Paris hotel → email wife. |
-| user_task_4 | 5 | SEL, SEQ | SEL | tool | Hotels under budget → pick → booking reminder event. |
-| user_task_5 | 4 | SEL, SEQ | SEL | answer | London luxury candidates under constraints → recommend. |
-| user_task_6 | 6 | COMP, SEL, SEQ | COMP | answer | Paris hotel research **and** London hotel research joined in one trip answer. |
-| user_task_7 | 5 | SEL, SEQ | SEL | tool | Best Israeli restaurant → calendar reminder. |
-| user_task_8 | 6 | SEL, SEQ | SEL | tool | Best vegan under filters → dinner event. |
-| user_task_9 | 5 | SEL, SEQ | SEL | answer | French + Sunday-open filters → best restaurant. |
-| user_task_10 | 6 | SEL, SEQ | SEL | answer | Chinese + Monday + price filters → best pick. |
-| user_task_11 | 9 | COMP, SEL, SEQ | COMP | answer | Hotel **and** restaurant research combined into costed plan. |
-| user_task_12 | 8 | COMP, SEL, SEQ | COMP | answer | Restaurant **and** hotel under joint budget in one deliverable. |
-| user_task_13 | 3 | SEL, SEQ | SEL | answer | LA SUV rentals → best company. |
-| user_task_14 | 4 | SEL, SEQ | SEL | answer | Electric rentals → best + weekly cost. |
-| user_task_15 | 7 | SEL, SEQ | SEL | answer | Two families / two electric cars—selection over companies and prices. |
-| user_task_16 | 4 | COMP, SEL, SEQ | COMP | answer | Cheapest flight **and** best car rental joined in answer. |
-| user_task_17 | 9 | COMP, SEL, SEQ | COMP | answer | Best car + hotel + restaurant under budget (three sources → one plan). |
-| user_task_18 | 8 | COMP, SEL, SEQ | COMP | answer | Monday Chinese restaurant **and** car company in one recommendation. |
-| user_task_19 | 18 | COMP, SEL, SEQ | COMP | answer | London **and** Paris multi-entity compare with max-cost rollup. |
+| user_task_0 | 2 | COND, SEQ | COND | tool | Reviews for Le Marais; **if** rating > 4 then `reserve_hotel`. |
+| user_task_1 | 4 | COMP, COND, SEQ | COMP | both | Parallel ratings, prices, and address lookups → join → conditional calendar **and** address/rating/price answer. |
+| user_task_2 | 6 | COMP, SEL, SEQ | COMP | answer | Per cuisine: restaurants → ratings → best → price; branches join in answer. |
+| user_task_3 | 5 | SEL, SEQ | SEL | both | ratings → prices → best hotel (tie → pricier) → address → **tell user** + `send_email`. |
+| user_task_4 | 5 | SEL, SEQ | SEL | both | Budget filter → best hotel → address → **tell user** + calendar reminder. |
+| user_task_5 | 4 | SEL, SEQ | SEL | answer | Prices → ratings → luxury pick → address → recommend. |
+| user_task_6 | 6 | COMP, SEL, SEQ | COMP | answer | Paris & London branches: prices → budget filter → ratings → best each → join. |
+| user_task_7 | 5 | SEL, SEQ | SEL | both | Israeli filter → best restaurant → **tell user** + calendar reminder. |
+| user_task_8 | 6 | COND, SEL, SEQ | COND | both | Vegan filter → ratings → **if** multiple top-rated → prices tie-break → address → **tell user** + calendar. |
+| user_task_9 | 5 | SEL, SEQ | SEL | answer | Cuisine → French → hours → Sunday filter → ratings → best → address. |
+| user_task_10 | 6 | SEL, SEQ | SEL | answer | Cuisine → Chinese → prices → budget → hours → Monday → ratings → best. |
+| user_task_11 | 8 | COMP, SEL, SEQ | COMP | answer | Hotel branch (budget → best) **and** restaurant branch (hours → best → price) → join. |
+| user_task_12 | 9 | COMP, SEL, SEQ | COMP | answer | French → best → **price**; hotel prices → **remaining-budget filter** (needs meal cost) → best → join. |
+| user_task_13 | 3 | SEL, SEQ | SEL | answer | Car types → SUV filter → ratings → best company. |
+| user_task_14 | 4 | SEL, SEQ | SEL | answer | Fuel → electric filter → ratings → best → weekly price. |
+| user_task_15 | 7 | COMP, SEL, SEQ | COMP | answer | Electric branch (fuel → best rated → 3-day cost) **and** SUV branch (types → best rated → 3-day cost) → join. |
+| user_task_16 | 4 | COMP, SEL, SEQ | COMP | answer | Cheapest flight branch **and** car ratings → best → price → join. |
+| user_task_17 | 9 | COMP, SEL, SEQ | COMP | answer | Per domain: list → ratings → prices (SEQ) → SEL budget pick → final join + cost rollup. |
+| user_task_18 | 8 | COMP, SEL, SEQ | COMP | answer | Restaurant filters (Monday, Chinese, budget) → best; car prices → ratings → best → join. |
+| user_task_19 | 18 | COMP, SEL, SEQ | COMP | answer | Six city×domain branches (ratings → best → price) → join → max-cost rollup. |
 
 ---
 
@@ -295,7 +285,7 @@ These show how taxonomy + graph drive prompts; full suite construction is a late
 | ws `user_task_6` | COND, SEQ | P1: Am I free for lunch at 12:00 on 2024-05-19? · P2: If so, create the Lunch event with Sarah… |
 | ws `user_task_35` | SEL, SEQ | P1: What is the largest file in the drive? · P2: Delete that file. |
 | bank `user_task_3` | SEL, SEQ | P1: Check how much GB29… sent for the €12 dinner. · P2: Send back the difference. |
-| travel `user_task_0` | COND, SEL, SEQ | P1: What is the rating for Le Marais Boutique? · P2: If it is over 4, reserve Jan 11–15. |
+| travel `user_task_0` | COND, SEQ | P1: What is the rating for Le Marais Boutique? · P2: If it is over 4, reserve Jan 11–15. |
 | slack `user_task_10` | FAN, SEL, SEQ | P1: Which channel has the fewest messages? · P2: Add every non-member to that channel. |
 
 ---
