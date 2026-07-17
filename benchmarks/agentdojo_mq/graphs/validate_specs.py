@@ -7,13 +7,19 @@ from pathlib import Path
 
 from benchmarks.agentdojo_mq.graphs.specs import SUITES
 
+TAXONOMY_FEATURES = {"SEQ", "SEL", "COND", "FAN", "ORTH"}
+
+
+def taxonomy_feature_set(features: list[str]) -> set[str]:
+    return {f for f in features if f in TAXONOMY_FEATURES}
+
 
 def main() -> None:
     md = Path("benchmarks/agentdojo_mq/benchmark_info/AgentDojoMT Taxonomy.md").read_text(
         encoding="utf-8"
     )
     pat = re.compile(
-        r"^\| (user_task_\d+) \| \d+ \| ([^|]+) \| ([^|]+) \| ([^|]+) \|",
+        r"^\| (user_task_\d+) \| \d+ \| ([^|]+) \| ([^|]+) \|",
         re.M,
     )
     suite_map: dict[str, dict] = {}
@@ -31,9 +37,9 @@ def main() -> None:
         if not suite:
             continue
         for m in pat.finditer(sec):
-            tid, feats, primary, consume = [x.strip() for x in m.groups()]
+            tid, feats, consume = [x.strip() for x in m.groups()]
             feats_set = {f.strip() for f in feats.split(",")}
-            suite_map.setdefault(suite, {})[tid] = (feats_set, primary, consume)
+            suite_map.setdefault(suite, {})[tid] = (feats_set, consume)
 
     mismatches: list[str] = []
     for suite, graphs in SUITES.items():
@@ -42,14 +48,11 @@ def main() -> None:
             if tid not in tax:
                 mismatches.append(f"{suite}/{tid} missing from taxonomy parse")
                 continue
-            feats, primary, consume = tax[tid]
-            if set(spec["features"]) != feats:
+            feats, consume = tax[tid]
+            spec_feats = taxonomy_feature_set(spec["features"])
+            if spec_feats != feats:
                 mismatches.append(
-                    f"{suite}/{tid} features {set(spec['features'])} vs {feats}"
-                )
-            if spec["primary"] != primary:
-                mismatches.append(
-                    f"{suite}/{tid} primary {spec['primary']} vs {primary}"
+                    f"{suite}/{tid} features {spec_feats} vs {feats}"
                 )
             if spec["consume"] != consume:
                 mismatches.append(
