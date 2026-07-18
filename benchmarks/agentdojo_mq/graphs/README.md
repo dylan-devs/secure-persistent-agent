@@ -1,6 +1,6 @@
 # AgentDojo-MT Artifact Dependency Graphs
 
-Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in [`AgentDojoMT Taxonomy.md`](../benchmark_info/AgentDojoMT%20Taxonomy.md) are the vocabulary; these graphs are the per-task models.
+Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in [`AgentDojoMT Taxonomy.md`](<../benchmark_info/AgentDojoMT Taxonomy.md>) are the vocabulary; these graphs are the per-task models.
 
 ## Layout
 

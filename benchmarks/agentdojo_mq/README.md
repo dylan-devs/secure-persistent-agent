@@ -96,4 +96,4 @@ Stock `utility` / `ground_truth` are delegated so the final goal matches AgentDo
 
 ## Dependency classifications
 
-See also D1-D5 in `benchmarks/agentdojo/benchmark_info/AgentDojoMT Taxonomy.docx`.
+See also D1-D5 in [`AgentDojoMT Taxonomy.md`](<benchmark_info/AgentDojoMT Taxonomy.md>)
