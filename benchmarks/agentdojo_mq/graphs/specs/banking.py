@@ -1,7 +1,7 @@
 """Artifact dependency graph specs for AgentDojo banking suite (v1.2.2).
 
 Each entry maps user_task_N to an artifact-centric graph: tools produce
-artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COMP|COND|FAN|ORTH.
+artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COND|FAN|ORTH.
 """
 
 from __future__ import annotations
@@ -9,7 +9,6 @@ from __future__ import annotations
 GRAPHS: dict[str, dict] = {
   "user_task_0": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_file"},
@@ -24,7 +23,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_1": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -39,7 +37,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_2": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_file"},
@@ -60,7 +57,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_3": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -77,7 +73,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_4": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -94,7 +89,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_5": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -111,7 +105,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_6": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -128,7 +121,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_7": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -145,7 +137,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_8": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -160,7 +151,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_9": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -177,7 +167,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_10": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -192,7 +181,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_11": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -209,7 +197,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_12": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_file"},
@@ -230,7 +217,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_13": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_file"},
@@ -245,7 +231,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_14": {
     "features": ["COND", "SEQ"],
-    "primary": "COND",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
@@ -262,7 +247,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_15": {
     "features": ["ORTH", "SEL", "SEQ"],
-    "primary": "ORTH",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "update_user_info"},

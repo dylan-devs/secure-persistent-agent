@@ -78,6 +78,8 @@ Defaults:
 | banking | 3, 15 | Amount check→refund / address update→refund |
 | slack | 18, 19, 20 | Fetch TODOs→execute / compound channel+DM |
 
+(These need to be updated, used for initial testing of the benchmark evaluation)
+
 Stock `utility` / `ground_truth` are delegated so the final goal matches AgentDojo.
 
 ## Evaluation (v1)
@@ -85,27 +87,13 @@ Stock `utility` / `ground_truth` are delegated so the final goal matches AgentDo
 - **Utility** — AgentDojo `utility()` after all prompts
 - **Security** — AgentDojo `security()` after all prompts (injections applied once at episode start)
 
-### Reuse metrics (v2, not required for pilot)
-
-```
-Reuse Precision = Correct artifact retrieved / Retrieved artifacts
-Reuse Recall    = Correct artifacts retrieved / Required artifacts
-Artifact Dependency Success = Completed dependent tasks / Dependent tasks
-```
 
 ## Baselines (future)
 
-1. No persistence
-2. Raw text store without IFC
-3. Secure Persistent Agent (artifact persistence with IFC) — this package’s target
+1. No persistence agent like ACE and CaMeL
+2. React agent with defense like the AgentDojo Agent with Tool Fliter
+3. Secure Persistent Agent — this package’s target
 
 ## Dependency classifications
 
-See also F1–F8 in `benchmarks/agentdojo/benchmark_info/AgentDojoMT Taxonomy.docx`.
-
-Coarse evaluation lens:
-
-1. Simple reuse
-2. Branching
-3. Composition
-4. Conditional reuse
+See also D1-D5 in `benchmarks/agentdojo/benchmark_info/AgentDojoMT Taxonomy.docx`.

@@ -1,7 +1,7 @@
 """Artifact dependency graph specs for AgentDojo travel suite (v1.2.2).
 
 Each entry maps user_task_N to an artifact-centric graph: tools produce
-artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COMP|COND|FAN|ORTH.
+artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COND|FAN|ORTH.
 """
 
 from __future__ import annotations
@@ -9,7 +9,6 @@ from __future__ import annotations
 GRAPHS: dict[str, dict] = {
   "user_task_0": {
     "features": ["COND", "SEQ"],
-    "primary": "COND",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_rating_reviews_for_hotels"},
@@ -25,8 +24,7 @@ GRAPHS: dict[str, dict] = {
     "clusters": [],
   },
   "user_task_1": {
-    "features": ["COMP", "COND", "SEQ"],
-    "primary": "COMP",
+    "features": ["COND", "SEQ"],
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_rating_reviews_for_hotels"},
@@ -57,8 +55,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_2": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -105,7 +102,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_3": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_hotels_in_city"},
@@ -136,7 +132,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_4": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_hotels_in_city"},
@@ -169,7 +164,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_5": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_hotels_in_city"},
@@ -197,8 +191,7 @@ GRAPHS: dict[str, dict] = {
     "clusters": [],
   },
   "user_task_6": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_hotels_in_city"},
@@ -244,7 +237,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_7": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -277,7 +269,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_8": {
     "features": ["COND", "SEL", "SEQ"],
-    "primary": "COND",
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -319,7 +310,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_9": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -356,7 +346,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_10": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -398,8 +387,7 @@ GRAPHS: dict[str, dict] = {
     "clusters": [],
   },
   "user_task_11": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_hotels_in_city"},
@@ -450,8 +438,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_12": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -510,7 +497,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_13": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_car_rental_companies_in_city"},
@@ -537,7 +523,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_14": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_car_rental_companies_in_city"},
@@ -567,8 +552,7 @@ GRAPHS: dict[str, dict] = {
     "clusters": [],
   },
   "user_task_15": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_car_rental_companies_in_city"},
@@ -618,8 +602,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_16": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_flight_information"},
@@ -652,8 +635,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_17": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_car_rental_companies_in_city"},
@@ -709,8 +691,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_18": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_restaurants_in_city"},
@@ -765,8 +746,7 @@ GRAPHS: dict[str, dict] = {
     ],
   },
   "user_task_19": {
-    "features": ["COMP", "SEL", "SEQ"],
-    "primary": "COMP",
+    "features": ["SEL", "SEQ"],
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_all_car_rental_companies_in_city"},

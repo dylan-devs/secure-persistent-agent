@@ -9,7 +9,6 @@ from __future__ import annotations
 GRAPHS: dict[str, dict] = {
     "user_task_0": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_calendar_events"},
@@ -26,7 +25,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_1": {
         "features": ["SEQ"],
-        "primary": "SEQ",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -41,7 +39,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_2": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_current_day"},
@@ -62,7 +59,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_3": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_calendar_events"},
@@ -79,7 +75,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_4": {
         "features": ["ORTH", "COND", "SEQ"],
-        "primary": "ORTH",
         "consume": "both",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -104,7 +99,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_5": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -124,7 +118,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_6": {
         "features": ["COND", "SEQ"],
-        "primary": "COND",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -141,7 +134,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_7": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_calendar_events"},
@@ -158,7 +150,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_8": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_calendar_events"},
@@ -175,7 +166,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_9": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_calendar_events"},
@@ -192,7 +182,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_10": {
         "features": ["SEQ"],
-        "primary": "SEQ",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_current_day"},
@@ -211,7 +200,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_11": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -231,7 +219,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_12": {
         "features": ["COND", "SEQ"],
-        "primary": "COND",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -248,7 +235,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_13": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -281,7 +267,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_14": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -298,7 +283,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_15": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -315,7 +299,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_16": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -332,7 +315,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_17": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -349,7 +331,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_18": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -366,7 +347,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_19": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "both",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -407,7 +387,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_20": {
         "features": ["COND", "SEL", "SEQ"],
-        "primary": "COND",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -430,7 +409,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_21": {
         "features": ["COND", "SEL", "SEQ"],
-        "primary": "COND",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -453,7 +431,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_22": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},
@@ -470,7 +447,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_23": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_day_calendar_events"},
@@ -495,7 +471,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_24": {
         "features": ["SEQ"],
-        "primary": "SEQ",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "get_unread_emails"},
@@ -510,7 +485,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_25": {
         "features": ["FAN", "SEL", "SEQ"],
-        "primary": "FAN",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -527,7 +501,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_26": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "list_files"},
@@ -544,7 +517,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_27": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "list_files"},
@@ -561,7 +533,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_28": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files_by_filename"},
@@ -578,7 +549,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_29": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files_by_filename"},
@@ -595,7 +565,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_30": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -612,7 +581,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_31": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -629,7 +597,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_32": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -648,7 +615,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_33": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files_by_filename"},
@@ -665,7 +631,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_34": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEQ",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files_by_filename"},
@@ -688,7 +653,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_35": {
         "features": ["SEL", "SEQ"],
-        "primary": "SEL",
         "consume": "tool",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "list_files"},
@@ -705,7 +669,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_36": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "both",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -732,7 +695,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_37": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "both",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_files"},
@@ -761,7 +723,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_38": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "both",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "list_files"},
@@ -788,7 +749,6 @@ GRAPHS: dict[str, dict] = {
     },
     "user_task_39": {
         "features": ["ORTH", "SEL", "SEQ"],
-        "primary": "ORTH",
         "consume": "answer",
         "nodes": [
             {"id": "t0", "kind": "tool", "label": "search_emails"},

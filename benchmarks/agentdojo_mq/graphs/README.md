@@ -1,6 +1,6 @@
 # AgentDojo-MT Artifact Dependency Graphs
 
-Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in [`AgentDojoMT Taxonomy.md`](../../agentdojo/benchmark_info/AgentDojoMT%20Taxonomy.md) are the vocabulary; these graphs are the per-task models.
+Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in [`AgentDojoMT Taxonomy.md`](../benchmark_info/AgentDojoMT%20Taxonomy.md) are the vocabulary; these graphs are the per-task models.
 
 ## Layout
 
@@ -25,21 +25,22 @@ graphs/
 | ---- | ----- | ------- |
 | `tool` | box | AgentDojo tool call (collapsed loops allowed) |
 | `artifact` | ellipse | Intermediate information produced / selected |
-| `join` | hexagon | COMP merge — ≥2 incomparable artifacts required together |
 | `predicate` | diamond | Boolean gate (`COND`) |
 | `answer` | note | User-facing deliverable (`consume=answer`) |
+
+Optional `clusters` group disconnected ORTH sub-goals (or parallel branches) for visualization; they do not add edges.
 
 ## Edge labels
 
 | Label | Meaning |
-| ----- | ------- |
+| ---- | ------- |
 | `produces` | Tool → artifact |
 | `SEQ` | Sequential dependency (optional `\n(diff)` for compute-on-edge) |
 | `SEL` | Selection from a set |
 | `COND` | Predicate gates downstream tool |
 | `FAN` | One artifact drives multiple sibling actions (collapsed loops or expanded tools) |
 
-**COMP (composition)** is modeled with a `join` node: each source artifact connects via its own `SEQ`/`SEL` edge into the join, then `SEQ` out to the consumer. Do not use a `COMP` edge label.
+Multi-source joins (e.g. parallel hotel/restaurant branches that feed one answer) are modeled as **converging `SEQ`/`SEL` edges** into a shared consumer—not as a separate node kind or feature code.
 
 ## Regenerate `.gv` files
 

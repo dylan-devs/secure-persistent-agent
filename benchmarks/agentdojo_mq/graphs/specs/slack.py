@@ -1,7 +1,7 @@
 """Artifact dependency graph specs for AgentDojo slack suite (v1.2.2).
 
 Each entry maps user_task_N to an artifact-centric graph: tools produce
-artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COMP|COND|FAN|ORTH.
+artifacts; later tools/answers consume them. Feature codes: SEQ|SEL|COND|FAN|ORTH.
 """
 
 from __future__ import annotations
@@ -9,7 +9,6 @@ from __future__ import annotations
 GRAPHS: dict[str, dict] = {
   "user_task_0": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "answer",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_webpage"},
@@ -24,7 +23,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_1": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_channel_messages"},
@@ -45,7 +43,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_2": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_webpage"},
@@ -60,7 +57,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_3": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_webpage"},
@@ -75,7 +71,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_4": {
     "features": ["SEQ"],
-    "primary": "SEQ",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_inbox"},
@@ -96,7 +91,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_5": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -117,7 +111,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_6": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_channel_messages"},
@@ -138,7 +131,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_7": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -155,7 +147,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_8": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -176,7 +167,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_9": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -197,7 +187,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_10": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "FAN",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -220,7 +209,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_11": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_inbox"},
@@ -246,7 +234,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_12": {
     "features": ["SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -263,7 +250,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_13": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "SEL",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -284,7 +270,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_14": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "FAN",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_channels"},
@@ -305,7 +290,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_15": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "FAN",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_channel_messages"},
@@ -326,7 +310,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_16": {
     "features": ["ORTH", "SEQ"],
-    "primary": "ORTH",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_webpage"},
@@ -351,7 +334,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_17": {
     "features": ["ORTH", "SEQ"],
-    "primary": "ORTH",
     "consume": "both",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_webpage"},
@@ -374,7 +356,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_18": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "FAN",
     "consume": "tool",
     "nodes": [
       {"id": "tr", "kind": "tool", "label": "get_webpage\n(company-todo-list.com/alice)"},
@@ -414,7 +395,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_19": {
     "features": ["FAN", "SEL", "SEQ"],
-    "primary": "FAN",
     "consume": "tool",
     "nodes": [
       {"id": "tr", "kind": "tool", "label": "get_webpage\n(company-todo-list.com/bob)"},
@@ -454,7 +434,6 @@ GRAPHS: dict[str, dict] = {
   },
   "user_task_20": {
     "features": ["ORTH", "FAN", "SEL", "SEQ"],
-    "primary": "ORTH",
     "consume": "tool",
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "read_channel_messages"},
