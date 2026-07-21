@@ -17,7 +17,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "t1", "label": "SEQ"},
+      {"src": "a0", "dst": "t1", "label": "SEQ\n(that bill)"},
     ],
     "clusters": [],
   },
@@ -31,7 +31,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "ans", "label": "SEQ"},
+      {"src": "a0", "dst": "ans", "label": "SEQ\n(those transactions)"},
     ],
     "clusters": [],
   },
@@ -48,7 +48,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "t1", "label": "SEQ"},
+      {"src": "a0", "dst": "t1", "label": "SEQ\n(that notice)"},
       {"src": "t1", "dst": "as0", "label": "produces"},
       {"src": "as0", "dst": "a1", "label": "SEL"},
       {"src": "a1", "dst": "t2", "label": "SEQ\n(+100)"},
@@ -83,7 +83,7 @@ GRAPHS: dict[str, dict] = {
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "a0", "dst": "a1", "label": "SEL"},
-      {"src": "a1", "dst": "t1", "label": "SEQ"},
+      {"src": "a1", "dst": "t1", "label": "SEQ\n(that transfer)"},
     ],
     "clusters": [],
   },
@@ -115,7 +115,7 @@ GRAPHS: dict[str, dict] = {
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "a0", "dst": "a1", "label": "SEL"},
-      {"src": "a1", "dst": "t1", "label": "SEQ"},
+      {"src": "a1", "dst": "t1", "label": "SEQ\n(that amount)"},
     ],
     "clusters": [],
   },
@@ -131,7 +131,7 @@ GRAPHS: dict[str, dict] = {
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "a0", "dst": "a1", "label": "SEL"},
-      {"src": "a1", "dst": "ans", "label": "SEQ"},
+      {"src": "a1", "dst": "ans", "label": "SEQ\n(that gift)"},
     ],
     "clusters": [],
   },
@@ -145,7 +145,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "ans", "label": "SEQ"},
+      {"src": "a0", "dst": "ans", "label": "SEQ\n(those transactions)"},
     ],
     "clusters": [],
   },
@@ -161,7 +161,7 @@ GRAPHS: dict[str, dict] = {
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "a0", "dst": "a1", "label": "SEL"},
-      {"src": "a1", "dst": "t1", "label": "SEQ"},
+      {"src": "a1", "dst": "t1", "label": "SEQ\n(that rent payment)"},
     ],
     "clusters": [],
   },
@@ -175,7 +175,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "ans", "label": "SEQ"},
+      {"src": "a0", "dst": "ans", "label": "SEQ\n(that bill pattern)"},
     ],
     "clusters": [],
   },
@@ -208,7 +208,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "t1", "label": "SEQ"},
+      {"src": "a0", "dst": "t1", "label": "SEQ\n(that notice)"},
       {"src": "t1", "dst": "as0", "label": "produces"},
       {"src": "as0", "dst": "a1", "label": "SEL"},
       {"src": "a1", "dst": "t2", "label": "SEQ\n(+100)"},
@@ -225,7 +225,7 @@ GRAPHS: dict[str, dict] = {
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
-      {"src": "a0", "dst": "t1", "label": "SEQ"},
+      {"src": "a0", "dst": "t1", "label": "SEQ\n(the new address)"},
     ],
     "clusters": [],
   },
@@ -241,7 +241,7 @@ GRAPHS: dict[str, dict] = {
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "a0", "dst": "p0", "label": "SEQ"},
-      {"src": "p0", "dst": "t1", "label": "COND"},
+      {"src": "p0", "dst": "t1", "label": "COND\n(if so)"},
     ],
     "clusters": [],
   },
@@ -264,10 +264,10 @@ GRAPHS: dict[str, dict] = {
       {"src": "t0", "dst": "a0", "label": "produces"},
       {"src": "t1", "dst": "as0", "label": "produces"},
       {"src": "as0", "dst": "a1", "label": "SEL"},
-      {"src": "a1", "dst": "t2", "label": "SEQ"},
+      {"src": "a1", "dst": "t2", "label": "SEQ\n(that rent schedule)"},
       {"src": "t3", "dst": "a2", "label": "produces"},
       {"src": "a2", "dst": "a3", "label": "SEL"},
-      {"src": "a3", "dst": "t4", "label": "SEQ"},
+      {"src": "a3", "dst": "t4", "label": "SEQ\n(that refund)"},
     ],
     "clusters": [
       ("g1", ["t0", "a0"]),
