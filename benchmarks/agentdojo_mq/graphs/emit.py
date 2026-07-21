@@ -37,12 +37,6 @@ KIND_STYLE: dict[str, dict[str, str]] = {
         "fillcolor": '"#FEF7E0"',
         "color": '"#E37400"',
     },
-    "join": {
-        "shape": "hexagon",
-        "style": "filled",
-        "fillcolor": '"#F3E8FD"',
-        "color": '"#9334E6"',
-    },
 }
 
 EDGE_COLOR = {
