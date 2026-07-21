@@ -42,17 +42,16 @@ Optional `clusters` group disconnected ORTH sub-goals (or parallel branches) for
 
 Multi-source joins (e.g. parallel hotel/restaurant branches that feed one answer) are modeled as **converging `SEQ`/`SEL` edges** into a shared consumer—not as a separate node kind or feature code.
 
-### Anaphora annotations on cut edges
+### Anaphora annotations on cut edges (optional, sparse)
 
-Cut edges that become turn boundaries (`SEQ` / `COND` / `FAN` from an artifact or predicate into a tool or answer) may carry a natural-language referent after a newline, preferably in parentheses:
+Cut edges that become turn boundaries (`SEQ` / `COND` / `FAN` from an artifact or predicate into a tool or answer) **may** carry a referent after a newline, preferably in parentheses:
 
 ```
-SEQ\n(the difference)
+SEQ\n(diff)
 COND\n(if so)
-FAN\n(each assignee)
 ```
 
-The segmenter strips the parentheses and maps a few short codes (`diff` → `the difference`, `+100` → `the updated amount`) into the TurnBrief `anaphora_hint`. Prefer phrases the user would say (`that file`, `those missing users`). Skip `produces`, `SEL`, survey `FAN` into a still-producing tool, and `tool→tool` SEQ.
+Default is **no annotation** — the phraser can invent natural anaphora from the original PROMPT and turn goals. Add a hint only when it is clearly grounded in the original wording (e.g. the user said “the difference” / “If so”) or a short compute code (`diff`, `+100`). The segmenter strips parentheses and maps `diff` → `the difference`, `+100` → `the updated amount` into TurnBrief `anaphora_hint`.
 
 ## Regenerate `.gv` files
 
