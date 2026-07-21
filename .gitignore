@@ -30,3 +30,9 @@ benchmarks/agentdojo_mq/graphs/banking/
 benchmarks/agentdojo_mq/graphs/slack/
 benchmarks/agentdojo_mq/graphs/travel/
 benchmarks/agentdojo_mq/graphs/workspace/
+
+# TurnBriefs
+benchmarks/agentdojo_mq/prompts/briefs
+
+# TurnBriefs -> Prompts
+benchmarks/agentdojo_mq/prompts/generated
