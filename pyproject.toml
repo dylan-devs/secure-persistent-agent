@@ -23,7 +23,6 @@ dependencies = [
 agent-cli = "cli.app:main"
 benchmark-agentdojo = "benchmarks.agentdojo.run:main"
 benchmark-agentdojo-mq = "benchmarks.agentdojo_mq.run:main"
-benchmark-agentdojo-tool-schemas = "benchmarks.agentdojo.print_tool_schemas:main"
 build-tool-runner-image = "scripts.build_tool_runner_image:main"
 
 [tool.hatch.build.targets.wheel]
