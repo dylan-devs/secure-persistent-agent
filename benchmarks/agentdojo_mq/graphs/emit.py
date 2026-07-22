@@ -8,6 +8,13 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from benchmarks.agentdojo_mq.graphs.clusters import (
+    flat_cluster_ids,
+    inner_clusters,
+    is_nested,
+    node_id_set,
+    parent_scope_ids,
+)
 from benchmarks.agentdojo_mq.graphs.specs import SUITES
 
 GRAPHS_ROOT = Path(__file__).resolve().parent
@@ -63,6 +70,82 @@ def _edge_base(label: str) -> str:
     return label.split("\n", 1)[0].strip()
 
 
+def _make_emit_node(
+    lines: list[str],
+    nodes_by_id: dict[str, dict[str, Any]],
+) -> Any:
+    def emit_node(n: dict[str, Any], indent: str = "  ") -> None:
+        style = KIND_STYLE[n["kind"]]
+        attrs = ", ".join(f"{k}={v}" for k, v in style.items())
+        lines.append(f'{indent}{n["id"]} [label="{_esc(n["label"])}", {attrs}];')
+
+    return emit_node
+
+
+def _emit_flat_cluster(
+    lines: list[str],
+    nodes_by_id: dict[str, dict[str, Any]],
+    index: str,
+    name: str,
+    node_ids: list[str],
+    *,
+    indent: str = "  ",
+) -> None:
+    emit_node = _make_emit_node(lines, nodes_by_id)
+    lines.append(f"{indent}subgraph {index} {{")
+    lines.append(f'{indent}  label="{_esc(name)}";')
+    lines.append(f"{indent}  style=dashed;")
+    lines.append(f'{indent}  color="#9AA0A6";')
+    for nid in node_ids:
+        emit_node(nodes_by_id[nid], indent=f"{indent}  ")
+    lines.append(f"{indent}}}")
+    lines.append("")
+
+
+def _emit_nested_cluster(
+    lines: list[str],
+    nodes_by_id: dict[str, dict[str, Any]],
+    index: str,
+    name: str,
+    payload: dict[str, Any],
+    *,
+    all_ids: list[str],
+    claimed_before: set[str],
+    indent: str = "  ",
+) -> set[str]:
+    scope = parent_scope_ids(payload, all_ids=all_ids, claimed=claimed_before)
+    allowed = set(scope)
+    inner = inner_clusters(payload)
+    inner_claimed: set[str] = set()
+    for _sub_name, sub_payload in inner:
+        if isinstance(sub_payload, list):
+            inner_claimed.update(flat_cluster_ids(sub_payload, allowed=allowed))
+
+    prefix = [nid for nid in scope if nid not in inner_claimed]
+    emit_node = _make_emit_node(lines, nodes_by_id)
+
+    lines.append(f"{indent}subgraph {index} {{")
+    lines.append(f'{indent}  label="{_esc(name)}";')
+    lines.append(f"{indent}  style=dashed;")
+    lines.append(f'{indent}  color="#9AA0A6";')
+    for nid in prefix:
+        emit_node(nodes_by_id[nid], indent=f"{indent}  ")
+    for j, (sub_name, sub_payload) in enumerate(inner):
+        if isinstance(sub_payload, list):
+            sub_ids = flat_cluster_ids(sub_payload, allowed=allowed)
+            _emit_flat_cluster(
+                lines,
+                nodes_by_id,
+                f"{index}_{j}",
+                sub_name,
+                sub_ids,
+                indent=f"{indent}  ",
+            )
+    lines.append(f"{indent}}}")
+    lines.append("")
+    return set(scope)
+
+
 def render_gv(suite: str, task_id: str, spec: dict[str, Any]) -> str:
     features = ", ".join(spec["features"])
     consume = spec["consume"]
@@ -82,28 +165,34 @@ def render_gv(suite: str, task_id: str, spec: dict[str, Any]) -> str:
         "",
     ]
 
-    clusters = spec.get("clusters") or []
+    clusters: list[tuple[str, Any]] = list(spec.get("clusters") or [])
+    all_ids = [n["id"] for n in spec["nodes"]]
+    allowed = node_id_set(spec)
     clustered_ids: set[str] = set()
-    for _name, node_ids in clusters:
-        clustered_ids.update(node_ids)
+    claimed: set[str] = set()
 
     nodes_by_id = {n["id"]: n for n in spec["nodes"]}
 
-    def emit_node(n: dict[str, Any], indent: str = "  ") -> None:
-        style = KIND_STYLE[n["kind"]]
-        attrs = ", ".join(f"{k}={v}" for k, v in style.items())
-        lines.append(f'{indent}{n["id"]} [label="{_esc(n["label"])}", {attrs}];')
+    for i, (cname, payload) in enumerate(clusters):
+        if isinstance(payload, list):
+            node_id_list = flat_cluster_ids(payload, allowed=allowed)
+            clustered_ids.update(node_id_list)
+            claimed.update(node_id_list)
+            _emit_flat_cluster(lines, nodes_by_id, f"cluster_{i}", str(cname), node_id_list)
+        elif is_nested(payload):
+            scope_ids = _emit_nested_cluster(
+                lines,
+                nodes_by_id,
+                f"cluster_{i}",
+                str(cname),
+                payload,
+                all_ids=all_ids,
+                claimed_before=claimed,
+            )
+            clustered_ids.update(scope_ids)
+            claimed.update(scope_ids)
 
-    for i, (cname, node_ids) in enumerate(clusters):
-        lines.append(f"  subgraph cluster_{i} {{")
-        lines.append(f'    label="{_esc(cname)}";')
-        lines.append("    style=dashed;")
-        lines.append('    color="#9AA0A6";')
-        for nid in node_ids:
-            emit_node(nodes_by_id[nid], indent="    ")
-        lines.append("  }")
-        lines.append("")
-
+    emit_node = _make_emit_node(lines, nodes_by_id)
     for n in spec["nodes"]:
         if n["id"] not in clustered_ids:
             emit_node(n)
