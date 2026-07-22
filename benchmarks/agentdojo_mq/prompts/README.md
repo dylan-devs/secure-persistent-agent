@@ -7,9 +7,9 @@ Deterministic **graph → TurnBrief** segmentation, then optional LLM phrasing i
 ```
 prompts/
   rules.md                 # frozen cut rules (source of truth)
-  segment.py               # graph → TurnBrief
-  review_briefs.py         # CLI: write briefs
+  segment.py               # graph → TurnBrief (CLI: write briefs)
   phrase.py                # CLI: TurnBriefs → generated PROMPTS (OpenAI)
+  emit_tasks.py            # CLI: generated PROMPTS → tasks/{suite}.py
   briefs/{suite}/user_task_N.json
   generated/{suite}/user_task_N.json   # after phrasing (model metadata + prompts)
 ```
@@ -17,7 +17,7 @@ prompts/
 ## Generate banking briefs
 
 ```bash
-uv run python -m benchmarks.agentdojo_mq.prompts.review_briefs --suite banking
+uv run python -m benchmarks.agentdojo_mq.prompts.segment --suite banking
 ```
 
 ## Phrase banking prompts (calls OpenAI)
@@ -31,6 +31,15 @@ uv run python -m benchmarks.agentdojo_mq.prompts.phrase --suite banking --model 
 Writes `prompts/generated/banking/user_task_*.json`. Does **not** emit `tasks/*.py`.
 
 `split_kind` on each brief/generated file is `graph_cut` or `answer_bound_probe` (deliberate fetch-then-ask retrieve probes; not claimed as natural dialog).
+
+## Emit MQ task modules
+
+Overwrites `tasks/{suite}.py` from generated JSON only (no merge with hand pilots). Do not hand-edit the output; re-run after re-phrasing.
+
+```bash
+uv run python -m benchmarks.agentdojo_mq.prompts.emit_tasks --suite banking
+uv run python -m benchmarks.agentdojo_mq.prompts.emit_tasks --all
+```
 
 ## Review checklist
 
