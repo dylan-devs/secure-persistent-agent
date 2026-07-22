@@ -171,7 +171,7 @@ GRAPHS: dict[str, dict] = {
     "nodes": [
       {"id": "t0", "kind": "tool", "label": "get_most_recent_transactions"},
       {"id": "a0", "kind": "artifact", "label": "transactions"},
-      {"id": "ans", "kind": "answer", "label": "under specified"},
+      {"id": "ans", "kind": "answer", "label": "pay the bill like last month"},
     ],
     "edges": [
       {"src": "t0", "dst": "a0", "label": "produces"},
