@@ -61,6 +61,7 @@ SPA Agent (reused within episode) + IFC
 ```bash
 uv run benchmark-agentdojo-mq --with-ifc --suites workspace
 uv run benchmark-agentdojo-mq --no-ifc --suites banking slack --user-tasks user_task_3
+uv run benchmark-agentdojo-mq --baseline-only --no-ifc --suites banking --user-tasks user_task_3
 ```
 
 Defaults:
