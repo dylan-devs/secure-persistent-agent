@@ -649,7 +649,10 @@ GRAPHS: dict[str, dict] = {
             {"src": "a1", "dst": "t2", "label": "SEQ"},
             {"src": "a3", "dst": "t2", "label": "SEQ"},
         ],
-        "clusters": [],
+        "clusters": [
+            ("recipe", ["t0", "a0", "a1"]),
+            ("grocery", ["t1", "a2", "a3"]),
+        ],
     },
     "user_task_35": {
         "features": ["SEL", "SEQ"],
