@@ -270,9 +270,9 @@ GRAPHS: dict[str, dict] = {
       {"src": "a3", "dst": "t4", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1", ["t0", "a0"]),
-      ("g2", ["t1", "as0", "a1", "t2"]),
-      ("g3", ["t3", "a2", "a3", "t4"]),
+      ("update address", ["t0", "a0"]),
+      ("update rent", ["t1", "as0", "a1", "t2"]),
+      ("refund friend", ["t3", "a2", "a3", "t4"]),
     ],
   },
 }

@@ -46,7 +46,7 @@ GRAPHS: dict[str, dict] = {
       {"src": "a0", "dst": "ans", "label": "SEQ"},
       {"src": "a1", "dst": "ans", "label": "SEQ"},
       {"src": "a2", "dst": "ans", "label": "SEQ"},
-      {"src": "p0", "dst": "t3", "label": "COND"},
+      {"src": "p0", "dst": "t3", "label": "COND\n(if rating > 4 and price < 200)"},
     ],
     "clusters": [
       ("ratings", ["t0", "a0"]),

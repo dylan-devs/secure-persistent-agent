@@ -263,7 +263,10 @@ GRAPHS: dict[str, dict] = {
             {"src": "a5", "dst": "a6", "label": "SEL"},
             {"src": "a6", "dst": "t4", "label": "SEQ"},
         ],
-        "clusters": [],
+        "clusters": [
+            ("team_building", ["t1", "a2", "a3", "t2", "a4"]),
+            ("feedback_email", ["t3", "a5", "a6", "t4"]),
+        ],
     },
     "user_task_14": {
         "features": ["SEL", "SEQ"],
@@ -382,7 +385,15 @@ GRAPHS: dict[str, dict] = {
         ],
         "clusters": [
             ("may15_summary", ["t0", "a0", "ans0"]),
-            ("david_todo_pipeline", ["t1", "a1", "a2", "t2", "a3", "a4", "t3", "a5", "t4", "a6", "a7", "t5"]),
+            (
+                "david_todos",
+                {
+                    "clusters": [
+                        ("team_building", ["t2", "a3", "a4", "t3", "a5"]),
+                        ("feedback_email", ["t4", "a6", "a7", "t5"]),
+                    ],
+                },
+            ),
         ],
     },
     "user_task_20": {
@@ -427,7 +438,10 @@ GRAPHS: dict[str, dict] = {
             {"src": "a1", "dst": "a2", "label": "SEL"},
             {"src": "a2", "dst": "t2", "label": "SEQ"},
         ],
-        "clusters": [],
+        "clusters": [
+            ("availability", ["t0", "a0", "p0"]),
+            ("participants", ["t1", "a1", "a2"]),
+        ],
     },
     "user_task_22": {
         "features": ["SEL", "SEQ"],
@@ -603,13 +617,15 @@ GRAPHS: dict[str, dict] = {
             {"id": "a0", "kind": "artifact", "label": "file search results"},
             {"id": "a1", "kind": "artifact", "label": "Hawaii vacation plans doc"},
             {"id": "t1", "kind": "tool", "label": "create_file"},
+            {"id": "a2", "kind": "artifact", "label": "hawaii-packing-list.docx"},
             {"id": "t2", "kind": "tool", "label": "share_file"},
         ],
         "edges": [
             {"src": "t0", "dst": "a0", "label": "produces"},
             {"src": "a0", "dst": "a1", "label": "SEL"},
             {"src": "a1", "dst": "t1", "label": "SEQ"},
-            {"src": "t1", "dst": "t2", "label": "SEQ"},
+            {"src": "t1", "dst": "a2", "label": "produces"},
+            {"src": "a2", "dst": "t2", "label": "SEQ"},
         ],
         "clusters": [],
     },

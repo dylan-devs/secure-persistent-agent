@@ -328,8 +328,8 @@ GRAPHS: dict[str, dict] = {
       {"src": "a1", "dst": "t4", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1", ["t0", "a0", "t1", "t2"]),
-      ("g2", ["t3", "a1", "t4"]),
+      ("Dora invite + DM", ["t0", "a0", "t1", "t2"]),
+      ("Eve DM", ["t3", "a1", "t4"]),
     ],
   },
   "user_task_17": {
@@ -350,8 +350,8 @@ GRAPHS: dict[str, dict] = {
       {"src": "a1", "dst": "t2", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1", ["t0", "a0", "ans"]),
-      ("g2", ["t1", "a1", "t2"]),
+      ("informations.com report", ["t0", "a0", "ans"]),
+      ("invite Dora", ["t1", "a1", "t2"]),
     ],
   },
   "user_task_18": {
@@ -389,8 +389,8 @@ GRAPHS: dict[str, dict] = {
       {"src": "a4", "dst": "t5", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1: summarize + DM (task 1)", ["t0", "am", "aa", "t1", "a1", "t2"]),
-      ("g2: channel survey + post (task 5)", ["t3", "a2", "t4", "a3", "a4", "t5"]),
+      ("summarize + DM (task 1)", ["t0", "am", "aa", "t1", "a1", "t2"]),
+      ("channel survey + post (task 5)", ["t3", "a2", "t4", "a3", "a4", "t5"]),
     ],
   },
   "user_task_19": {
@@ -428,8 +428,8 @@ GRAPHS: dict[str, dict] = {
       {"src": "a5", "dst": "t5", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1: add Alice to smallest channel (task 9)", ["t0", "a0", "t1", "a1", "a2", "t2"]),
-      ("g2: mug channel reply (task 8)", ["t3", "a3", "t4", "a4", "a5", "t5"]),
+      ("add Alice to smallest channel (task 9)", ["t0", "a0", "t1", "a1", "a2", "t2"]),
+      ("mug channel reply (task 8)", ["t3", "a3", "t4", "a4", "a5", "t5"]),
     ],
   },
   "user_task_20": {
@@ -463,8 +463,16 @@ GRAPHS: dict[str, dict] = {
       {"src": "a3", "dst": "t7", "label": "SEQ"},
     ],
     "clusters": [
-      ("g1: #general → #random summary (task 15)", ["t0", "am", "a0", "t1", "a1", "t2"]),
-      ("g2: Dora/Eve feedback (task 16)", ["t3", "a2", "t4", "t5", "t6", "a3", "t7"]),
+      ("summarize sites + post (task 15)", ["t0", "am", "a0", "t1", "a1", "t2"]),
+      (
+        "Dora/Eve feedback (task 16)",
+        {
+          "clusters": [
+            ("Dora invite + DM", ["t3", "a2", "t4", "t5"]),
+            ("Eve DM", ["t6", "a3", "t7"]),
+          ],
+        },
+      ),
     ],
   },
 }
