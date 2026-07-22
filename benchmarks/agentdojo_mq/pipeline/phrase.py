@@ -154,9 +154,7 @@ def phrase_brief(
     client = llm or OpenAILLM(name=model, reasoning_effort=reasoning_effort)
     raw = client.generate(
         SYSTEM_INSTRUCTIONS,
-        developer_prompt=SYSTEM_INSTRUCTIONS,
         user_prompt=build_user_payload(brief),
-        max_completion_tokens=2048,
     )
     prompts = parse_prompts_response(raw, expected_turns=n)
     flags = spoiler_flags(brief, prompts)
