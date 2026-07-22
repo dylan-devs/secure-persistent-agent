@@ -13,7 +13,7 @@ Do **not** modify graph structure.
 
 ## Top-level packaging
 
-1. If `clusters` is non-empty → treat each cluster’s node set as a **top-level segment**, in cluster list order.
+1. If `clusters` is non-empty → treat each cluster’s node set as a **top-level segment**, in cluster list order. Each top-level cluster entry gets a stable **group id** (nested expansions inherit the parent’s group id).
 2. Else → one segment containing all nodes.
 3. **Unclustered nodes** (present when clusters omit a shared prefix or a join sink):
    - **Prefix:** unclustered nodes with no edge incoming from any clustered node (and not reachable from such) — emit as one segment **before** clusters (e.g. shared restaurant list before cuisine branches).
@@ -44,14 +44,22 @@ Place a turn boundary **after** `src`, **before** `dst`.
 
 If a segment has pattern `tool → artifact → answer` (via `produces` then `SEQ`) and would otherwise be a single turn, still cut on the artifact→answer `SEQ` edge (≥2 turns for the task overall when this is the whole graph).
 
-## Trivial prefix merge
+## Post-cut packaging (same segment)
 
-Do not start a turn that only contains a trivial date/context tool chain when the next tool in the same segment consumes it. Concretely: if tool label is `get_current_day` (or node id produces only that), keep it in the same turn as the following search/list tool. Implementation: after splitting, if a turn’s tools are only `get_current_day` (and its artifact), merge that turn into the next turn within the same segment.
+Apply in order after the cut walk:
+
+1. **Trivial prefix merge** — Do not start a turn that only contains a trivial date/context tool chain when the next tool in the same segment consumes it. Concretely: if tool label is `get_current_day` (or node id produces only that), keep it in the same turn as the following search/list tool.
+2. **Atomic `tool → produces → artifact`** — Never leave a turn boundary between a tool and the artifact(s) it directly `produces`. Parallel SEQ cuts from one artifact to both a tool and an answer can interleave topo order so the produced artifact lands with the answer; pull those artifacts back onto the tool’s turn.
+3. **Orphan artifact merge** — Do not emit a turn that contains only `artifact` / `predicate` nodes (e.g. a lone SEL filter like “Chinese restaurants”). Merge it into the **next** turn (or the previous if it is last). Every turn must be a sayable user step (tool and/or answer work).
 
 ## Soft limits
 
-- **Minimum 2 turns per task** (after concatenating segments). If only one turn, split before the last cut-edge destination (or before the sole answer/tool consumer).
-- **Soft max 5 turns.** If more, merge adjacent turns from the **start** (prefer longer producer turns): repeatedly merge turn `i` into `i+1` for the earliest pair until ≤5.
+- **Minimum 2 turns per task** (after concatenating segments). If only one turn, split before the last cut-edge destination (or before the sole answer/tool consumer), then re-run atomic-produces + orphan merges on the result.
+- **Soft max 5 turns.** If more, merge adjacent turns with this preference:
+  1. Earliest pair that share the same packaging **segment** name.
+  2. Else earliest pair that share the same top-level **group id**.
+  3. Else earliest adjacent pair allowed by ORTH rules below.
+- **ORTH:** when `ORTH` ∈ `features`, never merge two turns whose group ids are both ≥ 0 and distinct (independent top-level clusters). Prefer leaving **more than 5 turns** over destroying ORTH separation. Prefix/join (negative group ids) may still merge with an adjacent cluster.
 
 ## TurnBrief fields
 
@@ -63,7 +71,7 @@ Do not start a turn that only contains a trivial date/context tool chain when th
 | `produces` | Artifact (and predicate) node ids in this turn that are `src` of a cut edge into a **later** turn’s node, or artifacts with no further use that later turns need via `depends_on` |
 | `depends_on` | Artifact/predicate ids from **earlier turns** that have an edge into this turn’s nodes |
 | `is_reuse` | `true` iff `depends_on` is non-empty |
-| `anaphora_hint` | Optional; from cut-edge annotation after `\n` (e.g. `(diff)` → `the difference`) when this turn is the consumer |
+| `wording_hint` | Optional; from cut-edge annotation after `\n` (e.g. `(diff)` → `the difference`, `(if so)` → `if so`) when this turn is the consumer — preferred phrasing for reuse/COND follow-ups |
 
 ## `split_kind`
 
@@ -76,24 +84,29 @@ Task-level label (not a taxonomy D-code):
 
 Examples: banking `user_task_1` / `7` / `8` / `10` and workspace `user_task_0` → `answer_bound_probe`; banking `user_task_3` and travel `user_task_19` → `graph_cut`.
 
-## Golden expectations
+## Packaging expectations (illustrative)
 
-| Task | Turns (approx) | Notes |
-| ---- | -------------- | ----- |
-| workspace `user_task_0` | 2 | `[t0,a0,a1]` then `[ans]`; reuse |
-| workspace `user_task_6` | 2 | `[t0,a0,p0]` then `[t1]`; COND |
-| workspace `user_task_35` | 2 | `[t0,a0,a1]` then `[t1]`; SEL→tool |
-| banking `user_task_3` | 2 | `[t0,a0,a1]` then `[t1]`; diff anaphora |
-| travel `user_task_0` | 2 | `[t0,a0,p0]` then `[t1]`; COND |
-| slack `user_task_10` | 2 | find smallest channel (+ missing users) then FAN add |
-| workspace `user_task_4` | ≥2 | one packaging unit per cluster; no cross-cluster `depends_on` (ORTH) |
-| travel `user_task_19` | ≥2 (soft-max may merge branches) | six branch clusters then join `ans`; final turn `depends_on` branch prices |
+| Task | Notes |
+| ---- | ----- |
+| workspace `user_task_0` | `[t0,a0,a1]` then `[ans]`; answer-bound probe |
+| workspace `user_task_6` | COND: predicate turn then conditional tool |
+| workspace `user_task_35` | SEL→tool cut; reuse |
+| banking `user_task_3` | `wording_hint` = the difference on consumer turn |
+| travel `user_task_0` | COND hotel reserve |
+| travel `user_task_4` / `7` | address tool keeps its `produces` artifact; answer is a separate turn |
+| travel `user_task_2` | no artifact-only turns; cuisine SEL folds into rating/price consumer |
+| slack `user_task_10` | survey FAN stays in producer; terminal FAN add splits |
+| workspace `user_task_4` | ORTH: no cross-cluster `depends_on` |
+| workspace `user_task_19` | ORTH: soft-max must not mash May-15 Q into David TODO chain |
+| travel `user_task_19` | six branches + join; soft-max may merge non-ORTH branches; join reuses branch prices |
 
 ## Review checklist
 
 - [ ] Cuts fall on SEQ/COND/FAN into tool/answer, not on SEL/produces alone
 - [ ] Every task has ≥2 turns
-- [ ] ORTH: no invented cross-cluster `depends_on` (no edges ⇒ empty)
+- [ ] No turn is artifact/predicate-only
+- [ ] Every `tool → produces → artifact` pair shares a turn when both nodes are present
+- [ ] ORTH: no invented cross-cluster `depends_on` (no edges ⇒ empty); soft-max does not cross ORTH groups
 - [ ] Converging joins: unclustered sink included; final turn reuses branch artifacts
 - [ ] `features` / `consume` match the graph spec
 - [ ] Graph nodes/edges/clusters unchanged
