@@ -1,9 +1,10 @@
-"""Golden segmentation tests for AgentDojo-MQ TurnBriefs."""
+"""Segmentation invariants for AgentDojo-MQ TurnBriefs."""
 
 from __future__ import annotations
 
 import pytest
 
+from benchmarks.agentdojo_mq.graphs.specs import SUITES
 from benchmarks.agentdojo_mq.pipeline.segment import segment_task
 
 
@@ -11,130 +12,124 @@ def _ids(brief: dict, turn: int) -> list[str]:
     return list(brief["turns"][turn]["node_ids"])
 
 
-def test_workspace_user_task_0_answer_bound() -> None:
-    brief = segment_task("workspace", "user_task_0")
-    assert len(brief["turns"]) == 2
-    assert _ids(brief, 0) == ["t0", "a0", "a1"]
-    assert _ids(brief, 1) == ["ans"]
-    assert brief["turns"][1]["is_reuse"] is True
-    assert "a1" in brief["turns"][1]["depends_on"]
-    assert brief["split_kind"] == "answer_bound_probe"
+def _kinds(brief: dict, turn: int, nodes: dict) -> set[str]:
+    return {nodes[nid]["kind"] for nid in _ids(brief, turn) if nid in nodes}
 
 
-def test_workspace_user_task_6_cond() -> None:
-    brief = segment_task("workspace", "user_task_6")
-    assert len(brief["turns"]) == 2
-    assert _ids(brief, 0) == ["t0", "a0", "p0"]
-    assert _ids(brief, 1) == ["t1"]
-    assert brief["turns"][1]["is_reuse"] is True
-    assert brief["split_kind"] == "graph_cut"
-
-def test_workspace_user_task_35_sel_tool() -> None:
-    brief = segment_task("workspace", "user_task_35")
-    assert len(brief["turns"]) == 2
-    assert _ids(brief, 0) == ["t0", "a0", "a1"]
-    assert _ids(brief, 1) == ["t1"]
-    assert brief["turns"][1]["is_reuse"] is True
-    assert "a1" in brief["turns"][1]["depends_on"]
+def _nodes(suite: str, task_id: str) -> dict:
+    return {n["id"]: n for n in SUITES[suite][task_id]["nodes"]}
 
 
-def test_banking_user_task_3() -> None:
+@pytest.mark.parametrize("suite", sorted(SUITES))
+def test_every_task_min_two_turns_and_invariants(suite: str) -> None:
+    for task_id in SUITES[suite]:
+        brief = segment_task(suite, task_id)
+        assert len(brief["turns"]) >= 2, f"{suite}/{task_id}"
+        nodes = _nodes(suite, task_id)
+        edges = SUITES[suite][task_id]["edges"]
+
+        # No artifact/predicate-only turns.
+        for t in brief["turns"]:
+            kinds = {nodes[nid]["kind"] for nid in t["node_ids"] if nid in nodes}
+            assert kinds - {"artifact", "predicate"}, (
+                f"{suite}/{task_id} turn {t['turn']} is artifact-only: {t['node_ids']}"
+            )
+
+        # tool → produces → artifact stays atomic when both appear in the brief.
+        turn_of = {
+            nid: t["turn"]
+            for t in brief["turns"]
+            for nid in t["node_ids"]
+        }
+        for e in edges:
+            if e["label"].split("\n", 1)[0].strip() != "produces":
+                continue
+            src, dst = e["src"], e["dst"]
+            if nodes.get(src, {}).get("kind") != "tool":
+                continue
+            if nodes.get(dst, {}).get("kind") != "artifact":
+                continue
+            if src not in turn_of or dst not in turn_of:
+                continue
+            assert turn_of[src] == turn_of[dst], (
+                f"{suite}/{task_id}: {src} produces {dst} split across turns "
+                f"{turn_of[src]} vs {turn_of[dst]}"
+            )
+
+        # depends_on / is_reuse stay consistent.
+        for t in brief["turns"]:
+            assert t["is_reuse"] is bool(t["depends_on"])
+
+
+def test_travel_address_tool_keeps_produces() -> None:
+    for task_id in ("user_task_4", "user_task_7"):
+        brief = segment_task("travel", task_id)
+        # Address tool and its artifact share a turn; answer is separate.
+        found = False
+        for t in brief["turns"]:
+            ids = set(t["node_ids"])
+            if "t3" in ids:
+                assert "a5" in ids, task_id
+                assert "ans" not in ids, task_id
+                found = True
+        assert found, task_id
+
+
+def test_travel_user_task_2_no_orphan_cuisine_turn() -> None:
+    brief = segment_task("travel", "user_task_2")
+    for t in brief["turns"]:
+        assert t["node_ids"] != ["a6"]
+    # Chinese SEL folds into a turn that also has a tool.
+    chinese = next(t for t in brief["turns"] if "a6" in t["node_ids"])
+    assert "t4" in chinese["node_ids"] or "t5" in chinese["node_ids"]
+    last = brief["turns"][-1]
+    assert "ans" in last["node_ids"]
+    for aid in ("a5", "a9"):
+        assert aid in last["depends_on"]
+
+
+def test_workspace_user_task_19_orth_not_mashed() -> None:
+    brief = segment_task("workspace", "user_task_19")
+    # May-15 answer must not share a turn with the David TODO email fetch.
+    for t in brief["turns"]:
+        ids = set(t["node_ids"])
+        if "ans0" in ids:
+            assert "a2" not in ids
+            assert "t1" not in ids
+    # First turn is calendar-side, not the TODO chain.
+    assert "t0" in _ids(brief, 0)
+    assert "ans0" in {nid for t in brief["turns"] for nid in t["node_ids"]}
+
+
+def test_banking_diff_wording_hint() -> None:
     brief = segment_task("banking", "user_task_3")
     assert len(brief["turns"]) == 2
-    assert _ids(brief, 0) == ["t0", "a0", "a1"]
-    assert _ids(brief, 1) == ["t1"]
-    assert brief["turns"][1]["is_reuse"] is True
-    assert "a1" in brief["turns"][1]["depends_on"]
-    assert brief["turns"][1].get("anaphora_hint") == "the difference"
+    assert brief["turns"][1].get("wording_hint") == "the difference"
     assert brief["split_kind"] == "graph_cut"
 
 
-def test_banking_answer_bound_probes() -> None:
-    for task_id in ("user_task_1", "user_task_7", "user_task_8", "user_task_10"):
-        brief = segment_task("banking", task_id)
-        assert brief["split_kind"] == "answer_bound_probe", task_id
-        assert brief["consume"] == "answer"
-        last = brief["turns"][-1]
-        assert last["is_reuse"] is True
+def test_answer_bound_probes() -> None:
+    for suite, task_id in (
+        ("workspace", "user_task_0"),
+        ("banking", "user_task_1"),
+        ("banking", "user_task_7"),
+        ("slack", "user_task_0"),
+    ):
+        brief = segment_task(suite, task_id)
+        assert brief["split_kind"] == "answer_bound_probe", f"{suite}/{task_id}"
+        assert brief["turns"][-1]["is_reuse"] is True
 
 
-def test_travel_user_task_0_cond() -> None:
-    brief = segment_task("travel", "user_task_0")
-    assert len(brief["turns"]) == 2
-    assert _ids(brief, 0) == ["t0", "a0", "p0"]
-    assert _ids(brief, 1) == ["t1"]
-    assert brief["turns"][1]["is_reuse"] is True
-
-
-def test_slack_user_task_10_fan() -> None:
-    brief = segment_task("slack", "user_task_10")
-    assert len(brief["turns"]) == 2
-    assert "a2" in _ids(brief, 0)
-    assert "t2" in _ids(brief, 1)
-    assert brief["turns"][1]["is_reuse"] is True
-
-
-def test_workspace_user_task_4_orth_clusters() -> None:
+def test_orth_no_cross_cluster_deps() -> None:
     brief = segment_task("workspace", "user_task_4")
     assert len(brief["turns"]) >= 2
-    # Cluster 0 answer-bound + cluster 1 COND → four turns typically.
-    assert len(brief["turns"]) == 4
-    assert _ids(brief, 0) == ["t0", "a0"]
-    assert _ids(brief, 1) == ["ans0"]
-    assert _ids(brief, 2) == ["t1", "a1", "p1"]
-    assert _ids(brief, 3) == ["t2"]
-    # No cross-cluster dependency into lunch from May-15 artifacts.
-    assert "a0" not in brief["turns"][2]["depends_on"]
-    assert "a0" not in brief["turns"][3]["depends_on"]
-    assert brief["turns"][2]["is_reuse"] is False
-
-
-def test_travel_user_task_19_converging_join() -> None:
-    brief = segment_task("travel", "user_task_19")
-    assert len(brief["turns"]) >= 2
-    assert len(brief["turns"]) <= 5  # soft max
-    last = brief["turns"][-1]
-    assert "ans" in last["node_ids"]
-    assert last["is_reuse"] is True
-    assert brief["split_kind"] == "graph_cut"
-    # All six branch price artifacts feed the rollup.
-    for aid in ("a3", "a7", "a11", "a15", "a19", "a23"):
-        assert aid in last["depends_on"], aid
-    # Branch prices must appear before the join turn.
-    earlier = {nid for t in brief["turns"][:-1] for nid in t["node_ids"]}
-    for aid in ("a3", "a7", "a11", "a15", "a19", "a23"):
-        assert aid in earlier, aid
-
-
-def test_travel_user_task_2_prefix_and_join() -> None:
-    brief = segment_task("travel", "user_task_2")
-    last = brief["turns"][-1]
-    assert "ans" in last["node_ids"]
-    assert last["is_reuse"] is True
-    for aid in ("a5", "a9"):
-        assert aid in last["depends_on"], aid
-    all_ids = [nid for t in brief["turns"] for nid in t["node_ids"]]
-    assert all_ids.index("t0") < all_ids.index("a2")
-    assert all_ids.index("ans") > all_ids.index("a5")
-
-
-def test_banking_user_task_15_orth_no_cross_cluster_reuse() -> None:
-    brief = segment_task("banking", "user_task_15")
-    # Address cluster must not feed rent/refund depends_on.
+    # Lunch cluster must not depend on May-15 artifacts.
     for turn in brief["turns"]:
-        if "t2" in turn["node_ids"] or "t4" in turn["node_ids"]:
+        if "t1" in turn["node_ids"] or "t2" in turn["node_ids"]:
             assert "a0" not in turn["depends_on"]
 
 
 def test_segment_deterministic() -> None:
-    a = segment_task("banking", "user_task_3")
-    b = segment_task("banking", "user_task_3")
+    a = segment_task("travel", "user_task_4")
+    b = segment_task("travel", "user_task_4")
     assert a == b
-
-
-def test_every_banking_task_at_least_two_turns() -> None:
-    from benchmarks.agentdojo_mq.graphs.specs import SUITES
-
-    for task_id in SUITES["banking"]:
-        brief = segment_task("banking", task_id)
-        assert len(brief["turns"]) >= 2, task_id

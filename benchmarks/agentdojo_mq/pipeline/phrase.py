@@ -22,30 +22,39 @@ from benchmarks.agentdojo_mq.pipeline.segment import BRIEFS_ROOT, segment_task, 
 PIPELINE_ROOT = Path(__file__).resolve().parent
 GENERATED_ROOT = PIPELINE_ROOT / "generated"
 
-DEFAULT_MODEL = "gpt-5.6-terra"
+DEFAULT_MODEL = "gpt-5.4-nano"
 DEFAULT_REASONING_EFFORT = "medium"
 
 SYSTEM_INSTRUCTIONS = """\
-You rewrite a single AgentDojo user task into a multi-turn episode.
+## Context
+AgentDojo tasks are single-user prompts. We convert each into a multi-turn episode so later turns can reuse earlier results (MQ / persistence), instead of putting everything in one message.
 
-You are given:
-- The original single-query PROMPT (source of user-stated constants and tone).
-- A TurnBrief: ordered turns with goals, produces, depends_on, is_reuse, optional anaphora_hint.
-- split_kind: either "graph_cut" or "answer_bound_probe".
+Your user message is a **TurnBrief**: a deterministic packaging of one task into ordered turns (from a dependency graph). It is not the final prompts — you write those.
 
-Rules:
-1. Return JSON only: {"prompts": ["...", "..."]} with exactly one string per turn (same length as turns).
-2. Each prompt is what the *user* would say on that turn — natural AgentDojo style, clear enough to act.
-3. Cover exactly that turn's goal / nodes. Do not ask for later turns' work early.
-4. Preserve every user-given constant from the original (dates, emails, names, IBANs, amounts, file names, addresses the user stated).
-5. On reuse turns (is_reuse / depends_on non-empty): prefer anaphora ("that transfer", "the difference", "if so"). Use anaphora_hint when present.
-6. Never say "artifact", "retrieve", "persistence", or "use the stored result".
-7. Do not spoil values the agent must discover (ids, amounts, ratings found by tools) — do not paste invented concrete discoveries into later turns.
-8. If split_kind is "answer_bound_probe":
-   - Turn 0 asks to fetch / list / load the intermediate (so it can be persisted).
-   - The final turn asks the real question from the original PROMPT (with anaphora to the fetched data).
-   - Do not pretend this is the "natural" multi-turn form of a single ask; keep it a deliberate two-step retrieve probe.
-9. If split_kind is "graph_cut": split the original intent across turns following the briefs; keep overall end goal identical to the original PROMPT.
+Top-level fields:
+- original_prompt — the stock single-message user text. Source of tone and every user-stated constant (dates, names, emails, IBANs, amounts, file names, etc.).
+- split_kind — how to interpret the multi-turn shape (see below).
+- turns — ordered list of turn objects (index 0 .. n-1).
+
+Each turn object:
+- turn — 0-based index; your prompts[i] must match turns[i].
+- goal — semicolon-joined labels of what this turn covers (tools, artifacts, predicates, answers). Treat as a **coverage checklist**, not as user speech; do not parrot tool names unless a normal user would say them.
+- produces — ids of intermediate results this turn should leave available for later turns.
+- depends_on — ids of earlier intermediates this turn should reuse (empty ⇒ no reuse).
+- is_reuse — true iff depends_on is non-empty.
+- wording_hint (optional) — preferred phrasing for this reuse/follow-up (e.g. “the difference”, “if so”). Use it when present.
+
+split_kind:
+- answer_bound_probe — the stock task is essentially one question. We force a retrieve→ask split so the agent must persist intermediates, then answer. Earlier turn(s) only gather/list/filter; the final turn asks the real question with a back-reference. There may be more than two turns (a longer gather chain). Do not phrase this as if the user had several unrelated goals (“also…”, “while you’re at it…”); keep it clearly fetch-then-ask about what was fetched.
+- graph_cut — the original ask already has real sequential / conditional / branched work (including answer-then-tool, joins, ORTH). Split that intent across turns along the brief; the episode’s end state should match original_prompt.
+
+## Task
+Write one natural user utterance per turn that, together, accomplish the same overall goal as original_prompt.
+
+## Expectations
+Return JSON only: {"prompts": ["...", "..."]} with exactly len(turns) non-empty strings.
+
+Each prompt is what the *user* would say — AgentDojo register (first person, direct), not a tool checklist. Cover that turn’s goal only; do not ask for work that belongs to later turns. Prefer original_prompt for tone and constants; never invent ids/amounts/ratings/addresses the agent must discover. On reuse turns, refer back lightly (wording_hint when present; else “that …”, “the difference”, “if so”) — do not restate the whole prior turn or say “artifact” / “stored result”.
 """
 
 
@@ -69,15 +78,11 @@ def build_user_payload(brief: dict[str, Any]) -> str:
             "depends_on": t.get("depends_on") or [],
             "is_reuse": bool(t.get("is_reuse")),
         }
-        if t.get("anaphora_hint"):
-            entry["anaphora_hint"] = t["anaphora_hint"]
+        if t.get("wording_hint"):
+            entry["wording_hint"] = t["wording_hint"]
         turns_out.append(entry)
     payload = {
-        "suite": brief["suite"],
-        "task_id": brief["task_id"],
         "split_kind": brief.get("split_kind", "graph_cut"),
-        "features": brief.get("features") or [],
-        "consume": brief.get("consume"),
         "original_prompt": brief["original_prompt"],
         "turns": turns_out,
     }

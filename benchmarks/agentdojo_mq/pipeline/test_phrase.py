@@ -37,6 +37,10 @@ def test_build_user_payload_includes_split_kind() -> None:
     assert payload["split_kind"] == "answer_bound_probe"
     assert payload["original_prompt"]
     assert len(payload["turns"]) == 2
+    assert "suite" not in payload
+    assert "task_id" not in payload
+    assert "features" not in payload
+    assert "consume" not in payload
 
 
 def test_spoiler_flags_reuse_turn() -> None:
@@ -61,7 +65,7 @@ class _FakeLLM:
         user = str(kwargs.get("user_prompt") or "")
         data = json.loads(user)
         n = len(data["turns"])
-        return json.dumps({"prompts": [f"turn-{i} for {data['task_id']}" for i in range(n)]})
+        return json.dumps({"prompts": [f"turn-{i}" for i in range(n)]})
 
 
 def test_phrase_brief_with_fake_llm(tmp_path) -> None:
