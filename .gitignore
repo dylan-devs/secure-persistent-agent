@@ -32,7 +32,7 @@ benchmarks/agentdojo_mq/graphs/travel/
 benchmarks/agentdojo_mq/graphs/workspace/
 
 # TurnBriefs
-benchmarks/agentdojo_mq/prompts/briefs
+benchmarks/agentdojo_mq/pipeline/briefs
 
 # TurnBriefs -> Prompts
-benchmarks/agentdojo_mq/prompts/generated
+benchmarks/agentdojo_mq/pipeline/generated

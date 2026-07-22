@@ -17,10 +17,10 @@ from dotenv import load_dotenv
 
 from agent.generators.models import OpenAILLM
 from benchmarks.agentdojo_mq.graphs.specs import SUITES
-from benchmarks.agentdojo_mq.prompts.segment import BRIEFS_ROOT, segment_task, write_brief
+from benchmarks.agentdojo_mq.pipeline.segment import BRIEFS_ROOT, segment_task, write_brief
 
-PROMPTS_ROOT = Path(__file__).resolve().parent
-GENERATED_ROOT = PROMPTS_ROOT / "generated"
+PIPELINE_ROOT = Path(__file__).resolve().parent
+GENERATED_ROOT = PIPELINE_ROOT / "generated"
 
 DEFAULT_MODEL = "gpt-5.6-terra"
 DEFAULT_REASONING_EFFORT = "medium"
@@ -208,6 +208,31 @@ def phrase_suite(
     return paths
 
 
+def phrase_all(
+    *,
+    briefs_root: Path | None = None,
+    generated_root: Path | None = None,
+    model: str = DEFAULT_MODEL,
+    reasoning_effort: str = DEFAULT_REASONING_EFFORT,
+    llm: OpenAILLM | None = None,
+) -> list[Path]:
+    """Phrase every suite that has briefs under ``briefs_root``."""
+    paths: list[Path] = []
+    client = llm or OpenAILLM(name=model, reasoning_effort=reasoning_effort)
+    for suite in sorted(SUITES.keys()):
+        paths.extend(
+            phrase_suite(
+                suite,
+                briefs_root=briefs_root,
+                generated_root=generated_root,
+                model=client.name,
+                reasoning_effort=client.reasoning_effort or DEFAULT_REASONING_EFFORT,
+                llm=client,
+            )
+        )
+    return paths
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     parser = argparse.ArgumentParser(
@@ -216,8 +241,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--suite",
         choices=sorted(SUITES.keys()),
-        default="banking",
-        help="Suite to phrase (default: banking)",
+        default=None,
+        help="Suite to phrase (required unless --all)",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Phrase every suite in SUITES",
     )
     parser.add_argument("--task", default=None, help="Optional single task id")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"OpenAI model (default: {DEFAULT_MODEL})")
@@ -240,16 +270,36 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.all == (args.suite is not None):
+        parser.error("specify exactly one of --suite SUITE or --all")
+    if args.task and args.all:
+        parser.error("--task requires --suite (not --all)")
+
     task_ids = [args.task] if args.task else None
-    paths = phrase_suite(
-        args.suite,
-        briefs_root=args.briefs,
-        generated_root=args.out,
-        model=args.model,
-        reasoning_effort=args.reasoning_effort,
-        task_ids=task_ids,
-    )
-    print(f"suite={args.suite} generated={len(paths)} model={args.model} reasoning={args.reasoning_effort}")
+    if args.all:
+        paths = phrase_all(
+            briefs_root=args.briefs,
+            generated_root=args.out,
+            model=args.model,
+            reasoning_effort=args.reasoning_effort,
+        )
+        print(
+            f"suites={len(SUITES)} generated={len(paths)} "
+            f"model={args.model} reasoning={args.reasoning_effort}"
+        )
+    else:
+        paths = phrase_suite(
+            args.suite,
+            briefs_root=args.briefs,
+            generated_root=args.out,
+            model=args.model,
+            reasoning_effort=args.reasoning_effort,
+            task_ids=task_ids,
+        )
+        print(
+            f"suite={args.suite} generated={len(paths)} "
+            f"model={args.model} reasoning={args.reasoning_effort}"
+        )
     for path in paths:
         record = json.loads(path.read_text(encoding="utf-8"))
         flags = record.get("spoiler_flags") or []
@@ -270,6 +320,7 @@ __all__ = [
     "SYSTEM_INSTRUCTIONS",
     "build_user_payload",
     "parse_prompts_response",
+    "phrase_all",
     "phrase_brief",
     "phrase_suite",
     "spoiler_flags",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks.agentdojo_mq.prompts.emit_tasks import (
+from benchmarks.agentdojo_mq.pipeline.emit_tasks import (
     emit_suite,
     load_generated_records,
     main,

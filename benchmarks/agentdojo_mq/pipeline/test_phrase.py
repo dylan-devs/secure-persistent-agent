@@ -6,14 +6,14 @@ import json
 
 import pytest
 
-from benchmarks.agentdojo_mq.prompts.phrase import (
+from benchmarks.agentdojo_mq.pipeline.phrase import (
     build_user_payload,
     parse_prompts_response,
     phrase_brief,
     spoiler_flags,
     write_generated,
 )
-from benchmarks.agentdojo_mq.prompts.segment import segment_task
+from benchmarks.agentdojo_mq.pipeline.segment import segment_task
 
 
 def test_parse_prompts_response_plain_json() -> None:

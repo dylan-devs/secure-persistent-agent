@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from benchmarks.agentdojo_mq.prompts.segment import segment_task
+from benchmarks.agentdojo_mq.pipeline.segment import segment_task
 
 
 def _ids(brief: dict, turn: int) -> list[str]:

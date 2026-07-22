@@ -11,11 +11,19 @@ from typing import Any
 
 from agentdojo.task_suite.load_suites import get_suite
 
+from benchmarks.agentdojo_mq.graphs.clusters import (
+    flat_cluster_ids,
+    inner_clusters,
+    is_nested,
+    node_ids,
+    parent_scope_ids,
+    subspec,
+)
 from benchmarks.agentdojo_mq.graphs.specs import SUITES
 
 BENCHMARK_VERSION = "v1.2.2"
-PROMPTS_ROOT = Path(__file__).resolve().parent
-BRIEFS_ROOT = PROMPTS_ROOT / "briefs"
+PIPELINE_ROOT = Path(__file__).resolve().parent
+BRIEFS_ROOT = PIPELINE_ROOT / "briefs"
 SOFT_MAX_TURNS = 5
 TRIVIAL_TOOL_LABELS = frozenset({"get_current_day"})
 CUT_LABELS = frozenset({"SEQ", "COND", "FAN"})
@@ -123,25 +131,38 @@ def _segment_node_groups(spec: dict[str, Any]) -> list[tuple[str, list[str]]]:
 
     Clusters are branch/ORTH groups. Unclustered nodes become a prefix (shared
     setup before branches) and/or a suffix (converging join after branches).
-    """
-    all_ids = [n["id"] for n in spec["nodes"]]
-    clusters = spec.get("clusters") or []
+
+    Nested cluster entries use ``("name", {"clusters": [...]})``; the parent
+    scope is explicit ``nodes`` or all nodes not claimed by sibling clusters.
+  """
+    all_ids = node_ids(spec)
+    allowed = set(all_ids)
+    clusters: list[tuple[str, Any]] = list(spec.get("clusters") or [])
     if not clusters:
         return [("all", all_ids)]
 
-    clustered: set[str] = set()
-    groups: list[tuple[str, list[str]]] = []
-    for name, ids in clusters:
-        id_list = [nid for nid in ids if nid in {n["id"] for n in spec["nodes"]}]
-        clustered.update(id_list)
-        groups.append((str(name), id_list))
+    claimed: set[str] = set()
+    result: list[tuple[str, list[str]]] = []
 
-    unclustered = [nid for nid in all_ids if nid not in clustered]
+    for name, payload in clusters:
+        if isinstance(payload, list):
+            id_list = flat_cluster_ids(payload, allowed=allowed)
+            claimed.update(id_list)
+            result.append((str(name), id_list))
+            continue
+        if not is_nested(payload):
+            continue
+        scope = parent_scope_ids(payload, all_ids=all_ids, claimed=claimed)
+        claimed.update(scope)
+        child = subspec(spec, scope, inner_clusters(payload))
+        result.extend(_segment_node_groups(child))
+
+    unclustered = [nid for nid in all_ids if nid not in claimed]
     if not unclustered:
-        return groups
+        return result
 
     edges: list[dict[str, Any]] = list(spec["edges"])
-    # Suffix = unclustered nodes reachable from clustered nodes via edges.
+    clustered = claimed
     suffix: set[str] = set()
     changed = True
     while changed:
@@ -158,13 +179,13 @@ def _segment_node_groups(spec: dict[str, Any]) -> list[tuple[str, list[str]]]:
     prefix = [nid for nid in unclustered if nid not in suffix]
     suffix_ordered = [nid for nid in unclustered if nid in suffix]
 
-    result: list[tuple[str, list[str]]] = []
+    prefixed: list[tuple[str, list[str]]] = []
     if prefix:
-        result.append(("unclustered_prefix", prefix))
-    result.extend(groups)
+        prefixed.append(("unclustered_prefix", prefix))
+    prefixed.extend(result)
     if suffix_ordered:
-        result.append(("unclustered_join", suffix_ordered))
-    return result
+        prefixed.append(("unclustered_join", suffix_ordered))
+    return prefixed
 
 
 def _split_segment(
@@ -429,8 +450,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--suite",
         choices=sorted(SUITES.keys()),
-        default="banking",
-        help="Suite to segment (default: banking)",
+        default=None,
+        help="Suite to segment (required unless --all)",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Segment every suite in SUITES",
     )
     parser.add_argument("--task", default=None, help="Optional single task id, e.g. user_task_3")
     parser.add_argument(
@@ -447,6 +473,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.all == (args.suite is not None):
+        parser.error("specify exactly one of --suite SUITE or --all")
+    if args.task and args.all:
+        parser.error("--task requires --suite (not --all)")
+
     if args.task:
         brief = segment_task(args.suite, args.task)
         path = write_brief(brief, root=args.out)
@@ -456,8 +487,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(brief, indent=2, ensure_ascii=False))
         return 0
 
-    paths = segment_suite(args.suite, root=args.out)
-    print(f"suite={args.suite} briefs={len(paths)} dir={args.out / args.suite}")
+    if args.all:
+        paths = segment_all(root=args.out)
+        print(f"suites={len(SUITES)} briefs={len(paths)} dir={args.out}")
+    else:
+        paths = segment_suite(args.suite, root=args.out)
+        print(f"suite={args.suite} briefs={len(paths)} dir={args.out / args.suite}")
+
     for path in paths:
         brief = json.loads(path.read_text(encoding="utf-8"))
         print(_summary_row(brief))

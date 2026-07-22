@@ -1,13 +1,13 @@
 """Codegen: generated PROMPTS JSON → ``tasks/{suite}.py`` MQ task modules.
 
-Overwrites each suite module from ``prompts/generated/{suite}/*.json`` only
+Overwrites each suite module from ``pipeline/generated/{suite}/*.json`` only
 (no merge with hand-written pilots). Re-run this script after re-phrasing;
 do not hand-edit the emitted files.
 
 CLI::
 
-    uv run python -m benchmarks.agentdojo_mq.prompts.emit_tasks --suite banking
-    uv run python -m benchmarks.agentdojo_mq.prompts.emit_tasks --all
+    uv run python -m benchmarks.agentdojo_mq.pipeline.emit_tasks --suite banking
+    uv run python -m benchmarks.agentdojo_mq.pipeline.emit_tasks --all
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.agentdojo_mq.graphs.specs import SUITES
-from benchmarks.agentdojo_mq.prompts.phrase import GENERATED_ROOT
+from benchmarks.agentdojo_mq.pipeline.phrase import GENERATED_ROOT
 
-PROMPTS_ROOT = Path(__file__).resolve().parent
-TASKS_ROOT = PROMPTS_ROOT.parent / "tasks"
+PIPELINE_ROOT = Path(__file__).resolve().parent
+TASKS_ROOT = PIPELINE_ROOT.parent / "tasks"
 
 _TASK_ID_RE = re.compile(r"^user_task_(\d+)$")
 
@@ -31,7 +31,7 @@ _MODULE_HEADER = '''\
 """Generated MQ tasks for the {suite} suite.
 
 Do not hand-edit; re-run:
-  uv run python -m benchmarks.agentdojo_mq.prompts.emit_tasks --suite {suite}
+  uv run python -m benchmarks.agentdojo_mq.pipeline.emit_tasks --suite {suite}
 """
 '''
 
@@ -220,7 +220,7 @@ def emit_all(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Emit AgentDojo-MQ tasks/{suite}.py from prompts/generated JSON. "
+            "Emit AgentDojo-MQ tasks/{suite}.py from pipeline/generated JSON. "
             "Overwrites suite modules (replaces hand pilots); do not hand-edit output."
         )
     )
