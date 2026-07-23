@@ -31,16 +31,18 @@ def test_parse_prompts_response_length_mismatch() -> None:
         parse_prompts_response('{"prompts": ["only"]}', expected_turns=2)
 
 
-def test_build_user_payload_includes_split_kind() -> None:
+def test_build_user_payload_omits_split_kind_and_wording_hint() -> None:
     brief = segment_task("banking", "user_task_1")
     payload = json.loads(build_user_payload(brief))
-    assert payload["split_kind"] == "answer_bound_probe"
+    assert "split_kind" not in payload
     assert payload["original_prompt"]
     assert len(payload["turns"]) == 2
     assert "suite" not in payload
     assert "task_id" not in payload
     assert "features" not in payload
     assert "consume" not in payload
+    for turn in payload["turns"]:
+        assert "wording_hint" not in turn
 
 
 def test_spoiler_flags_reuse_turn() -> None:
@@ -61,7 +63,7 @@ class _FakeLLM:
     reasoning_effort = "medium"
 
     def generate(self, prompt: str, **kwargs: object) -> str:
-        assert kwargs.get("developer_prompt")
+        assert prompt
         user = str(kwargs.get("user_prompt") or "")
         data = json.loads(user)
         n = len(data["turns"])
@@ -73,7 +75,7 @@ def test_phrase_brief_with_fake_llm(tmp_path) -> None:
     record = phrase_brief(brief, llm=_FakeLLM())  # type: ignore[arg-type]
     assert record["model"] == "gpt-5.6-terra"
     assert record["reasoning_effort"] == "medium"
-    assert record["split_kind"] == "graph_cut"
+    assert "split_kind" not in record
     assert len(record["prompts"]) == 2
     path = write_generated(record, root=tmp_path)
     loaded = json.loads(path.read_text(encoding="utf-8"))

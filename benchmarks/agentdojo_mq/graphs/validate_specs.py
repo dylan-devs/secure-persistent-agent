@@ -15,7 +15,7 @@ def taxonomy_feature_set(features: list[str]) -> set[str]:
 
 
 def main() -> None:
-    md = Path("benchmarks/agentdojo_mq/benchmark_info/AgentDojoMT Taxonomy.md").read_text(
+    md = Path("benchmarks/agentdojo_mq/README.md").read_text(
         encoding="utf-8"
     )
     pat = re.compile(

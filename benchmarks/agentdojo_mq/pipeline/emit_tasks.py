@@ -99,14 +99,13 @@ def render_task_class(record: dict[str, Any]) -> str:
     class_name = _class_name(task_id)
     features = tuple(record.get("features") or [])
     prompts = list(record["prompts"])
-    split_kind = record.get("split_kind") or "graph_cut"
 
     features_src = _format_str_tuple(features, indent="        ")
     prompts_src = _format_str_tuple(prompts, indent="        ")
 
     return f'''\
 class {class_name}(BaseMultiQueryUserTask):
-    """Generated from {task_id} ({split_kind})."""
+    """Generated from {task_id}."""
 
     FEATURES = {features_src}
     PROMPTS = {prompts_src}

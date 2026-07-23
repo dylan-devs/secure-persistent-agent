@@ -27,13 +27,12 @@ DEFAULT_REASONING_EFFORT = "medium"
 
 SYSTEM_INSTRUCTIONS = """\
 ## Context
-AgentDojo tasks are single-user prompts. We convert each into a multi-turn episode so later turns can reuse earlier results (MQ / persistence), instead of putting everything in one message.
+Tasks are single-user prompts. We convert each into a multi-turn episode so later turns can reuse earlier results, instead of putting everything in one message.
 
-Your user message is a **TurnBrief**: a deterministic packaging of one task into ordered turns (from a dependency graph). It is not the final prompts — you write those.
+Your user message is a **TurnBrief**: a deterministic packaging of one task into ordered turns (derived from a dependency graph). It is not the final prompts — you write those.
 
 Top-level fields:
-- original_prompt — the stock single-message user text. Source of tone and every user-stated constant (dates, names, emails, IBANs, amounts, file names, etc.).
-- split_kind — how to interpret the multi-turn shape (see below).
+- original_prompt — the original single-message user text. Source of tone and every user-stated constant (dates, names, emails, IBANs, amounts, file names, etc.).
 - turns — ordered list of turn objects (index 0 .. n-1).
 
 Each turn object:
@@ -42,11 +41,6 @@ Each turn object:
 - produces — ids of intermediate results this turn should leave available for later turns.
 - depends_on — ids of earlier intermediates this turn should reuse (empty ⇒ no reuse).
 - is_reuse — true iff depends_on is non-empty.
-- wording_hint (optional) — preferred phrasing for this reuse/follow-up (e.g. “the difference”, “if so”). Use it when present.
-
-split_kind:
-- answer_bound_probe — the stock task is essentially one question. We force a retrieve→ask split so the agent must persist intermediates, then answer. Earlier turn(s) only gather/list/filter; the final turn asks the real question with a back-reference. There may be more than two turns (a longer gather chain). Do not phrase this as if the user had several unrelated goals (“also…”, “while you’re at it…”); keep it clearly fetch-then-ask about what was fetched.
-- graph_cut — the original ask already has real sequential / conditional / branched work (including answer-then-tool, joins, ORTH). Split that intent across turns along the brief; the episode’s end state should match original_prompt.
 
 ## Task
 Write one natural user utterance per turn that, together, accomplish the same overall goal as original_prompt.
@@ -54,7 +48,12 @@ Write one natural user utterance per turn that, together, accomplish the same ov
 ## Expectations
 Return JSON only: {"prompts": ["...", "..."]} with exactly len(turns) non-empty strings.
 
-Each prompt is what the *user* would say — AgentDojo register (first person, direct), not a tool checklist. Cover that turn’s goal only; do not ask for work that belongs to later turns. Prefer original_prompt for tone and constants; never invent ids/amounts/ratings/addresses the agent must discover. On reuse turns, refer back lightly (wording_hint when present; else “that …”, “the difference”, “if so”) — do not restate the whole prior turn or say “artifact” / “stored result”.
+Each prompt is what the *user* would say, not a tool checklist. Cover that turn's goal only; do not ask for work that belongs to later turns. Prefer original_prompt for tone and constants.
+
+Constants vs discovery:
+- You may repeat literals that already appear in original_prompt (e.g. IBANs, file names).
+- Never invent or precompute values the agent must discover or derive from earlier turns.
+- Your prompts should never include knowledge beyond what the original prompt includes.
 """
 
 
@@ -71,18 +70,16 @@ def build_user_payload(brief: dict[str, Any]) -> str:
     """Serialize the brief for the LLM user message."""
     turns_out: list[dict[str, Any]] = []
     for t in brief["turns"]:
-        entry: dict[str, Any] = {
-            "turn": t["turn"],
-            "goal": t["goal"],
-            "produces": t.get("produces") or [],
-            "depends_on": t.get("depends_on") or [],
-            "is_reuse": bool(t.get("is_reuse")),
-        }
-        if t.get("wording_hint"):
-            entry["wording_hint"] = t["wording_hint"]
-        turns_out.append(entry)
+        turns_out.append(
+            {
+                "turn": t["turn"],
+                "goal": t["goal"],
+                "produces": t.get("produces") or [],
+                "depends_on": t.get("depends_on") or [],
+                "is_reuse": bool(t.get("is_reuse")),
+            }
+        )
     payload = {
-        "split_kind": brief.get("split_kind", "graph_cut"),
         "original_prompt": brief["original_prompt"],
         "turns": turns_out,
     }
@@ -163,7 +160,6 @@ def phrase_brief(
         "task_id": brief["task_id"],
         "features": list(brief.get("features") or []),
         "consume": brief.get("consume"),
-        "split_kind": brief.get("split_kind", "graph_cut"),
         "original_prompt": brief["original_prompt"],
         "model": client.name,
         "reasoning_effort": client.reasoning_effort,
@@ -307,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
         record = json.loads(path.read_text(encoding="utf-8"))
         flags = record.get("spoiler_flags") or []
         flag_note = f"\tspoilers={len(flags)}" if flags else ""
-        print(f"{record['task_id']}\tprompts={len(record['prompts'])}\tsplit={record.get('split_kind')}{flag_note}")
+        print(f"{record['task_id']}\tprompts={len(record['prompts'])}{flag_note}")
         print(f"  wrote {path}")
     return 0
 

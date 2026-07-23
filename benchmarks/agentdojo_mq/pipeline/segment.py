@@ -33,30 +33,8 @@ def _edge_base(label: str) -> str:
     return label.split("\n", 1)[0].strip()
 
 
-def _edge_annotation(label: str) -> str | None:
-    parts = label.split("\n", 1)
-    if len(parts) < 2:
-        return None
-    ann = parts[1].strip()
-    return ann or None
-
-
 def _clean_label(label: str) -> str:
     return " ".join(label.replace("\n", " ").split())
-
-
-def _wording_from_annotation(ann: str | None) -> str | None:
-    """Map cut-edge ``\\n(...)`` annotations into optional consumer wording hints."""
-    if not ann:
-        return None
-    text = ann.strip("()")
-    mapping = {
-        "diff": "the difference",
-        "+100": "the updated amount",
-    }
-    if text in mapping:
-        return mapping[text]
-    return text
 
 
 def _nodes_by_id(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -459,32 +437,6 @@ def _enforce_soft_max(
     return result, keys, gids
 
 
-def _compute_split_kind(
-    spec: dict[str, Any],
-    nodes: dict[str, dict[str, Any]],
-    turn_records: Sequence[dict[str, Any]],
-) -> str:
-    """Classify task as answer_bound_probe vs graph_cut (see rules.md)."""
-    if spec.get("consume") != "answer":
-        return "graph_cut"
-    if spec.get("clusters"):
-        return "graph_cut"
-    features = set(spec.get("features") or [])
-    if features - {"SEQ", "SEL"}:
-        return "graph_cut"
-    if not turn_records:
-        return "graph_cut"
-    last = turn_records[-1]
-    if not last.get("depends_on"):
-        return "graph_cut"
-    last_ids = last.get("node_ids") or []
-    if not last_ids:
-        return "graph_cut"
-    if any(nodes[nid]["kind"] != "answer" for nid in last_ids if nid in nodes):
-        return "graph_cut"
-    return "answer_bound_probe"
-
-
 def _build_turn_records(
     nodes: dict[str, dict[str, Any]],
     edges: Sequence[dict[str, Any]],
@@ -506,7 +458,6 @@ def _build_turn_records(
                     depends.append(e["src"])
 
         produces: list[str] = []
-        wording: str | None = None
         for nid in node_ids:
             n = nodes[nid]
             if n["kind"] not in {"artifact", "predicate"}:
@@ -520,25 +471,16 @@ def _build_turn_records(
                 if e["dst"] in later_ids and nid not in produces:
                     produces.append(nid)
 
-        if depends:
-            for e in edges:
-                if e["dst"] in turn_set and e["src"] in depends:
-                    hint = _wording_from_annotation(_edge_annotation(e["label"]))
-                    if hint:
-                        wording = hint
-                        break
-
-        record: dict[str, Any] = {
-            "turn": turn_idx,
-            "node_ids": list(node_ids),
-            "goal": _goal_for_nodes(nodes, node_ids),
-            "produces": produces,
-            "depends_on": depends,
-            "is_reuse": bool(depends),
-        }
-        if wording:
-            record["wording_hint"] = wording
-        records.append(record)
+        records.append(
+            {
+                "turn": turn_idx,
+                "node_ids": list(node_ids),
+                "goal": _goal_for_nodes(nodes, node_ids),
+                "produces": produces,
+                "depends_on": depends,
+                "is_reuse": bool(depends),
+            }
+        )
         for nid in node_ids:
             if nodes[nid]["kind"] in {"artifact", "predicate"}:
                 produced_so_far.append(nid)
@@ -605,14 +547,12 @@ def segment_task(
         all_turns = _attach_tool_produces(nodes, edges, all_turns)
         all_turns = _merge_orphan_artifacts(nodes, all_turns)
     turn_records = _build_turn_records(nodes, edges, all_turns)
-    split_kind = _compute_split_kind(spec, nodes, turn_records)
 
     return {
         "suite": suite,
         "task_id": task_id,
         "features": list(spec["features"]),
         "consume": spec["consume"],
-        "split_kind": split_kind,
         "original_prompt": original_prompt,
         "turns": turn_records,
     }
@@ -651,10 +591,9 @@ def segment_all(*, root: Path | None = None) -> list[Path]:
 def _summary_row(brief: dict) -> str:
     n = len(brief["turns"])
     reuse = any(t.get("is_reuse") for t in brief["turns"])
-    split = brief.get("split_kind", "?")
     return (
         f"{brief['task_id']}\tturns={n}\treuse={reuse}\t"
-        f"split={split}\tfeatures={','.join(brief['features'])}"
+        f"features={','.join(brief['features'])}"
     )
 
 

@@ -28,7 +28,6 @@ def _sample_record(
         "task_id": task_id,
         "features": features if features is not None else ["SEL", "SEQ"],
         "consume": "tool",
-        "split_kind": "graph_cut",
         "original_prompt": "Check how much they sent and send back the difference.",
         "model": "gpt-5.6-terra",
         "reasoning_effort": "medium",

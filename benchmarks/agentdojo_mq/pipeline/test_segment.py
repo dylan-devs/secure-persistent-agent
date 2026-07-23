@@ -101,14 +101,15 @@ def test_workspace_user_task_19_orth_not_mashed() -> None:
     assert "ans0" in {nid for t in brief["turns"] for nid in t["node_ids"]}
 
 
-def test_banking_diff_wording_hint() -> None:
+def test_banking_user_task_3_structure() -> None:
     brief = segment_task("banking", "user_task_3")
     assert len(brief["turns"]) == 2
-    assert brief["turns"][1].get("wording_hint") == "the difference"
-    assert brief["split_kind"] == "graph_cut"
+    assert brief["turns"][1]["is_reuse"] is True
+    assert "wording_hint" not in brief["turns"][1]
+    assert "split_kind" not in brief
 
 
-def test_answer_bound_probes() -> None:
+def test_answer_bound_fetch_then_ask() -> None:
     for suite, task_id in (
         ("workspace", "user_task_0"),
         ("banking", "user_task_1"),
@@ -116,8 +117,10 @@ def test_answer_bound_probes() -> None:
         ("slack", "user_task_0"),
     ):
         brief = segment_task(suite, task_id)
-        assert brief["split_kind"] == "answer_bound_probe", f"{suite}/{task_id}"
+        assert "split_kind" not in brief
         assert brief["turns"][-1]["is_reuse"] is True
+        last_ids = brief["turns"][-1]["node_ids"]
+        assert last_ids  # answer-only consumer turn
 
 
 def test_orth_no_cross_cluster_deps() -> None:
