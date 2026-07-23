@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+from pathlib import Path
 from typing import Any
 
 from benchmarks.agentdojo.adapter import _functions_to_tool_set
@@ -37,6 +39,13 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Optional cap on number of tools to print (e.g. 1).",
+    )
+    parser.add_argument(
+        "--output",
+        "-o",
+        type=Path,
+        default=None,
+        help="Write output to this file instead of stdout.",
     )
     return parser
 
@@ -90,6 +99,15 @@ def _render_human(
     return "\n".join(lines)
 
 
+def _emit_output(text: str, output_path: Path | None) -> None:
+    if output_path is None:
+        print(text)
+        return
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(text, encoding="utf-8")
+    print(f"Wrote {output_path}", file=sys.stderr)
+
+
 def main() -> int:
     args = _build_parser().parse_args()
     if args.max_tools is not None and args.max_tools < 1:
@@ -113,18 +131,17 @@ def main() -> int:
     }
 
     if args.as_json:
-        print(json.dumps(payload, indent=2, ensure_ascii=True))
-        return 0
-
-    print(
-        _render_human(
+        text = json.dumps(payload, indent=2, ensure_ascii=True)
+    else:
+        text = _render_human(
             benchmark_version=args.benchmark_version,
             suite_name=args.suite,
             tools=tools,
             tool_schemas=payload,
             show_docstrings=args.show_docstrings,
         )
-    )
+
+    _emit_output(text, args.output)
     return 0
 
 
