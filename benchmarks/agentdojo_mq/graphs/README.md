@@ -1,6 +1,6 @@
 # AgentDojo-MT Artifact Dependency Graphs
 
-Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in [`AgentDojoMT Taxonomy.md`](<../benchmark_info/AgentDojoMT Taxonomy.md>) are the vocabulary; these graphs are the per-task models.
+Per-task Graphviz models of **what produces which artifact** and **what later step consumes it**. Taxonomy labels in the [Dependency taxonomy](../README.md#dependency-taxonomy) section of the package README are the vocabulary; these graphs are the per-task models.
 
 ## Layout
 
@@ -42,16 +42,6 @@ Optional `clusters` group disconnected ORTH sub-goals (or parallel branches) for
 
 Multi-source joins (e.g. parallel hotel/restaurant branches that feed one answer) are modeled as **converging `SEQ`/`SEL` edges** into a shared consumer—not as a separate node kind or feature code.
 
-### Anaphora annotations on cut edges (optional, sparse)
-
-Cut edges that become turn boundaries (`SEQ` / `COND` / `FAN` from an artifact or predicate into a tool or answer) **may** carry a referent after a newline, preferably in parentheses:
-
-```
-SEQ\n(diff)
-COND\n(if so)
-```
-
-Default is **no annotation** — the phraser can invent natural back-reference from the original PROMPT and turn goals. Add a hint only when it is clearly grounded in the original wording (e.g. the user said “the difference” / “If so”) or a short compute code (`diff`, `+100`). The segmenter strips parentheses and maps `diff` → `the difference`, `+100` → `the updated amount` into TurnBrief `wording_hint`.
 
 ## Regenerate `.gv` files
 
