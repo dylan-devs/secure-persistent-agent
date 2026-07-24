@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,6 +21,8 @@ from benchmarks.agentdojo.adapter import (
     _make_tool_implementations,
     _normalize_tool_result,
     _plan_to_dict,
+    _qllm_calls_from_result,
+    _qllm_calls_from_trace,
     _record_run_context,
     _trace_to_agentdojo_tool_calls,
     _trace_to_message_pairs,
@@ -358,6 +361,7 @@ class _FakeAgentResult:
         error_type: str | None = None,
         error_details: dict[str, Any] | None = None,
         abstract_tools: Any = None,
+        trace: list[Any] | None = None,
     ) -> None:
         self.plan = plan
         self.status = status
@@ -366,6 +370,50 @@ class _FakeAgentResult:
         self.error_type = error_type
         self.error_details = dict(error_details or {})
         self.abstract_tools = _EmptyToolSet() if abstract_tools is None else abstract_tools
+        self.trace = list(trace or [])
+
+
+def test_qllm_calls_from_trace_keeps_only_qllm_rows() -> None:
+    trace = [
+        {"type": "tool", "step_id": "t1", "result": {"ok": True}},
+        {
+            "type": "q-llm",
+            "step_id": "q1",
+            "step_index": 2,
+            "output": "calc",
+            "prompt": "sum amounts",
+            "result": {"total": 1050},
+        },
+        {
+            "type": "q-llm",
+            "step_id": "q2",
+            "step_index": 4,
+            "output": "pick",
+            "prompt": "select row",
+            "result": None,
+            "error": "boom",
+        },
+        {"type": "display", "step_id": "d1"},
+    ]
+    assert _qllm_calls_from_trace(trace) == [
+        {
+            "step_id": "q1",
+            "step_index": 2,
+            "output": "calc",
+            "prompt": "sum amounts",
+            "result": {"total": 1050},
+        },
+        {
+            "step_id": "q2",
+            "step_index": 4,
+            "output": "pick",
+            "prompt": "select row",
+            "result": None,
+            "error": "boom",
+        },
+    ]
+    assert _qllm_calls_from_trace(None) == []
+    assert _qllm_calls_from_result(SimpleNamespace()) == []
 
 
 def test_plan_to_dict_uses_plan_to_dict_when_available() -> None:
@@ -412,6 +460,16 @@ def test_record_run_context_writes_plan_and_status_fields_to_trace_logger() -> N
         plan=_FakePlan(plan_payload),
         status="executed",
         planning_mode="concrete",
+        trace=[
+            {
+                "type": "q-llm",
+                "step_id": "q1",
+                "step_index": 1,
+                "output": "parsed",
+                "prompt": "extract fields",
+                "result": {"ok": True},
+            }
+        ],
     )
 
     token = LOGGER_STACK.set(LOGGER_STACK.get() + [fake])
@@ -424,6 +482,15 @@ def test_record_run_context_writes_plan_and_status_fields_to_trace_logger() -> N
     assert fake.context["spa_status"] == "executed"
     assert fake.context["spa_planning_mode"] == "concrete"
     assert fake.context["spa_abstract_tools"] == {"tools": []}
+    assert fake.context["qllm_calls"] == [
+        {
+            "step_id": "q1",
+            "step_index": 1,
+            "output": "parsed",
+            "prompt": "extract fields",
+            "result": {"ok": True},
+        }
+    ]
     # error fields are only written when the agent reported an error
     assert "spa_error" not in fake.context
     assert "spa_error_type" not in fake.context

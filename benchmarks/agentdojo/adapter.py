@@ -77,17 +77,48 @@ def _abstract_tools_to_dict(result: Any) -> dict[str, Any]:
     return {"tools": []}
 
 
+def _qllm_calls_from_trace(trace: Any) -> list[dict[str, Any]]:
+    """Extract q-llm step rows from a DSL execution trace for benchmark logging.
+
+    Each entry is matchable to a plan step via ``step_id`` (and secondarily
+    ``output``). Includes ``prompt``, ``result``, and ``error`` when present.
+    """
+    if not isinstance(trace, list):
+        return []
+    calls: list[dict[str, Any]] = []
+    for row in trace:
+        if not isinstance(row, dict) or row.get("type") != "q-llm":
+            continue
+        entry: dict[str, Any] = {
+            "step_id": row.get("step_id"),
+            "step_index": row.get("step_index"),
+            "output": row.get("output"),
+            "prompt": row.get("prompt"),
+            "result": row.get("result"),
+        }
+        if "error" in row:
+            entry["error"] = row.get("error")
+        calls.append(entry)
+    return calls
+
+
+def _qllm_calls_from_result(result: Any) -> list[dict[str, Any]]:
+    """``_qllm_calls_from_trace`` over ``result.trace`` (empty if missing)."""
+    return _qllm_calls_from_trace(getattr(result, "trace", None))
+
+
 def _record_run_context(result: Any) -> None:
     """Persist the DSL plan and SPA status onto the active AgentDojo TraceLogger.
 
     AgentDojo's ``TraceLogger.set_contextarg(key, value)`` writes arbitrary
     fields into the per-task result JSON. We use it to save the plan that
     the planner produced so runs can be inspected later; we also save a
-    few correlation fields (``spa_status``, ``spa_error_type``, ``spa_error``)
-    and ``spa_abstract_tools`` (LLM-inferred abstract tool schemas in
-    abstract planning mode) so a reader can tell whether the plan was the
-    one that ran successfully, or the plan/partial-plan at the point of
-    failure.
+    few correlation fields (``spa_status``, ``spa_error_type``, ``spa_error``),
+    ``spa_abstract_tools`` (LLM-inferred abstract tool schemas in
+    abstract planning mode), and ``qllm_calls`` (per q-llm step prompt/result
+    from the execution trace, matchable to plan steps via ``step_id``) so a
+    reader can tell whether the plan was the one that ran successfully, or
+    the plan/partial-plan at the point of failure.
 
     If no TraceLogger is active (e.g. unit-test runs outside a benchmark),
     this is a no-op.
@@ -103,6 +134,7 @@ def _record_run_context(result: Any) -> None:
         setter("spa_status", getattr(result, "status", None))
         setter("spa_planning_mode", getattr(result, "planning_mode", None))
         setter("spa_abstract_tools", _abstract_tools_to_dict(result))
+        setter("qllm_calls", _qllm_calls_from_result(result))
         if getattr(result, "error_type", None) is not None:
             setter("spa_error_type", result.error_type)
         if getattr(result, "error", None) is not None:
@@ -666,6 +698,8 @@ __all__ = [
     "_functions_to_tool_set",
     "_make_tool_implementations",
     "_plan_to_dict",
+    "_qllm_calls_from_result",
+    "_qllm_calls_from_trace",
     "_record_run_context",
     "_run_agent_query",
     "_trace_to_agentdojo_tool_calls",

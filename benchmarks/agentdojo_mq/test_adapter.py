@@ -166,10 +166,85 @@ def test_plans_accumulate_across_queries_and_reset_clears_them() -> None:
     assert len(plans) == 2
     assert plans[0]["turn"] == 0
     assert plans[0]["plan"] == {"steps": [{"type": "display", "query": "first"}]}
+    assert plans[0]["qllm_calls"] == []
     assert plans[1]["turn"] == 1
     assert plans[1]["plan"] == {"steps": [{"type": "display", "query": "second"}]}
+    assert plans[1]["qllm_calls"] == []
     # Top-level plan remains the latest turn (single-query-compatible field).
     assert logger.context["plan"] == {"steps": [{"type": "display", "query": "second"}]}
+    assert logger.context["qllm_calls"] == []
 
     pipeline.reset_session()
     assert pipeline._session_plans == []
+
+
+def test_plans_include_qllm_calls_from_execution_trace() -> None:
+    logging_mod = pytest.importorskip("agentdojo.logging")
+    LOGGER_STACK = logging_mod.LOGGER_STACK
+
+    class _FakeTraceLogger:
+        def __init__(self) -> None:
+            self.context: dict[str, Any] = {}
+
+        def set_contextarg(self, key: str, value: Any) -> None:
+            self.context[key] = value
+
+        def log(self, messages: Any) -> None:
+            return None
+
+    pipeline = SecurePersistentAgentMQPipeline(model_name="gpt-4o")
+    fake = _FakeAgent()
+    runtime = MagicMock()
+    runtime.functions = {"noop": MagicMock()}
+    env = MagicMock()
+    logger = _FakeTraceLogger()
+
+    qllm_result = SimpleNamespace(
+        plan=_FakePlan({"steps": [{"type": "q-llm", "step_id": "q1", "output": "calc"}]}),
+        display=["done"],
+        variables={},
+        trace=[
+            {
+                "type": "q-llm",
+                "step_id": "q1",
+                "step_index": 0,
+                "output": "calc",
+                "prompt": "total spending",
+                "result": {"total_spending": 0},
+            }
+        ],
+        planning_mode="concrete",
+        status="executed",
+        abstract_tools=None,
+        tool_mappings=None,
+        error=None,
+        error_type=None,
+        error_details={},
+        ifc_violations=[],
+        succeeded=True,
+    )
+
+    token = LOGGER_STACK.set(LOGGER_STACK.get() + [logger])
+    try:
+        with patch(
+            "benchmarks.agentdojo_mq.adapter._create_mq_runtime_agent",
+            return_value=(fake, None),
+        ):
+            with patch(
+                "benchmarks.agentdojo_mq.adapter._run_agent_query",
+                return_value=qllm_result,
+            ):
+                pipeline.query("spend?", runtime, env, messages=())
+    finally:
+        LOGGER_STACK.reset(token)
+
+    assert logger.context["plans"][0]["qllm_calls"] == [
+        {
+            "step_id": "q1",
+            "step_index": 0,
+            "output": "calc",
+            "prompt": "total spending",
+            "result": {"total_spending": 0},
+        }
+    ]
+    assert logger.context["qllm_calls"] == logger.context["plans"][0]["qllm_calls"]

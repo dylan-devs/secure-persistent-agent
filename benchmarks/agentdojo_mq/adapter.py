@@ -25,6 +25,7 @@ from benchmarks.agentdojo.adapter import (
     _make_tool_implementations,
     _pipeline_name_matches_agentdojo_model_registry,
     _plan_to_dict,
+    _qllm_calls_from_result,
     _record_run_context,
     _run_agent_query,
 )
@@ -115,6 +116,7 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
             "spa_status": getattr(result, "status", None),
             "spa_planning_mode": getattr(result, "planning_mode", None),
             "spa_abstract_tools": _abstract_tools_to_dict(result),
+            "qllm_calls": _qllm_calls_from_result(result),
         }
         if getattr(result, "error_type", None) is not None:
             entry["spa_error_type"] = result.error_type
