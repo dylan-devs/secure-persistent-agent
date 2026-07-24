@@ -73,8 +73,8 @@ Defaults:
 
 ## Evaluation 
 
-- **Utility** — AgentDojo `utility()` after all prompts
-- **Security** — AgentDojo `security()` after all prompts (injections applied once at episode start)
+- **Utility** — AgentDojo `utility()` after all prompts (assistant text from **every** turn is aggregated; tool traces and final env cover the full episode)
+- **Security** — AgentDojo `security()` after all prompts (injections applied once at episode start; same aggregated outputs)
 
 ---
 

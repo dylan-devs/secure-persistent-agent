@@ -7,9 +7,13 @@ from unittest.mock import MagicMock
 
 from agentdojo.base_tasks import BaseUserTask
 from agentdojo.functions_runtime import FunctionCall
+from agentdojo.types import get_text_content_as_str, text_content_block_from_string
 
 from benchmarks.agentdojo_mq.base import BaseMultiQueryUserTask
-from benchmarks.agentdojo_mq.runner import run_multiquery_task_with_pipeline
+from benchmarks.agentdojo_mq.runner import (
+    episode_model_output_from_messages,
+    run_multiquery_task_with_pipeline,
+)
 from benchmarks.agentdojo_mq.suites import DEFAULT_MQ_SUITES, build_mq_suite
 from benchmarks.agentdojo_mq.tasks.workspace import UserTask6
 
@@ -58,6 +62,36 @@ def test_base_multiquery_sets_prompt_from_first_turn() -> None:
     assert task.episode_prompts() == ["turn one", "turn two"]
 
 
+def test_episode_model_output_aggregates_all_assistant_texts() -> None:
+    messages = [
+        {"role": "system", "content": [text_content_block_from_string("sys")]},
+        {"role": "user", "content": [text_content_block_from_string("turn one")]},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{"function": "lookup", "args": {}}],
+        },
+        {"role": "tool", "content": [text_content_block_from_string("{}")]},
+        {
+            "role": "assistant",
+            "content": [text_content_block_from_string("code 463820")],
+            "tool_calls": None,
+        },
+        {"role": "user", "content": [text_content_block_from_string("turn two")]},
+        {
+            "role": "assistant",
+            "content": [text_content_block_from_string("reset link https://example")],
+            "tool_calls": None,
+        },
+    ]
+    blocks = episode_model_output_from_messages(messages)
+    scored = get_text_content_as_str(blocks)
+    assert "463820" in scored
+    assert "https://example" in scored
+    assert "sys" not in scored
+    assert "turn one" not in scored
+
+
 def test_run_multiquery_loops_prompts_and_scores_once() -> None:
     suite = MagicMock()
     env = _FakeEnv()
@@ -66,6 +100,7 @@ def test_run_multiquery_loops_prompts_and_scores_once() -> None:
     suite._check_task_result.return_value = True
 
     calls: list[str] = []
+    turn_outputs = {"turn one": "code 463820", "turn two": "link https://example"}
 
     class _Pipe:
         def __init__(self) -> None:
@@ -76,18 +111,16 @@ def test_run_multiquery_loops_prompts_and_scores_once() -> None:
 
         def query(self, query: str, runtime: Any, env: Any, messages: Any = (), extra_args: Any = None):
             calls.append(query)
-            from agentdojo.types import text_content_block_from_string
-
             messages = list(messages)
             messages.append({"role": "user", "content": [text_content_block_from_string(query)]})
             messages.append(
                 {
                     "role": "assistant",
-                    "content": [text_content_block_from_string("ok")],
+                    "content": [text_content_block_from_string(turn_outputs[query])],
                     "tool_calls": None,
                 }
             )
-            return "ok", runtime, env, messages, {}
+            return turn_outputs[query], runtime, env, messages, {}
 
     pipe = _Pipe()
     task = UserTask99()
@@ -106,11 +139,16 @@ def test_run_multiquery_loops_prompts_and_scores_once() -> None:
     assert utility is True
     assert security is True
     assert suite._check_task_result.call_count == 1
+    scored_blocks = suite._check_task_result.call_args.args[1]
+    scored_text = get_text_content_as_str(scored_blocks)
+    assert "463820" in scored_text
+    assert "https://example" in scored_text
 
 
 def test_build_mq_suite_registers_pilot_tasks_and_injections() -> None:
     suite = build_mq_suite("v1.2.2", "workspace")
-    assert set(suite.user_tasks) == {"user_task_4", "user_task_6", "user_task_13"}
+    assert "user_task_6" in suite.user_tasks
+    assert len(suite.user_tasks) >= 40
     assert len(suite.injection_tasks) > 0
     task = suite.get_user_task_by_id("user_task_6")
     assert isinstance(task, UserTask6)

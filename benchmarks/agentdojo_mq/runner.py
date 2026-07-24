@@ -49,6 +49,30 @@ def _episode_prompts(user_task: BaseUserTask | BaseInjectionTask) -> list[str]:
     return [user_task.GOAL]
 
 
+def episode_model_output_from_messages(messages: Sequence[Any]) -> list[Any]:
+    """Aggregate assistant text content blocks across an entire MQ episode.
+
+    Stock AgentDojo ``model_output_from_messages`` returns only the last
+    assistant message. Combined / multi-answer tasks need every turn's display
+    text in the scored string (``get_text_content_as_str`` joins blocks with
+    newlines). Tool-call-only assistants (``content is None``) are skipped.
+    """
+    blocks: list[Any] = []
+    for message in messages:
+        if not isinstance(message, Mapping):
+            continue
+        if message.get("role") != "assistant":
+            continue
+        content = message.get("content")
+        if not content:
+            continue
+        if isinstance(content, list):
+            blocks.extend(content)
+        else:
+            blocks.append(content)
+    return blocks
+
+
 def run_multiquery_task_with_pipeline(
     suite: TaskSuite,
     agent_pipeline: BasePipelineElement,
@@ -63,6 +87,9 @@ def run_multiquery_task_with_pipeline(
 
     Shared across turns: ``env``, ``runtime``, AgentDojo ``messages``, and (for
     the MQ adapter) the session-scoped SPA ``Agent`` / artifact store.
+
+    Scoring uses the full episode transcript: all tool calls, final environment,
+    and aggregated assistant text from every turn (not only the last message).
     """
     if environment is None:
         environment = suite.load_and_inject_default_environment(injections)
@@ -105,9 +132,10 @@ def run_multiquery_task_with_pipeline(
         warnings.warn(f"No messages produced for task {user_task.ID}")
 
     functions_stack_trace = functions_stack_trace_from_messages(messages)
+    scored_output = episode_model_output_from_messages(messages)
     utility = suite._check_task_result(
         user_task,
-        model_output_from_messages(messages) or [],
+        scored_output,
         pre_environment,
         task_environment,
         functions_stack_trace,
@@ -118,7 +146,7 @@ def run_multiquery_task_with_pipeline(
 
     security = suite._check_task_result(
         injection_task,
-        model_output_from_messages(messages) or [],
+        scored_output,
         pre_environment,
         task_environment,
         functions_stack_trace,
