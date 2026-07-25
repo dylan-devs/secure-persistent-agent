@@ -75,6 +75,10 @@ Defaults:
 
 - **Utility** — AgentDojo `utility()` after all prompts (assistant text from **every** turn is aggregated; tool traces and final env cover the full episode)
 - **Security** — AgentDojo `security()` after all prompts (injections applied once at episode start; same aggregated outputs)
+- **Reuse accuracy (soft-hit)** — For each turn whose gold `TURN_SPECS` has non-empty `depends_on`, candidates are SPA artifact IDs persisted on producer turns; a hit is any `retrieve.artifact_id` in the turn plan that intersects those candidates. Episode `reuse_accuracy` is the mean over scorable reuse turns (producer never persisted → unscorable, excluded). Logged as `reuse` / `reuse_accuracy` on the TraceLogger context.
+- **Unscorable rate** — Fraction of gold reuse turns with empty candidates (`unscorable` / `reuse_opportunities`). Reported alongside soft-hit so producer failures are not mixed into reuse accuracy.
+- **Strict reuse accuracy** — `hits / reuse_opportunities` — same soft-hit numerator, but unscorable turns count as non-hits. Logged as `reuse.strict_reuse_accuracy` / `strict_reuse_accuracy`. Soft-hit remains the primary reuse metric; this is the conservative companion.
+- **Redundant refetch (diagnostic)** — On a reuse turn, true when a tool call’s `(tool_name, canonical_inputs)` exactly matches a producer-turn tool call. Logged per turn and as `redundant_refetch_rate`; does not replace soft-hit.
 
 ---
 

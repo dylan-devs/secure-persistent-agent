@@ -104,6 +104,33 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
                 pass
             self._session_ifc_path = None
 
+    def _produced_artifact_ids_for_turn(self, result: Any) -> list[str]:
+        """SPA artifact IDs persisted on this turn (empty on failure / missing agent)."""
+        if not getattr(result, "succeeded", False):
+            return []
+        agent = self._session_agent
+        if agent is None:
+            return []
+        persistence = getattr(agent, "persistence", None)
+        if persistence is None:
+            return []
+        queries_fn = getattr(persistence, "queries_for_planner", None)
+        if not callable(queries_fn):
+            return []
+        try:
+            queries = queries_fn()
+        except Exception:  # noqa: BLE001 - never fail a run due to metrics
+            return []
+        if not isinstance(queries, list) or not queries:
+            return []
+        latest = queries[-1]
+        if not isinstance(latest, dict):
+            return []
+        raw = latest.get("produced_artifacts") or []
+        if not isinstance(raw, list):
+            return []
+        return [str(x) for x in raw if isinstance(x, str) and x.strip()]
+
     def _append_turn_plan(self, result: Any) -> None:
         """Append this turn's plan to episode history and write ``plans`` to TraceLogger.
 
@@ -117,6 +144,7 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
             "spa_planning_mode": getattr(result, "planning_mode", None),
             "spa_abstract_tools": _abstract_tools_to_dict(result),
             "qllm_calls": _qllm_calls_from_result(result),
+            "produced_artifact_ids": self._produced_artifact_ids_for_turn(result),
         }
         if getattr(result, "error_type", None) is not None:
             entry["spa_error_type"] = result.error_type

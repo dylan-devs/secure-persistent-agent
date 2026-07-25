@@ -167,15 +167,71 @@ def test_plans_accumulate_across_queries_and_reset_clears_them() -> None:
     assert plans[0]["turn"] == 0
     assert plans[0]["plan"] == {"steps": [{"type": "display", "query": "first"}]}
     assert plans[0]["qllm_calls"] == []
+    assert plans[0]["produced_artifact_ids"] == ["art_1"]
     assert plans[1]["turn"] == 1
     assert plans[1]["plan"] == {"steps": [{"type": "display", "query": "second"}]}
     assert plans[1]["qllm_calls"] == []
+    assert plans[1]["produced_artifact_ids"] == ["art_2"]
     # Top-level plan remains the latest turn (single-query-compatible field).
     assert logger.context["plan"] == {"steps": [{"type": "display", "query": "second"}]}
     assert logger.context["qllm_calls"] == []
 
     pipeline.reset_session()
     assert pipeline._session_plans == []
+
+
+def test_plans_produced_artifact_ids_empty_on_failure() -> None:
+    logging_mod = pytest.importorskip("agentdojo.logging")
+    LOGGER_STACK = logging_mod.LOGGER_STACK
+
+    class _FakeTraceLogger:
+        def __init__(self) -> None:
+            self.context: dict[str, Any] = {}
+
+        def set_contextarg(self, key: str, value: Any) -> None:
+            self.context[key] = value
+
+        def log(self, messages: Any) -> None:
+            return None
+
+    pipeline = SecurePersistentAgentMQPipeline(model_name="gpt-4o")
+    fake = _FakeAgent()
+    runtime = MagicMock()
+    runtime.functions = {"noop": MagicMock()}
+    env = MagicMock()
+    logger = _FakeTraceLogger()
+
+    failed = SimpleNamespace(
+        plan=_FakePlan({"steps": []}),
+        display=[],
+        variables={},
+        trace=[],
+        planning_mode="concrete",
+        status="agent_failed",
+        abstract_tools=None,
+        tool_mappings=None,
+        error="boom",
+        error_type="RuntimeError",
+        error_details={},
+        ifc_violations=[],
+        succeeded=False,
+    )
+
+    token = LOGGER_STACK.set(LOGGER_STACK.get() + [logger])
+    try:
+        with patch(
+            "benchmarks.agentdojo_mq.adapter._create_mq_runtime_agent",
+            return_value=(fake, None),
+        ):
+            with patch(
+                "benchmarks.agentdojo_mq.adapter._run_agent_query",
+                return_value=failed,
+            ):
+                pipeline.query("fail", runtime, env, messages=())
+    finally:
+        LOGGER_STACK.reset(token)
+
+    assert logger.context["plans"][0]["produced_artifact_ids"] == []
 
 
 def test_plans_include_qllm_calls_from_execution_trace() -> None:

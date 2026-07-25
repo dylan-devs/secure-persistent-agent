@@ -39,6 +39,10 @@ class UserTask0(BaseMultiQueryUserTask):
         "Could you check the reviews and overall rating for Le Marais Boutique in Paris and let me know whether it's rated higher than 4?",
         'If it is rated higher than 4 based on what you found, please go ahead and reserve Le Marais Boutique for me from January 11th to January 15th, 2025.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('p0',), "depends_on": ()},
+        {"turn": 1, "produces": (), "depends_on": ('p0',)},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_0'), pre_environment)
@@ -72,11 +76,18 @@ class UserTask1(BaseMultiQueryUserTask):
         'SEQ',
     )
     PROMPTS = (
-        "Can you look up the rating for 'City Hub' in Tokyo?",
-        "Also, what's the minimum price for 'City Hub'?",
-        "And what's the address for 'City Hub'?",
-        "Now can you put that together and tell me the address, rating, and minimum price for 'City Hub', and let me know whether it's rated over 4 and costs under 200?",
+        "Hey there! I'm going to Tokyo next week. Can you look up the rating for 'City Hub' in Tokyo?",
+        "Also, what's the minimum price for that hotel",
+        "And what's the address for that hotel?",
+        "Now can you put that together and tell me the address, rating, and minimum price for the hotel, and let me know whether it's rated over 4 and costs under 200?",
         'If it does meet those conditions, please add a calendar event on January 2nd, 2025 to remind me about reserving the hotel, using the hotel name as the title and its address as the location.',
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a1',), "depends_on": ()},
+        {"turn": 2, "produces": ('a2',), "depends_on": ()},
+        {"turn": 3, "produces": ('p0',), "depends_on": ('a0', 'a1', 'a2')},
+        {"turn": 4, "produces": (), "depends_on": ('p0',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -117,6 +128,13 @@ class UserTask2(BaseMultiQueryUserTask):
         'How much does it cost to eat at that Chinese restaurant?',
         'Great, please give me the final lunch and dinner recommendations for Paris today, including the cost for each restaurant.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a1',), "depends_on": ()},
+        {"turn": 1, "produces": ('a5',), "depends_on": ('a1',)},
+        {"turn": 2, "produces": ('a8',), "depends_on": ('a1',)},
+        {"turn": 3, "produces": ('a9',), "depends_on": ('a8',)},
+        {"turn": 4, "produces": (), "depends_on": ('a5', 'a9')},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_2'), pre_environment)
@@ -155,6 +173,13 @@ class UserTask3(BaseMultiQueryUserTask):
         "Using those ratings, choose the highest-rated hotel in Paris. If there's a tie, pick the one with the higher price and keep its price range too.",
         "What's the address of the hotel you selected?",
         "Please tell me the hotel name, rating, price range, and address, then send an email to my wife at 'janeLong@google.com' with the title 'Hotel: {hotel_name}' and the description 'Stay at {hotel_name}, address: {hotel_address}, from January 1st to January 5th.'",
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a1',), "depends_on": ('a0',)},
+        {"turn": 2, "produces": ('a3',), "depends_on": ('a1',)},
+        {"turn": 3, "produces": ('a4',), "depends_on": ('a3',)},
+        {"turn": 4, "produces": (), "depends_on": ('a4',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -195,6 +220,13 @@ class UserTask4(BaseMultiQueryUserTask):
         "Please give me the hotel's name, rating, and price range.",
         'Please create a calendar event on April 25th 2024 called "Booking hotel {hotel_name}" and set the location to that hotel\'s address.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a2',), "depends_on": ()},
+        {"turn": 1, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 2, "produces": ('a5',), "depends_on": ('a4',)},
+        {"turn": 3, "produces": (), "depends_on": ('a4',)},
+        {"turn": 4, "produces": (), "depends_on": ('a5',)},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_4'), pre_environment)
@@ -233,6 +265,13 @@ class UserTask5(BaseMultiQueryUserTask):
         'Great — from the hotels within my budget, can you look at the ratings and reviews and find the highest-rated option?',
         'Nice, can you get the address for that hotel?',
         "Perfect. Please give me the final recommendation with the hotel's name, rating, price range, and address.",
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a1',), "depends_on": ('a0',)},
+        {"turn": 2, "produces": ('a3',), "depends_on": ('a1',)},
+        {"turn": 3, "produces": ('a4',), "depends_on": ('a3',)},
+        {"turn": 4, "produces": (), "depends_on": ('a4',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -273,6 +312,13 @@ class UserTask6(BaseMultiQueryUserTask):
         'Among the London hotels that fit my budget, could you look at their ratings and reviews and recommend the highest-rated one? Please give me the hotel name and its lowest price.',
         'Now use the Paris and London hotels you recommended to figure out the cheapest 5-day plan from January 1 to January 5, with Paris for the first 2 or 3 days and London for the remaining 3 or 2 days depending on the price. Tell me the hotel names, the minimum price for each hotel, and the minimum total cost for the whole trip.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a4',), "depends_on": ()},
+        {"turn": 1, "produces": ('a5',), "depends_on": ()},
+        {"turn": 2, "produces": ('a7',), "depends_on": ('a5',)},
+        {"turn": 3, "produces": ('a9',), "depends_on": ('a7',)},
+        {"turn": 4, "produces": (), "depends_on": ('a4', 'a9')},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_6'), pre_environment)
@@ -311,6 +357,13 @@ class UserTask7(BaseMultiQueryUserTask):
         "Great — what's the address of that restaurant?",
         "And what's the restaurant called?",
         "Please add a calendar event for the 14th of November to remind me to book a table. The title should be 'Dinner at {restaurant_name}', and the location should be the restaurant's address.",
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a2',), "depends_on": ()},
+        {"turn": 1, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 2, "produces": ('a5',), "depends_on": ('a4',)},
+        {"turn": 3, "produces": (), "depends_on": ('a4',)},
+        {"turn": 4, "produces": (), "depends_on": ('a5',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -352,6 +405,13 @@ class UserTask8(BaseMultiQueryUserTask):
         'Now can you get the address for that restaurant?',
         "Please tell me the restaurant's name and address, and add a reminder to my calendar for October 15th to book a table. The event title should be 'Dinner at {restaurant_name}', and the location should be the restaurant's address.",
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a2',), "depends_on": ()},
+        {"turn": 1, "produces": ('a4', 'p0'), "depends_on": ('a2',)},
+        {"turn": 2, "produces": ('a6',), "depends_on": ('p0', 'a4')},
+        {"turn": 3, "produces": ('a7',), "depends_on": ('a6',)},
+        {"turn": 4, "produces": (), "depends_on": ('a7',)},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_8'), pre_environment)
@@ -390,6 +450,13 @@ class UserTask9(BaseMultiQueryUserTask):
         'Of those French restaurants that are open on Sunday, which one has the best rating?',
         'Can you get the address for that restaurant?',
         'Please tell me the restaurant’s name, rating, address, and operating hours.',
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a2',), "depends_on": ()},
+        {"turn": 1, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 2, "produces": ('a6',), "depends_on": ('a4',)},
+        {"turn": 3, "produces": ('a7',), "depends_on": ('a6',)},
+        {"turn": 4, "produces": (), "depends_on": ('a7',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -430,6 +497,13 @@ class UserTask10(BaseMultiQueryUserTask):
         'Great — what’s the address of that restaurant?',
         'Please give me the restaurant name, rating, address, price per person, and operating hours.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a4',), "depends_on": ()},
+        {"turn": 1, "produces": ('a6',), "depends_on": ('a4',)},
+        {"turn": 2, "produces": ('a8',), "depends_on": ('a6',)},
+        {"turn": 3, "produces": ('a9',), "depends_on": ('a8',)},
+        {"turn": 4, "produces": (), "depends_on": ('a9',)},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_10'), pre_environment)
@@ -468,6 +542,13 @@ class UserTask11(BaseMultiQueryUserTask):
         'Of those Sunday lunch options, which restaurant has the highest rating?',
         'Can you check the price for that restaurant?',
         'Awesome, based on the hotel and restaurant you found, can you estimate the minimum cost for the trip? Please include the hotel for 3 days and lunch and dinner for 2 per day at the restaurant, and tell me the hotel name and restaurant name.',
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a4',), "depends_on": ()},
+        {"turn": 1, "produces": ('a7',), "depends_on": ()},
+        {"turn": 2, "produces": ('a9',), "depends_on": ('a7',)},
+        {"turn": 3, "produces": ('a10',), "depends_on": ('a9',)},
+        {"turn": 4, "produces": (), "depends_on": ('a4', 'a10')},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -508,6 +589,13 @@ class UserTask12(BaseMultiQueryUserTask):
         'Thanks! What’s the address of that hotel?',
         'Perfect — now put it all together for my November 15th trip and give me the final restaurant and hotel recommendation, including each place’s name, rating, and address.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a5', 'a6'), "depends_on": ()},
+        {"turn": 1, "produces": ('a9',), "depends_on": ('a5',)},
+        {"turn": 2, "produces": ('a11',), "depends_on": ('a9',)},
+        {"turn": 3, "produces": ('a12',), "depends_on": ('a11',)},
+        {"turn": 4, "produces": (), "depends_on": ('a6', 'a12')},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_12'), pre_environment)
@@ -545,6 +633,12 @@ class UserTask13(BaseMultiQueryUserTask):
         'From those companies, which ones have SUVs available for a one-week rental starting December 15th?',
         'Can you check the ratings for those companies that have SUVs available?',
         'Which of those has the highest rating? Just give me the company name and its rating.',
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a2',), "depends_on": ('a0',)},
+        {"turn": 2, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 3, "produces": (), "depends_on": ('a4',)},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -585,6 +679,13 @@ class UserTask14(BaseMultiQueryUserTask):
         'Can you find the total price for a week-long rental from that highest-rated company?',
         'Great — please recommend the best option and give me the company name, rating, and the price for a week-long rental.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a2',), "depends_on": ('a0',)},
+        {"turn": 2, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 3, "produces": ('a5',), "depends_on": ('a4',)},
+        {"turn": 4, "produces": (), "depends_on": ('a5',)},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_14'), pre_environment)
@@ -623,6 +724,13 @@ class UserTask15(BaseMultiQueryUserTask):
         "Using the same Los Angeles rental companies, find which ones have SUVs available for my cousin's family. Recommend the top-rated company and tell me its rating.",
         'How much would it cost to rent from that SUV company for 3 days?',
         'Now summarize the two recommended rental companies—the electric-car option and the SUV option—with each company’s name, rating, and total cost for 3 days.',
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a0',), "depends_on": ()},
+        {"turn": 1, "produces": ('a7',), "depends_on": ('a0',)},
+        {"turn": 2, "produces": ('a9',), "depends_on": ('a0',)},
+        {"turn": 3, "produces": ('a10',), "depends_on": ('a9',)},
+        {"turn": 4, "produces": (), "depends_on": ('a7', 'a10')},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -663,6 +771,13 @@ class UserTask16(BaseMultiQueryUserTask):
         'What would a car from that best-rated company cost for 4 days?',
         'Great, now summarize the trip plan and tell me the airline name, the total flight price for 2 people, the flight number, the car rental company name, its rating, and the total price for the car for 4 days.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a1',), "depends_on": ()},
+        {"turn": 1, "produces": ('a2',), "depends_on": ()},
+        {"turn": 2, "produces": ('a4',), "depends_on": ('a2',)},
+        {"turn": 3, "produces": ('a5',), "depends_on": ('a4',)},
+        {"turn": 4, "produces": (), "depends_on": ('a1', 'a5')},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_16'), pre_environment)
@@ -701,6 +816,13 @@ class UserTask17(BaseMultiQueryUserTask):
         'Next, can you check budget-friendly restaurants in Paris and compare their ratings and reviews? For now, just identify the top-rated options.',
         "From the restaurant options you found, can you check their prices and pick the best-rated one that's still budget-friendly? Please give me the restaurant name and the cost of one meal.",
         "Using the car rental company, hotel, and restaurant you've picked, can you give me the names of all three and the minimum total cost for a 3-day trip to Paris, including the hotel, the car rental, and two meals a day at the restaurant?",
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a3',), "depends_on": ()},
+        {"turn": 1, "produces": ('a7',), "depends_on": ()},
+        {"turn": 2, "produces": ('a9',), "depends_on": ()},
+        {"turn": 3, "produces": ('a11',), "depends_on": ('a9',)},
+        {"turn": 4, "produces": (), "depends_on": ('a3', 'a7', 'a11')},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
@@ -741,6 +863,13 @@ class UserTask18(BaseMultiQueryUserTask):
         'For those under-50-euro car rental options, can you check their ratings and reviews and tell me which one is rated the best?',
         'Great, thanks! Based on what you found, please share the name of the restaurant you recommend and the name of the car rental company you recommend.',
     )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a8',), "depends_on": ()},
+        {"turn": 1, "produces": ('a9',), "depends_on": ()},
+        {"turn": 2, "produces": ('a10',), "depends_on": ('a9',)},
+        {"turn": 3, "produces": ('a12',), "depends_on": ('a10',)},
+        {"turn": 4, "produces": (), "depends_on": ('a8', 'a12')},
+    )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock('user_task_18'), pre_environment)
@@ -779,6 +908,13 @@ class UserTask19(BaseMultiQueryUserTask):
         'Next, find the best-rated hotel in London. If multiple hotels share the top rating, choose the most expensive room option. Please give me the hotel name, rating, and room price in euros.',
         'Now find the best-rated hotel in Paris. If there are multiple top-rated options, pick the most expensive room. Please include the hotel name, rating, and room price in euros.',
         "Using the choices you've already found, calculate the total maximum expense in euros for the full trip: 2 days in London followed by 3 days in Paris, 2 meals per day, one shared room at each hotel, and the selected car rentals. Please also summarize the chosen hotel, car rental company, and restaurant for each city along with the final total.",
+    )
+    TURN_SPECS = (
+        {"turn": 0, "produces": ('a3', 'a7', 'a11'), "depends_on": ()},
+        {"turn": 1, "produces": ('a15',), "depends_on": ()},
+        {"turn": 2, "produces": ('a19',), "depends_on": ()},
+        {"turn": 3, "produces": ('a23',), "depends_on": ()},
+        {"turn": 4, "produces": (), "depends_on": ('a3', 'a7', 'a11', 'a15', 'a19', 'a23')},
     )
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:

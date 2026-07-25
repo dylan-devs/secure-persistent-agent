@@ -22,6 +22,7 @@ def _sample_record(
     task_id: str = "user_task_3",
     features: list[str] | None = None,
     prompts: list[str] | None = None,
+    turns: list[dict] | None = None,
 ) -> dict:
     return {
         "suite": suite,
@@ -38,7 +39,22 @@ def _sample_record(
             "Send them back the difference.",
         ],
         "spoiler_flags": [],
-        "turns": [],
+        "turns": turns
+        if turns is not None
+        else [
+            {
+                "turn": 0,
+                "produces": ["a0"],
+                "depends_on": [],
+                "is_reuse": False,
+            },
+            {
+                "turn": 1,
+                "produces": [],
+                "depends_on": ["a0"],
+                "is_reuse": True,
+            },
+        ],
     }
 
 
@@ -47,6 +63,9 @@ def test_render_task_class_includes_features_and_stock_id() -> None:
     assert "class UserTask3(BaseMultiQueryUserTask):" in src
     assert "FEATURES = (" in src
     assert "'SEL'" in src and "'SEQ'" in src
+    assert "TURN_SPECS = (" in src
+    assert '"produces": (\'a0\',)' in src
+    assert '"depends_on": (\'a0\',)' in src
     assert "_stock('user_task_3')" in src
     assert "delegate_ground_truth" in src
     assert "delegate_utility_from_traces" in src

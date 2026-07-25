@@ -93,15 +93,49 @@ def _format_str_tuple(values: Sequence[str], *, indent: str = "    ") -> str:
     return f"(\n{inner},\n{indent[:-4] if len(indent) >= 4 else ''})"
 
 
+def _format_inline_str_tuple(values: Sequence[str]) -> str:
+    if not values:
+        return "()"
+    if len(values) == 1:
+        return f"({values[0]!r},)"
+    return "(" + ", ".join(repr(v) for v in values) + ")"
+
+
+def _format_turn_specs(turns: Sequence[dict[str, Any]], *, indent: str = "    ") -> str:
+    """Render ``TURN_SPECS`` as a tuple of dict literals."""
+    if not turns:
+        return "()"
+    lines: list[str] = ["("]
+    for turn in turns:
+        turn_idx = turn.get("turn", 0)
+        produces = tuple(turn.get("produces") or ())
+        depends_on = tuple(turn.get("depends_on") or ())
+        produces_src = _format_inline_str_tuple([str(x) for x in produces])
+        depends_src = _format_inline_str_tuple([str(x) for x in depends_on])
+        lines.append(
+            f"{indent}{{"
+            f'"turn": {int(turn_idx)}, '
+            f'"produces": {produces_src}, '
+            f'"depends_on": {depends_src}'
+            f"}},"
+        )
+    lines.append(f"{indent[:-4] if len(indent) >= 4 else ''})")
+    return "\n".join(lines)
+
+
 def render_task_class(record: dict[str, Any]) -> str:
     """Render one ``UserTaskN`` class body."""
     task_id = record["task_id"]
     class_name = _class_name(task_id)
     features = tuple(record.get("features") or [])
     prompts = list(record["prompts"])
+    turns = record.get("turns") or []
+    if not isinstance(turns, list):
+        turns = []
 
     features_src = _format_str_tuple(features, indent="        ")
     prompts_src = _format_str_tuple(prompts, indent="        ")
+    turn_specs_src = _format_turn_specs(turns, indent="        ")
 
     return f'''\
 class {class_name}(BaseMultiQueryUserTask):
@@ -109,6 +143,7 @@ class {class_name}(BaseMultiQueryUserTask):
 
     FEATURES = {features_src}
     PROMPTS = {prompts_src}
+    TURN_SPECS = {turn_specs_src}
 
     def ground_truth(self, pre_environment: Any) -> list[FunctionCall]:
         return delegate_ground_truth(_stock({task_id!r}), pre_environment)

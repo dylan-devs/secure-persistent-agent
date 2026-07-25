@@ -27,8 +27,8 @@ class BaseMultiQueryUserTask(BaseUserTask[Env], Generic[Env]):
     FEATURES: ClassVar[Sequence[str]] = ()
     """Optional F1-F8 taxonomy labels for this split."""
 
-    REQUIRED_ARTIFACTS_BY_TURN: ClassVar[dict[int, Sequence[str]]] = {}
-    """Optional turn index → artifact ids expected to be retrieved (reuse metrics)."""
+    TURN_SPECS: ClassVar[Sequence[dict[str, Any]]] = ()
+    """Gold turn specs: ``turn``, ``produces``, ``depends_on`` for soft-hit reuse scoring."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)

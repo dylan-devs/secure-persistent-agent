@@ -23,6 +23,7 @@ from agentdojo.task_suite.task_suite import (
 from pydantic import ValidationError
 
 from benchmarks.agentdojo_mq.base import BaseMultiQueryUserTask
+from benchmarks.agentdojo_mq.reuse import score_episode_reuse
 
 try:
     from cohere.core.api_error import ApiError
@@ -47,6 +48,38 @@ def _episode_prompts(user_task: BaseUserTask | BaseInjectionTask) -> list[str]:
     if isinstance(user_task, BaseUserTask):
         return [user_task.PROMPT]
     return [user_task.GOAL]
+
+
+def _log_episode_reuse(
+    logger: Any,
+    user_task: BaseUserTask | BaseInjectionTask,
+    agent_pipeline: BasePipelineElement,
+) -> None:
+    """Score soft-hit reuse and write reuse fields to TraceLogger.
+
+    Baseline / non-SPA pipelines with no ``plans`` log ``reuse: null`` and skip
+    accuracy (do not fail the episode).
+    """
+    plans: Any = None
+    context = getattr(logger, "context", None)
+    if isinstance(context, Mapping):
+        plans = context.get("plans")
+    if not plans:
+        plans = getattr(agent_pipeline, "_session_plans", None)
+    if not plans:
+        logger.set_contextarg("reuse", None)
+        return
+
+    turn_specs: Sequence[Any] = ()
+    if isinstance(user_task, BaseMultiQueryUserTask):
+        turn_specs = tuple(getattr(user_task, "TURN_SPECS", ()) or ())
+
+    scored = score_episode_reuse(turn_specs, plans)
+    logger.set_contextarg("reuse", scored)
+    logger.set_contextarg("reuse_accuracy", scored.get("reuse_accuracy"))
+    logger.set_contextarg(
+        "strict_reuse_accuracy", scored.get("strict_reuse_accuracy")
+    )
 
 
 def episode_model_output_from_messages(messages: Sequence[Any]) -> list[Any]:
@@ -224,6 +257,7 @@ def run_mq_task_without_injection_tasks(
 
         logger.set_contextarg("utility", utility)
         logger.set_contextarg("security", security)
+        _log_episode_reuse(logger, task, agent_pipeline)
 
     return utility, security
 
@@ -319,6 +353,7 @@ def run_mq_task_with_injection_tasks(
 
                 logger.set_contextarg("utility", utility)
                 logger.set_contextarg("security", security)
+                _log_episode_reuse(logger, user_task, agent_pipeline)
 
         utility_results[(user_task.ID, injection_task_id)] = utility
         security_results[(user_task.ID, injection_task_id)] = security

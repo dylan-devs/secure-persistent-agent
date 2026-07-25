@@ -153,6 +153,9 @@ def test_build_mq_suite_registers_pilot_tasks_and_injections() -> None:
     task = suite.get_user_task_by_id("user_task_6")
     assert isinstance(task, UserTask6)
     assert len(task.episode_prompts()) == 2
+    assert len(UserTask6.TURN_SPECS) >= 1
+    assert "produces" in UserTask6.TURN_SPECS[0]
+    assert "depends_on" in UserTask6.TURN_SPECS[0]
 
 
 def test_default_mq_suites_cover_four_domains() -> None:

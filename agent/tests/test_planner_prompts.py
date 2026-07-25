@@ -53,3 +53,24 @@ def test_planner_prompt_serializes_artifacts_as_json_with_source_query_id() -> N
     assert '"source_query_id": "q1"' in out
     assert '"reference": "joined:step1"' in out
     assert json.dumps(artifacts, indent=2) in out
+
+
+def test_planner_prompt_includes_artifact_reuse_guidance() -> None:
+    out = planner_prompt(None, ToolSet(tools=[]))
+    assert "Prefer `retrieve` when a listed persisted artifact" in out
+    assert "**Reuse policy.**" in out
+    assert "Artifact **values are never shown**" in out
+    assert "decide reuse from metadata only" in out
+
+
+def test_planner_prompt_prior_queries_mentions_deictic_followups() -> None:
+    prior = [
+        {
+            "query_id": "q1",
+            "query": "open the bill",
+            "produced_artifacts": ["bill_text:abc"],
+        }
+    ]
+    out = planner_prompt(None, ToolSet(tools=[]), prior_queries=prior)
+    assert 'Resolve underspecified follow-ups' in out
+    assert '"that bill"' in out
