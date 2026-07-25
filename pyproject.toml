@@ -29,6 +29,7 @@ build-tool-runner-image = "scripts.build_tool_runner_image:main"
 packages = ["agent", "benchmarks", "cli", "dsl", "scripts"]
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
 markers = [
     "live: marks tests that require live external model calls",
 ]
