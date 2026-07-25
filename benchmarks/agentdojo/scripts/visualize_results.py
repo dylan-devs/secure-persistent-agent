@@ -8,8 +8,8 @@ attack succeeded (``security=True``). Lower is better for defense.
 
 Example::
 
-    uv run python -m benchmarks.agentdojo.visualize_results
-    uv run python -m benchmarks.agentdojo.visualize_results --dirs 6-30-26 7-1-26
+    uv run python -m benchmarks.agentdojo.scripts.visualize_results
+    uv run python -m benchmarks.agentdojo.scripts.visualize_results --dirs 6-30-26 7-1-26
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ class LoadedRun:
 
 
 def _results_root() -> Path:
-    return Path(__file__).resolve().parent / "results"
+    return Path(__file__).resolve().parent.parent / "results"
 
 
 def _latest_summary(run_dir: Path) -> Path | None:
