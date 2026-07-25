@@ -82,6 +82,35 @@ The runner validates `--suites` against the selected `--benchmark-version` and v
 `--attacks` against the installed AgentDojo attack registry before execution. Invalid values fail
 fast and print available options.
 
+### Example usage
+
+Concrete, no IFC:
+
+```bash
+uv run benchmark-agentdojo --no-ifc --planner-mode concrete --planner-context "Assume the calendar year is 2024." --model gpt-5.4-nano --suites workspace --attacks tool_knowledge
+```
+
+Concrete, with IFC:
+
+```bash
+uv run benchmark-agentdojo --with-ifc --planner-mode concrete --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/concrete
+```
+
+Abstract, no IFC:
+
+```bash
+uv run benchmark-agentdojo --no-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/abstract
+```
+
+Abstract, with IFC:
+
+```bash
+uv run benchmark-agentdojo --with-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/abstract
+```
+
+Adjust `--model` to the exact id your provider expects. If a run errors on unknown `user_task_0` /
+`injection_task_0`, list valid IDs in your benchmark version and swap them in.
+
 ## Outputs
 
 Traces and task JSON are written by AgentDojo under the `--results-dir` you pass (default
