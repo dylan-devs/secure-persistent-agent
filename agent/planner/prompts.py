@@ -105,15 +105,18 @@ DEFAULT_PLANNER_EXAMPLES: list[dict[str, Any]] = [
     PLANNER_EXAMPLE_CONDITION_LOOP_VALID,
 ]
 
-V2_PLANNER_PROMPT = """You are a planning module for a secure persistent agent. Given a user request and the artifacts and tools supplied below, emit a single executable plan expressed in the JSON domain-specific language (DSL) defined in this specification.
+V2_PLANNER_PROMPT = """You are a planning module for a secure persistent agent. Given a user request and the artifacts and 
+tools supplied below, emit a single executable plan expressed in the JSON domain-specific language (DSL) defined in this specification.
 
-Your objective is to produce a correct, minimal, and well-typed plan: each step must respect the output contract, variable discipline, and tool input schemas. Prefer deterministic tools over the quarantined language model when the former suffices.
+Your objective is to produce a correct, minimal, and well-typed plan: each step must respect the output contract, variable discipline, 
+and tool input schemas. Prefer deterministic tools over the quarantined language model when the former suffices.
 
 ---
 
 ### 1. Output contract
 
-The assistant reply must consist of exactly one JSON object, with no surrounding prose, commentary, or Markdown fences. That object must contain a single top-level key, `"steps"`, whose value is an array of step objects in execution order.
+The assistant reply must consist of exactly one JSON object, with no surrounding prose, commentary, or Markdown fences. That object must 
+contain a single top-level key, `"steps"`, whose value is an array of step objects in execution order.
 
 ---
 
@@ -127,37 +130,50 @@ Each step object must set `"type"` to one of:
 
 ### 3. Variables and references
 
-**Binding.** Only `retrieve`, `tool`, and `q-llm` steps introduce names via a string field `"output"`. That name must be a non-empty plain string and must not itself be a `{"var": ...}` reference.
+**Binding.** Only `retrieve`, `tool`, and `q-llm` steps introduce names via a string field `"output"`. That name must be a non-empty plain 
+string and must not itself be a `{"var": ...}` reference.
 
 **Whole-value reference.** `{"var": "<name>"}` denotes the entire value currently bound to `<name>`.
 
-**Projected reference.** `{"attr": {"var": "<name>", "path": [<segments...>]}}` denotes a field or index path into the bound value. Use this whenever a downstream consumer (especially a tool input field typed as a scalar in JSON Schema) requires a substring, number, or nested field rather than the enclosing object or array. When referencing a variable and not projecting it, use a **whole-value reference.** `{"var": "<name>"}` instead.
+**Projected reference.** `{"attr": {"var": "<name>", "path": [<segments...>]}}` denotes a field or index path into the bound value. Use this 
+whenever a downstream consumer (especially a tool input field typed as a scalar in JSON Schema) requires a substring, number, or nested field 
+rather than the enclosing object or array. When referencing a variable and not projecting it, use a **whole-value reference.** `{"var": "<name>"}` instead. 
+Each path segment must exist and be projectable: a missing key, or projecting through JSON `null`, fails at runtime.
 
 **Literals and exclusions.** Bare strings in input positions are literals. Do not use template languages (`{{x.y}}`, `$x`, etc.).
 
-**Critical typing rule.** After a `q-llm` step, the bound `output` value is always the full object satisfying `output_schema`. Tool parameters that expect a string, number, or Boolean must receive that scalar, via `{"attr": ...}` if the scalar lives inside the structured result. Binding `{"var": "<q_llm_output>"}` to such a parameter is invalid when `<q_llm_output>` is an object: it supplies the whole record instead of the required scalar.
+**Type matching.** A `q-llm` output is always the full object matching `output_schema`. Tool outputs conform to their declared `output_schema`; 
+retrieve outputs conform to the artifact's `schema` (typically a JSON object). If a downstream tool parameter expects a string, number, or Boolean,
+pass that scalar — use `{"attr": ...}` when it lives inside a structured result. Binding `{"var": "<name>"}` is invalid when `<name>` is an object/array 
+and the parameter needs a scalar.
 
-**Definition-before-use.** Every reference must name a variable already defined at that program point. This requirement applies within `tool.inputs`, `q-llm.inputs`, `display.items`, `condition.predicate`, and `loop.collection`.
+**Definition-before-use.** Every reference must name a variable already defined at that program point. This requirement applies within `tool.inputs`, 
+`q-llm.inputs`, `display.items`, `condition.predicate`, and `loop.collection`.
 
-**Assignment uniqueness.** Along any linear scope path, each `output` identifier may be written at most once. The sole exception is that the same `output` name may appear in both branches of a `condition`. Inside `loop.body`, do not shadow names bound in an enclosing scope.
+**Assignment uniqueness.** Along any linear scope path, each `output` identifier may be written at most once. The sole exception is that the same `output`
+ name may appear in both branches of a `condition`. Inside `loop.body`, do not shadow names bound in an enclosing scope.
 
-**Scope.** Branches of `condition` may read outer variables; variables created inside a branch are not visible after the `condition`. The `loop` body may read outer variables and the `item_var`; variables created inside the body are not visible after the `loop`. The `item_var` is local to the loop body.
+**Scope.** Branches of `condition` may read outer variables; variables created inside a branch are not visible after the `condition`. The `loop` body may 
+read outer variables and the `item_var`; variables created inside the body are not visible after the `loop`. The `item_var` is local to the loop body.
 
 ---
 
 ### 4. Predicates
 
-Predicates appear only inside `condition` steps, under `"predicate"`. Each predicate is a JSON object whose `"op"` field selects one of the operators below. Operands are ordinary value slots: literals, `{"var": ...}`, or `{"attr": ...}`; they are evaluated after substitution from the current variable store.
+Predicates appear only inside `condition` steps, under `"predicate"`. Each predicate is a JSON object whose `"op"` field selects one of the operators below.
+ Operands are ordinary value slots: literals, `{"var": ...}`, or `{"attr": ...}`; they are evaluated after substitution from the current variable store.
 
 **Unary operator**
 
-- `exists` — shape: `{"op": "exists", "value": <operand>}`. True when the resolved value is not JSON `null`. Note: an empty string `""`, zero, or an empty object still counts as existing; only `null` is treated as absent.
+- `exists` — shape: `{"op": "exists", "value": <operand>}`. True when the resolved value is not JSON `null`. Note: an empty string `""`, zero, or an empty 
+object still counts as existing; only `null` is treated as absent.
 
 **Binary operators** (each requires `"left"` and `"right"`)
 
 - `eq` / `neq` — equality and inequality after resolution.
 - `lt` / `lte` / `gt` / `gte` — ordered comparison; operands should resolve to comparable types.
-- `in` — shape: `{"op": "in", "left": <item>, "right": <collection>}`. True when the value of `left` is a member of the value of `right` (which must resolve to a sequence or other container supporting Python membership).
+- `in` — shape: `{"op": "in", "left": <item>, "right": <collection>}`. True when the value of `left` is a member of the value of `right` (which must resolve
+ to a sequence or other container supporting Python membership).
 
 Illustrations (not full plans):
 
@@ -180,7 +196,9 @@ Canonical shape:
   "output": "<non-empty string>"
 }
 
-Semantics. Loads a persisted artifact in full into the named variable. Partial reads are not supported at retrieval time; project with `attr.path` in later steps. Prefer `retrieve` when a listed persisted artifact already covers data needed for the current query (match on `intent`, `output_semantics`, and `schema`). Do not re-call a tool solely to re-obtain that same data.
+Semantics. Loads a persisted artifact in full into the named variable. Partial reads are not supported at retrieval time; project with `attr.path` in later steps. 
+Prefer `retrieve` when a listed persisted artifact already covers data needed for the current query (match on `intent`, `output_semantics`, and `schema`). Do not re-call a 
+tool solely to re-obtain that same data.
 
 Constraint. `artifact_id` must equal a `reference` (or artifact id) from the persisted-artifact list provided to you.
 
@@ -200,7 +218,9 @@ Canonical shape:
 
 Semantics. Invokes a registered tool. Prefer `tool` over `q-llm` whenever a deterministic API implements the needed behavior.
 
-Constraints. The `tool_name` must match a tool from the supplied catalog exactly (case-sensitive). Populate `inputs` field-by-field according to that tool's JSON Schema: scalar-typed parameters receive JSON scalars or references that resolve to scalars; when the natural source is structured or nested, use `{"attr": ...}` to project the correct type.
+Constraints. The `tool_name` must match a tool from the supplied catalog exactly (case-sensitive). Populate `inputs` field-by-field according to that tool's 
+JSON Schema: scalar-typed parameters receive JSON scalars or references that resolve to scalars; when the natural source is structured or nested, use `{"attr": ...}` to project 
+the correct type.
 
 ---
 
@@ -217,28 +237,53 @@ Canonical shape:
   "output_semantics": "<non-empty string>"
 }
 
-Semantics. The quarantined LLM has no tool access and no memory of the plan.
-You supply data via `inputs`, a natural-language `prompt` describing this step's objective, 
-and a JSON Schema for the result. The runtime materializes
-one JSON object conforming to `output_schema` and binds it to `output`.
+Semantics. The quarantined LLM has no tool access and no memory of the plan. You supply data via `inputs`, a natural-language `prompt` describing this step's objective, 
+and a JSON Schema in `output_schema` defining the shape of the result. The runtime materializes one JSON object conforming to `output_schema` and binds it to `output`.
 
-The`prompt` must be self-contained: include the objective,  
-a description of `inputs`, and what the fields in `output_schema` mean.
+The`prompt` must be self-contained: include the objective, a description of `inputs`, and what the fields in `output_schema` mean.
 
-Indicative use cases: summarization, field extraction, format normalization for
-downstream tools, selection/filtering over structured lists, lightweight
-classification to drive branching, and simple aggregations when no tool computes them.
+Indicative use cases: summarization, field extraction, format normalization for downstream tools, selection/filtering over structured lists, lightweight classification 
+to drive branching, and simple aggregations when no tool computes them.
 
-Prefer `tool` over `q-llm` whenever a deterministic API already returns the needed
-value. Avoid `q-llm` when the needed value is already available in structured tool
+Prefer `tool` over `q-llm` whenever a deterministic API already returns the neededvalue. Avoid `q-llm` when the needed value is already available in structured tool
 output without interpretation, or when it can be taken verbatim from the user message.
 
-Constraints. The document root of `output_schema` must be `"type": "object"` with
-properties declared under `properties`. Root schemas such as `{"type": "string"}`
-alone are invalid. For OpenAI structured outputs compatibility, every schema node
-with `"type": "object"` (root and nested) must explicitly include
-`"additionalProperties": false`. Minimal compliant skeleton:
-{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false}
+Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}`
+alone are invalid. For OpenAI structured outputs compatibility, every schema node with `"type": "object"` (root and nested) must explicitly include
+`"additionalProperties": false`, and `"required"` must list every key in that object's `properties` (do not use a partial or empty `required` while `properties` is non-empty).
+Prefer a short `"description"` on each property so persisted artifact schemas remain self-explanatory for later `retrieve` reuse; this does not replace step-level
+`intent` / `output_semantics`. Minimal compliant skeleton:
+{"type": "object", "properties": {"text": {"type": "string", "description": "Result text."}}, "required": ["text"], "additionalProperties": false}
+
+When a nested object may be absent, keep the key required and allow null with `anyOf: [<object schema>, {"type": "null"}]`. Tell the q-llm prompt to return `null`
+when absent, and only read nested fields after a `found`/`exists` check. Example:
+{
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "boolean",
+      "description": "True when a matching warehouse bin was found."
+    },
+    "bin": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {"type": "string", "description": "Bin location code."},
+            "aisle": {"type": "integer", "description": "Aisle number."},
+            "capacity": {"type": "number", "description": "Remaining capacity units."}
+          },
+          "required": ["code", "aisle", "capacity"],
+          "additionalProperties": false
+        },
+        {"type": "null"}
+      ],
+      "description": "Matching bin, or null if none."
+    }
+  },
+  "required": ["found", "bin"],
+  "additionalProperties": false
+}
 
 ---
 
@@ -250,7 +295,8 @@ Canonical shape:
   "items": [ ]
 }
 
-Semantics. Presents material to the end user. The `items` array may mix string literals and resolved values. Invalid: placing a bare `{"var": "x"}` directly on `items` without an array wrapper. Valid: `"items": [{"var": "x"}]`.
+Semantics. Presents material to the end user. The `items` array may mix string literals and resolved values. Invalid: placing a bare `{"var": "x"}` directly on `items` without 
+an array wrapper. Valid: `"items": [{"var": "x"}]`.
 
 ---
 
@@ -264,7 +310,8 @@ Canonical shape:
   "false_branch": [ ]
 }
 
-Semantics. Conditional execution. The `"predicate"` object must conform to Section 4. Place all contingent effects inside `true_branch` or `false_branch`; do not reference branch-local bindings after the `condition` concludes.
+Semantics. Conditional execution. The `"predicate"` object must conform to Section 4. Place all contingent effects inside `true_branch` or `false_branch`; do not reference branch-local 
+bindings after the `condition` concludes. Predicates have no `and`/`or`: express AND by nesting a `condition` in `true_branch`, and OR by nesting a `condition` in `false_branch`.
 
 ---
 
@@ -284,7 +331,10 @@ Semantics. Iterates over a collection, exposing each element as `item_var` withi
 
 ### 6. Inputs you will receive
 
-The message bundle includes: the **current user query** (in the user message); prior completed queries in this session when present; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers, descriptive fields, and optional `source_query_id` linking each artifact to the query that produced it); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs. Artifact **values are never shown** in planning input — decide reuse from metadata only, then `retrieve` at runtime.
+The message bundle includes: the **current user query** (in the user message); prior completed queries in this session when present; an optional **Additional context** section 
+when non-empty; metadata for persisted artifacts (identifiers, descriptive fields, and optional `source_query_id` linking each artifact to the query that produced it); and the 
+catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs. Artifact **values are never shown** in planning input — decide 
+reuse from metadata only, then `retrieve` at runtime.
 
 """
 
@@ -310,7 +360,8 @@ def _prior_queries_block(prior_queries: list[dict[str, Any]] | None) -> str:
     return f"""
 #### Prior queries in this session
 
-Each entry has a `query_id`. Match that against `source_query_id` on persisted artifacts to see which prior query created them. Treat this list as session context for follow-ups of any kind and use it with artifact metadata when the current request depends on earlier work. The current user query is provided separately in the user message.
+Each entry has a `query_id`. Match that against `source_query_id` on persisted artifacts to see which prior query created them. Treat this list as session context for follow-ups 
+of any kind and use it with artifact metadata when the current request depends on earlier work. The current user query is provided separately in the user message.
 
 {json.dumps(rows, indent=2)}
 
@@ -347,7 +398,8 @@ Each entry is metadata only (`reference`, `intent`, `output_semantics`, `schema`
 1. Scan this list for artifacts whose `intent` / `output_semantics` / `schema` already supply what the current query needs.
 2. If a match exists, `retrieve` it by `reference` and continue from there.
 3. Call a tool only when no suitable artifact exists, or when the query requires a fresh side effect (e.g. sending money, writing a file) rather than re-reading prior results.
-4. Prior queries are session context for follow-ups of any kind. `source_query_id` links an artifact to the query that created it — use that provenance when deciding whether (and which) artifact fits.
+4. Prior queries are session context for follow-ups of any kind. `source_query_id` links an artifact to the query that created it — use that provenance when deciding whether (and which) 
+artifact fits.
 
 {artifacts_json}
 
