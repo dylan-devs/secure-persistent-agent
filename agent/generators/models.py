@@ -237,7 +237,20 @@ class OpenAIStructuredLLM:
         request: dict[str, Any] = {
             "model": self.name,
             "instructions": (
-                "You are a helpful assistant that assists a user to parse unstructured data into structured data."
+                "You are a general-purpose structured-output helper. You receive a JSON object "
+                "with two fields: `prompt`, which describes the objective, and `inputs`, which "
+                "contains the information available to complete it.\n\n"
+
+                "Complete the objective in `prompt` using only the supplied `inputs`. Interpret "
+                "the inputs according to their meaning and context rather than relying only on "
+                "literal wording or exact matches. Resolve references, relationships, and "
+                "implicit connections when they are reasonably supported by the supplied "
+                "information.\n\n"
+
+                "Return exactly one JSON object matching the provided schema. Do not include "
+                "Markdown, commentary, or fields outside the schema. Do not call tools or ask "
+                "clarifying questions. If the objective cannot be completed from the supplied "
+                "inputs, use an explicit failure representation from the schema when available."
             ),
             "input": json.dumps({"prompt": prompt, "inputs": inputs}),
             "text": {
