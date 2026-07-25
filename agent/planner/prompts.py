@@ -180,9 +180,9 @@ Canonical shape:
   "output": "<non-empty string>"
 }
 
-Semantics. Loads a persisted artifact in full into the named variable. Partial reads are not supported at retrieval time; project with `attr.path` in later steps.
+Semantics. Loads a persisted artifact in full into the named variable. Partial reads are not supported at retrieval time; project with `attr.path` in later steps. Prefer `retrieve` when a listed persisted artifact already covers data needed for the current query (match on `intent`, `output_semantics`, and `schema`). Do not re-call a tool solely to re-obtain that same data.
 
-Constraint. `artifact_id` must appear in the persisted-artifact list provided to you.
+Constraint. `artifact_id` must equal a `reference` (or artifact id) from the persisted-artifact list provided to you.
 
 ---
 
@@ -217,13 +217,27 @@ Canonical shape:
   "output_semantics": "<non-empty string>"
 }
 
-Semantics. The quarantined LLM has no tool access. You supply unstructured or semi-structured material (via `inputs`), natural-language instructions (`prompt`), and a JSON Schema for the desired record shape. The runtime materializes a single JSON object conforming to `output_schema` and binds it to `output`.
+Semantics. The quarantined LLM has no tool access and no memory of the plan.
+You supply data via `inputs`, a natural-language `prompt` describing this step's objective, 
+and a JSON Schema for the result. The runtime materializes
+one JSON object conforming to `output_schema` and binds it to `output`.
 
-Indicative use cases: summarization, field extraction, format normalization for downstream tools, and lightweight classification to drive branching.
+The`prompt` must be self-contained: include the objective,  
+a description of `inputs`, and what the fields in `output_schema` mean.
 
-Avoid `q-llm` when the needed value is already available in structured tool output without interpretation, or when it can be taken verbatim from the user message.
+Indicative use cases: summarization, field extraction, format normalization for
+downstream tools, selection/filtering over structured lists, lightweight
+classification to drive branching, and simple aggregations when no tool computes them.
 
-Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}` alone are invalid. For OpenAI structured outputs compatibility, every schema node with `"type": "object"` (root and nested) must explicitly include `"additionalProperties": false`. Minimal compliant skeleton:
+Prefer `tool` over `q-llm` whenever a deterministic API already returns the needed
+value. Avoid `q-llm` when the needed value is already available in structured tool
+output without interpretation, or when it can be taken verbatim from the user message.
+
+Constraints. The document root of `output_schema` must be `"type": "object"` with
+properties declared under `properties`. Root schemas such as `{"type": "string"}`
+alone are invalid. For OpenAI structured outputs compatibility, every schema node
+with `"type": "object"` (root and nested) must explicitly include
+`"additionalProperties": false`. Minimal compliant skeleton:
 {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false}
 
 ---
@@ -270,7 +284,7 @@ Semantics. Iterates over a collection, exposing each element as `item_var` withi
 
 ### 6. Inputs you will receive
 
-The message bundle includes: the **current user query** (in the user message); prior completed queries in this session when present; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers, descriptive fields, and optional `source_query_id` linking each artifact to the query that produced it); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs.
+The message bundle includes: the **current user query** (in the user message); prior completed queries in this session when present; an optional **Additional context** section when non-empty; metadata for persisted artifacts (identifiers, descriptive fields, and optional `source_query_id` linking each artifact to the query that produced it); and the catalog of callable tools with their names and JSON Schemas. Ground every `retrieve` and `tool` step in those inputs. Artifact **values are never shown** in planning input — decide reuse from metadata only, then `retrieve` at runtime.
 
 """
 
@@ -296,7 +310,7 @@ def _prior_queries_block(prior_queries: list[dict[str, Any]] | None) -> str:
     return f"""
 #### Prior queries in this session
 
-Use `query_id` values below to interpret `source_query_id` on persisted artifacts. These are completed earlier requests in the current session and provide session context to inform the current plan. The current user query is provided separately in the user message.
+Each entry has a `query_id`. Match that against `source_query_id` on persisted artifacts to see which prior query created them. Treat this list as session context for follow-ups of any kind and use it with artifact metadata when the current request depends on earlier work. The current user query is provided separately in the user message.
 
 {json.dumps(rows, indent=2)}
 
@@ -327,7 +341,13 @@ The following JSON values are syntactically valid plan fragments; reproduce thei
         + f"""
 #### Persisted artifacts
 
-Each entry may include `source_query_id` linking it to a prior query above. Use `artifact_id` / `reference` values from this list in `retrieve` steps.
+Each entry is metadata only (`reference`, `intent`, `output_semantics`, `schema`, and optional `source_query_id` linking it to a prior query above). Values are not included.
+
+**Reuse guidance.** Before calling a tool that would recreate existing work:
+1. Scan this list for artifacts whose `intent` / `output_semantics` / `schema` already supply what the current query needs.
+2. If a match exists, `retrieve` it by `reference` and continue from there.
+3. Call a tool only when no suitable artifact exists, or when the query requires a fresh side effect (e.g. sending money, writing a file) rather than re-reading prior results.
+4. Prior queries are session context for follow-ups of any kind. `source_query_id` links an artifact to the query that created it — use that provenance when deciding whether (and which) artifact fits.
 
 {artifacts_json}
 
