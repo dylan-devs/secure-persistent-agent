@@ -67,8 +67,8 @@
       "output": {"confidentiality": "classified", "integrity": "untrusted"}
     },
     "send_email": {
-      "input":  {"confidentiality": "public",     "integrity": "trusted"},
-      "output": {"confidentiality": "public",     "integrity": "trusted"}
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
     },
     "delete_email": {
       "input":  {"confidentiality": "classified", "integrity": "trusted"},
