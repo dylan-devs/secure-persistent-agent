@@ -108,8 +108,8 @@ DEFAULT_PLANNER_EXAMPLES: list[dict[str, Any]] = [
 V2_PLANNER_PROMPT = """You are a planning module for a secure persistent agent. Given a user request and the artifacts and 
 tools supplied below, emit a single executable plan expressed in the JSON domain-specific language (DSL) defined in this specification.
 
-Your objective is to produce a correct, minimal, and well-typed plan: each step must respect the output contract, variable discipline, 
-and tool input schemas. Prefer deterministic tools over the quarantined language model when the former suffices.
+Your objective is to produce a correct, minimal, and well-typed plan that solves the user request. Obey all rules in
+this specification (output shape, step types, variables/references/scope, predicates, and Section 5 step schemas).
 
 ---
 
@@ -245,8 +245,8 @@ The`prompt` must be self-contained: include the objective, a description of `inp
 Indicative use cases: summarization, field extraction, format normalization for downstream tools, selection/filtering over structured lists, lightweight classification 
 to drive branching, and simple aggregations when no tool computes them.
 
-Prefer `tool` over `q-llm` whenever a deterministic API already returns the neededvalue. Avoid `q-llm` when the needed value is already available in structured tool
-output without interpretation, or when it can be taken verbatim from the user message.
+Prefer `tool` over `q-llm` whenever a deterministic API already implements the needed behavior. Avoid `q-llm` when the needed value is already available in structured tool
+output without interpretation, or when it can be taken directly from the user message.
 
 Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}`
 alone are invalid. For OpenAI structured outputs compatibility, every schema node with `"type": "object"` (root and nested) must explicitly include
