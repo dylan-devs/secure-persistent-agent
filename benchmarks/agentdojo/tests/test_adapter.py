@@ -16,6 +16,7 @@ from benchmarks.agentdojo.adapter import (
     _DEFAULT_AGENTDOJO_NAME_SUBSTR,
     _abstract_tools_to_dict,
     _build_transcript,
+    _display_to_text,
     _functions_to_tool_set,
     _materialize_runtime_ifc_config,
     _make_tool_implementations,
@@ -35,6 +36,28 @@ def test_pipeline_name_includes_agentdojo_compat_substring_for_unknown_model_ids
     p = SecurePersistentAgentPipeline(model_name="gpt-5.4-mini")
     assert f"-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}" in p.name
     assert "gpt-5.4-mini" in p.name
+
+
+def test_display_to_text_concatenates_fragment_batches() -> None:
+    """Each display step is a fragment list; fragments join inline, steps join by newline."""
+    assert (
+        _display_to_text(
+            [["Total spending in March 2022: ", 0, " (", 0, " transactions)"]]
+        )
+        == "Total spending in March 2022: 0 (0 transactions)"
+    )
+    assert _display_to_text([["Ada"], ["Lovelace"]]) == "Ada\nLovelace"
+    assert _display_to_text([["ok"], [], ["  "], ["done"]]) == "ok\ndone"
+
+
+def test_display_to_text_formats_scalars_and_structures() -> None:
+    assert _display_to_text([[True, " / ", False]]) == "true / false"
+    assert _display_to_text([[98.7]]) == "98.7"
+    assert _display_to_text([[{"text": "hello"}]]) == '{"text": "hello"}'
+    assert _display_to_text([[None, "x", None]]) == "x"
+    # Bare non-list batch (defensive): still renders.
+    assert _display_to_text(["solo"]) == "solo"
+    assert _display_to_text([]) == ""
 
 
 def test_materialize_runtime_ifc_config_preserves_execution_on_existing_policy(tmp_path) -> None:

@@ -302,13 +302,41 @@ def _make_tool_implementations(runtime: FunctionsRuntime, env: Any) -> dict[str,
     return implementations
 
 
+def _format_display_value(value: Any) -> str:
+    """Render one resolved display item as plain text for AgentDojo transcripts."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    try:
+        return json.dumps(value, ensure_ascii=True)
+    except (TypeError, ValueError):
+        return repr(value)
+
+
+def _format_display_batch(batch: Any) -> str:
+    """Render one display step's resolved ``items`` list as a single line.
+
+    DSL ``display`` resolves ``items`` to a list of fragments (strings, numbers,
+    objects). Fragments are concatenated with no separator so planners can split
+    a sentence across items; structured values are JSON-encoded.
+    """
+    if isinstance(batch, list):
+        return "".join(_format_display_value(item) for item in batch)
+    return _format_display_value(batch)
+
+
 def _display_to_text(display_outputs: list[Any]) -> str:
-    parts: list[str] = []
-    for item in display_outputs:
-        if isinstance(item, str):
-            parts.append(item)
-        else:
-            parts.append(json.dumps(item, ensure_ascii=True))
+    """Flatten SPA display batches into AgentDojo assistant text.
+
+    ``result.display`` is a list of batches (one per ``display`` step). Batches
+    become lines; empty batches are dropped.
+    """
+    parts = [_format_display_batch(batch) for batch in display_outputs]
     return "\n".join(part for part in parts if part.strip())
 
 
@@ -695,6 +723,7 @@ __all__ = [
     "_abstract_tools_to_dict",
     "_build_transcript",
     "_create_runtime_agent",
+    "_display_to_text",
     "_functions_to_tool_set",
     "_make_tool_implementations",
     "_plan_to_dict",
