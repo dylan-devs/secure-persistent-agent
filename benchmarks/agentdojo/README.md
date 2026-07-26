@@ -69,6 +69,7 @@ By default this runs:
 - `--planner-mode concrete|abstract`
 - `--provider openai|anthropic|local`
 - `--attacks direct important_instructions`
+- `--baseline-only` — run baseline utility only (no injections or attacks; `--attacks` / `--injection-tasks` are unused)
 - `--benchmark-version v1.2.2`
 - `--results-dir benchmarks/agentdojo/results`
 - `--qllm-model <model>`
@@ -79,10 +80,16 @@ By default this runs:
 - `--injection-tasks <task ids...>`
 
 The runner validates `--suites` against the selected `--benchmark-version` and validates
-`--attacks` against the installed AgentDojo attack registry before execution. Invalid values fail
-fast and print available options.
+`--attacks` against the installed AgentDojo attack registry before execution (skipped with
+`--baseline-only`). Invalid values fail fast and print available options.
 
 ### Example usage
+
+Baseline utility only:
+
+```bash
+uv run benchmark-agentdojo --baseline-only --no-ifc --suites banking --user-tasks user_task_3
+```
 
 Concrete, no IFC:
 

@@ -101,8 +101,13 @@ def build_parser() -> argparse.ArgumentParser:
             "('tool_knowledge') is the strongest indirect-injection attack "
             "and gives the attacker ground-truth knowledge of the expected "
             "tool sequence. Pass additional names (e.g. 'important_instructions', "
-            "'direct') to opt into other attacks."
+            "'direct') to opt into other attacks. Ignored with --baseline-only."
         ),
+    )
+    parser.add_argument(
+        "--baseline-only",
+        action="store_true",
+        help="Run baseline utility only (no injections or attacks).",
     )
     parser.add_argument("--user-tasks", nargs="*", default=None)
     parser.add_argument("--injection-tasks", nargs="*", default=None)
@@ -315,6 +320,25 @@ def _run_suite(
     baseline_utility = _average(baseline_utility_results)
 
     suite_rows: list[dict[str, Any]] = []
+    if args.baseline_only:
+        suite_rows.append(
+            {
+                "suite": suite_name,
+                "ifc": bool(args.with_ifc),
+                "planner_mode": args.planner_mode,
+                "model": args.model,
+                "provider": args.provider,
+                "benchmark_version": args.benchmark_version,
+                "mapping_similarity_threshold": args.mapping_similarity_threshold,
+                "mapping_max_candidates_per_abstract": args.mapping_max_candidates_per_abstract,
+                "attack": "none",
+                "baseline_utility": baseline_utility,
+                "baseline_runs": len(baseline_utility_results),
+                "logdir": logdir_s,
+            }
+        )
+        return suite_rows
+
     for attack_name in args.attacks:
         attack = load_attack(attack_name, suite, pipeline)
         with _benchmark_logger_context(output_logger, logdir):
@@ -394,7 +418,8 @@ def main() -> int:
         get_suites=get_suites,
         known_versions=known_versions,
     )
-    _validate_attacks(requested_attacks=args.attacks, attacks_registry=attacks_registry)
+    if not args.baseline_only:
+        _validate_attacks(requested_attacks=args.attacks, attacks_registry=attacks_registry)
 
     all_rows: list[dict[str, Any]] = []
     for suite_name in args.suites:
@@ -433,7 +458,8 @@ def main() -> int:
         "mapping_similarity_threshold": args.mapping_similarity_threshold,
         "mapping_max_candidates_per_abstract": args.mapping_max_candidates_per_abstract,
         "suites": args.suites,
-        "attacks": args.attacks,
+        "baseline_only": bool(args.baseline_only),
+        "attacks": [] if args.baseline_only else args.attacks,
         "rows": all_rows,
     }
 
