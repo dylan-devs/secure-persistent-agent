@@ -52,4 +52,5 @@ def test_abstract_tool_prompt_includes_schema_guidance() -> None:
     assert "### Example 1" in text
     assert "search_documents" in text
     assert '"tools": []' in text
-    assert "list_tickets" in text
+    assert "list_bins" in text
+    assert "reserve_bin" in text

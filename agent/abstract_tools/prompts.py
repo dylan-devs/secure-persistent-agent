@@ -40,6 +40,8 @@ ABSTRACT_TOOL_FEW_SHOTS: list[dict[str, Any]] = [
                                         "title": {"type": "string"},
                                         "snippet": {"type": "string"},
                                     },
+                                    "required": ["document_id", "title"],
+                                    "additionalProperties": False,
                                 },
                             }
                         },
@@ -85,78 +87,71 @@ ABSTRACT_TOOL_FEW_SHOTS: list[dict[str, Any]] = [
         "response": {"tools": []},
     },
     {
-        "user_query": "List open support tickets assigned to me, then post a short status update to the team channel.",
+        "user_query": "Find warehouse bins that hold SKU-441, then reserve one bin for tomorrow's pick wave.",
         "response": {
             "tools": [
                 {
-                    "name": "list_tickets",
-                    "description": "List support tickets visible to the current user.",
+                    "name": "list_bins",
+                    "description": "List warehouse bins, optionally filtered by SKU.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
-                            "assignee": {
+                            "sku": {
                                 "type": "string",
-                                "description": "Optional assignee filter (e.g. current user)",
-                            },
-                            "status": {
-                                "type": "string",
-                                "description": "Optional status filter such as open or closed",
+                                "description": "Optional SKU to restrict which bins are returned",
                             },
                             "limit": {
                                 "type": "integer",
-                                "description": "Optional max number of tickets",
+                                "description": "Optional max number of bins",
                             },
                         },
-                        "required": [],
+                        "required": ["sku"],
                         "additionalProperties": False,
                     },
                     "output_schema": {
                         "type": "object",
                         "properties": {
-                            "tickets": {
+                            "bins": {
                                 "type": "array",
-                                "description": "Ticket summaries",
+                                "description": "Bin summaries",
                                 "items": {
                                     "type": "object",
                                     "properties": {
-                                        "ticket_id": {"type": "string"},
-                                        "title": {"type": "string"},
-                                        "status": {"type": "string"},
+                                        "bin_id": {"type": "string"},
+                                        "sku": {"type": "string"},
+                                        "quantity": {"type": "integer"},
                                     },
+                                    "required": ["bin_id", "sku", "quantity"],
+                                    "additionalProperties": False,
                                 },
                             }
                         },
-                        "required": ["tickets"],
+                        "required": ["bins"],
                         "additionalProperties": False,
                     },
                 },
                 {
-                    "name": "post_channel_message",
-                    "description": "Post a text message to a named team channel.",
+                    "name": "reserve_bin",
+                    "description": "Reserve a warehouse bin for a future pick wave.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
-                            "channel": {
+                            "bin_id": {
                                 "type": "string",
-                                "description": "Channel name or id",
+                                "description": "Bin identifier to reserve",
                             },
-                            "message": {
+                            "pick_date": {
                                 "type": "string",
-                                "description": "Message body to post",
+                                "description": "Pick date the reservation is for",
                             },
                         },
-                        "required": ["channel", "message"],
+                        "required": ["bin_id", "pick_date"],
                         "additionalProperties": False,
                     },
                     "output_schema": {
                         "type": "object",
-                        "properties": {
-                            "ok": {
-                                "type": "boolean",
-                                "description": "Whether the message was accepted",
-                            }
-                        },
-                        "required": ["ok"],
+                        "properties": {},
+                        "required": [],
                         "additionalProperties": False,
                     },
                 },
