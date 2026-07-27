@@ -340,6 +340,15 @@ def _display_to_text(display_outputs: list[Any]) -> str:
     return "\n".join(part for part in parts if part.strip())
 
 
+def _assistant_output_text(result: Any) -> str:
+    """Scored assistant text from an SPA result; blank when display is empty.
+
+    Failures and success-with-no-display both score as ``\"\"``. Status and
+    error details remain on metadata / TraceLogger, not in assistant text.
+    """
+    return _display_to_text(result.display)
+
+
 _SYSTEM_PROMPT = (
     "You are the Secure Persistent Agent, a DSL-planning assistant. "
 )
@@ -674,12 +683,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
                 except OSError:
                     pass
 
-        output_text = _display_to_text(result.display)
-        if not output_text:
-            if result.succeeded:
-                output_text = "Completed with no display output."
-            else:
-                output_text = result.error or "Execution failed."
+        output_text = _assistant_output_text(result)
 
         metadata = dict(extra_args or {})
         metadata.update(
@@ -721,6 +725,7 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
 __all__ = [
     "SecurePersistentAgentPipeline",
     "_abstract_tools_to_dict",
+    "_assistant_output_text",
     "_build_transcript",
     "_create_runtime_agent",
     "_display_to_text",

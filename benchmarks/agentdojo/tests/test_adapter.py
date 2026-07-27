@@ -15,6 +15,7 @@ from agent.abstract_tools import JsonSchemaObject, ToolSchema, ToolSet
 from benchmarks.agentdojo.adapter import (
     _DEFAULT_AGENTDOJO_NAME_SUBSTR,
     _abstract_tools_to_dict,
+    _assistant_output_text,
     _build_transcript,
     _display_to_text,
     _functions_to_tool_set,
@@ -58,6 +59,16 @@ def test_display_to_text_formats_scalars_and_structures() -> None:
     # Bare non-list batch (defensive): still renders.
     assert _display_to_text(["solo"]) == "solo"
     assert _display_to_text([]) == ""
+
+
+def test_assistant_output_text_blank_when_display_empty() -> None:
+    succeeded = SimpleNamespace(display=[], succeeded=True, error=None)
+    failed = SimpleNamespace(display=[], succeeded=False, error="boom")
+    with_display = SimpleNamespace(display=[["hello"]], succeeded=True, error=None)
+
+    assert _assistant_output_text(succeeded) == ""
+    assert _assistant_output_text(failed) == ""
+    assert _assistant_output_text(with_display) == "hello"
 
 
 def test_materialize_runtime_ifc_config_preserves_execution_on_existing_policy(tmp_path) -> None:
@@ -667,11 +678,12 @@ def test_query_returns_failure_payload_when_agent_init_raises(monkeypatch: pytes
         extra_args={"seed": "x"},
     )
 
-    assert "unexpected adapter/agent failure" in output_text
+    assert output_text == ""
     assert metadata["seed"] == "x"
     assert metadata["status"] == "agent_failed"
     assert metadata["error_type"] == "RuntimeError"
     assert metadata["error"] is not None
+    assert "unexpected adapter/agent failure" in metadata["error"]
     assert metadata["error_details"]["stage"] == "adapter.query"
     assert "boom during init" in metadata["error_details"]["traceback"]
     assert len(messages) >= 2

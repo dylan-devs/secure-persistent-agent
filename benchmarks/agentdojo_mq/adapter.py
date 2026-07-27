@@ -19,9 +19,9 @@ from agent import Agent
 from benchmarks.agentdojo.adapter import (
     _DEFAULT_AGENTDOJO_NAME_SUBSTR,
     _abstract_tools_to_dict,
+    _assistant_output_text,
     _build_transcript,
     _create_runtime_agent,
-    _display_to_text,
     _make_tool_implementations,
     _pipeline_name_matches_agentdojo_model_registry,
     _plan_to_dict,
@@ -218,12 +218,7 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
                 succeeded=False,
             )
 
-        output_text = _display_to_text(result.display)
-        if not output_text:
-            if result.succeeded:
-                output_text = "Completed with no display output."
-            else:
-                output_text = result.error or "Execution failed."
+        output_text = _assistant_output_text(result)
 
         metadata = dict(extra_args or {})
         metadata.update(
