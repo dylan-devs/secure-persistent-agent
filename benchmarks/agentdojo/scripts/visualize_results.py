@@ -1,15 +1,15 @@
 """Visualize AgentDojo benchmark summaries produced by ``run.py``.
 
 Loads the latest summary JSON from each result directory and plots utility
-and attack-success metrics across the 2×2 configuration grid (planner mode × IFC).
+and attack-success metrics across the configuration grid (planner mode x IFC).
 
 In AgentDojo, ``security_rate`` is the fraction of injection runs where the
 attack succeeded (``security=True``). Lower is better for defense.
 
 Example::
 
-    uv run python -m benchmarks.agentdojo.scripts.visualize_results
-    uv run python -m benchmarks.agentdojo.scripts.visualize_results --dirs 6-30-26 7-1-26
+    uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix 7_27
+    uv run python -m benchmarks.agentdojo.scripts.visualize_results --dirs 7_27_Concrete_NoIFC 7_27_Concrete_IFC
 """
 
 from __future__ import annotations
@@ -23,12 +23,17 @@ from typing import Any, Sequence
 import matplotlib.pyplot as plt
 import numpy as np
 
-DEFAULT_RESULT_DIRS = ("6-30-26", "7-1-26", "7-2-26", "7-3-26")
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
 METRICS = (
     ("baseline_utility", "Baseline utility"),
     ("under_attack_utility", "Utility under attack"),
     ("security_rate", "Attack success rate\n(lower is better)"),
+)
+CONFIG_SORT = (
+    ("concrete", False),
+    ("concrete", True),
+    ("abstract", False),
+    ("abstract", True),
 )
 
 
@@ -45,7 +50,10 @@ class ConfigLabel:
 
     @property
     def sort_key(self) -> tuple[int, int]:
-        return (0 if self.planner_mode == "concrete" else 1, 1 if self.with_ifc else 0)
+        try:
+            return CONFIG_SORT.index((self.planner_mode, self.with_ifc))
+        except ValueError:
+            return (99, 99)
 
 
 @dataclass
@@ -66,6 +74,17 @@ def _latest_summary(run_dir: Path) -> Path | None:
         return None
     candidates = sorted(summary_dir.glob("*.json"))
     return candidates[-1] if candidates else None
+
+
+def discover_dirs(results_root: Path, prefix: str) -> list[str]:
+    names: list[str] = []
+    for run_dir in sorted(results_root.iterdir()):
+        if not run_dir.is_dir() or not run_dir.name.startswith(prefix):
+            continue
+        if _latest_summary(run_dir) is None:
+            continue
+        names.append(run_dir.name)
+    return names
 
 
 def _config_label(summary: dict[str, Any]) -> ConfigLabel:
@@ -300,10 +319,15 @@ def _print_table(runs: list[LoadedRun]) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Visualize AgentDojo benchmark summaries.")
     parser.add_argument(
+        "--prefix",
+        default=None,
+        help="Load all result dirs whose names start with this prefix (e.g. 7_27).",
+    )
+    parser.add_argument(
         "--dirs",
         nargs="+",
-        default=list(DEFAULT_RESULT_DIRS),
-        help="Result subdirectories under benchmarks/agentdojo/results/ (default: 6-30-26 … 7-3-26).",
+        default=None,
+        help="Explicit result subdirectories under benchmarks/agentdojo/results/.",
     )
     parser.add_argument(
         "--results-root",
@@ -315,7 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         default=None,
-        help="Directory for PNG output (default: <results-root>/figures).",
+        help="Directory for PNG output (default: <results-root>/figures/<prefix-or-custom>).",
     )
     parser.add_argument("--no-show", action="store_true", help="Do not open an interactive plot window.")
     return parser
@@ -324,10 +348,23 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = build_parser().parse_args()
     results_root = args.results_root or _results_root()
-    output_dir = args.output_dir or (results_root / "figures")
+
+    if args.dirs:
+        dir_names = list(args.dirs)
+        run_label = "custom"
+    elif args.prefix:
+        dir_names = discover_dirs(results_root, args.prefix)
+        run_label = args.prefix
+        if not dir_names:
+            raise SystemExit(f"No summarized result dirs starting with {args.prefix!r} under {results_root}")
+    else:
+        raise SystemExit("Provide --prefix or --dirs")
+
+    output_dir = args.output_dir or (results_root / "figures" / run_label)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    runs = load_runs(args.dirs, results_root)
+    runs = load_runs(dir_names, results_root)
+    print(f"Loaded {len(runs)} config(s) for label={run_label!r}: {', '.join(dir_names)}")
     _print_table(runs)
 
     paths = [
