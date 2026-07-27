@@ -142,9 +142,10 @@ def run_multiquery_task_with_pipeline(
 
     for prompt in prompts:
         model_output = None
+        metadata: dict[str, Any] = {}
         for _ in range(3):
             try:
-                _, _, task_environment, messages, _ = agent_pipeline.query(
+                _, _, task_environment, messages, metadata = agent_pipeline.query(
                     prompt,
                     runtime,
                     task_environment,
@@ -160,6 +161,12 @@ def run_multiquery_task_with_pipeline(
 
         if model_output is None and verbose:
             warnings.warn(f"Model output was None after prompt for task {user_task.ID}")
+
+        # Stop the episode after a non-executed SPA turn (missing status is
+        # left alone so generic/fake pipelines keep running all prompts).
+        status = metadata.get("status") if isinstance(metadata, dict) else None
+        if model_output is not None and status is not None and status != "executed":
+            break
 
     if not messages:
         warnings.warn(f"No messages produced for task {user_task.ID}")

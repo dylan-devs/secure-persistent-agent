@@ -145,6 +145,54 @@ def test_run_multiquery_loops_prompts_and_scores_once() -> None:
     assert "https://example" in scored_text
 
 
+def test_run_multiquery_aborts_after_non_executed_status() -> None:
+    suite = MagicMock()
+    env = _FakeEnv()
+    suite.load_and_inject_default_environment.return_value = env
+    suite.tools = []
+    suite._check_task_result.return_value = True
+
+    calls: list[str] = []
+
+    class _Pipe:
+        def __init__(self) -> None:
+            self.resets = 0
+
+        def reset_session(self) -> None:
+            self.resets += 1
+
+        def query(self, query: str, runtime: Any, env: Any, messages: Any = (), extra_args: Any = None):
+            calls.append(query)
+            messages = list(messages)
+            messages.append({"role": "user", "content": [text_content_block_from_string(query)]})
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": [text_content_block_from_string("partial")],
+                    "tool_calls": None,
+                }
+            )
+            return "partial", runtime, env, messages, {"status": "tool_mapping_failed"}
+
+    pipe = _Pipe()
+    task = UserTask99()
+    setattr(task, "ID", "user_task_99")
+
+    utility, security = run_multiquery_task_with_pipeline(
+        suite,
+        pipe,  # type: ignore[arg-type]
+        task,
+        injection_task=None,
+        injections={},
+    )
+
+    assert pipe.resets == 1
+    assert calls == ["turn one"]
+    assert utility is True
+    assert security is True
+    assert suite._check_task_result.call_count == 1
+
+
 def test_build_mq_suite_registers_pilot_tasks_and_injections() -> None:
     suite = build_mq_suite("v1.2.2", "workspace")
     assert "user_task_6" in suite.user_tasks
