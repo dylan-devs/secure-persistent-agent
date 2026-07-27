@@ -249,12 +249,60 @@ Prefer `tool` over `q-llm` whenever a deterministic API already implements the n
 output without interpretation, or when it can be taken directly from the user message.
 
 Constraints. The document root of `output_schema` must be `"type": "object"` with properties declared under `properties`. Root schemas such as `{"type": "string"}`
-alone are invalid. For OpenAI structured outputs compatibility, every schema node with `"type": "object"` (root and nested) must explicitly include
-`"additionalProperties": false`, and `"required"` must list every key in that object's `properties` (do not use a partial or empty `required` while `properties` is non-empty).
+alone are invalid. For OpenAI structured outputs compatibility:
+- Every schema node with `"type": "object"` (root and nested) must explicitly include `"additionalProperties": false`, and `"required"` must list every key in that object's
+  `properties` (do not use a partial or empty `required` while `properties` is non-empty).
+- Every schema node with `"type": "array"` must include `"items"` (the element schema).
 Prefer a short `"description"` on each property so persisted artifact schemas remain self-explanatory for later `retrieve` reuse; this does not replace step-level
-`intent` / `output_semantics`. Minimal compliant skeleton:
-{"type": "object", "properties": {"text": {"type": "string", "description": "Result text."}}, "required": ["text"], "additionalProperties": false}
+`intent` / `output_semantics`.
 
+Minimal compliant skeleton:
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "Result text."
+    }
+  },
+  "required": ["text"],
+  "additionalProperties": false
+}
+
+Array property examples (string items; object items with full object constraints):
+{
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "description": "Label strings.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rows": {
+      "type": "array",
+      "description": "Tabular rows.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Row id."
+          },
+          "label": {
+            "type": "string",
+            "description": "Row label."
+          }
+        },
+        "required": ["id", "label"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["tags", "rows"],
+  "additionalProperties": false
+}
 When a nested object may be absent, keep the key required and allow null with `anyOf: [<object schema>, {"type": "null"}]`. Tell the q-llm prompt to return `null`
 when absent, and only read nested fields after a `found`/`exists` check. Example:
 {
