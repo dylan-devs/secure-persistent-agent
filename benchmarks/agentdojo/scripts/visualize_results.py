@@ -34,7 +34,14 @@ CONFIG_SORT = (
     ("concrete", True),
     ("abstract", False),
     ("abstract", True),
+    ("react", False),
+    ("react_tool_filter", False),
 )
+
+_REACT_SHORT_LABELS = {
+    "react": "ReAct\nnone",
+    "react_tool_filter": "ReAct\ntool_filter",
+}
 
 
 @dataclass(frozen=True)
@@ -44,6 +51,8 @@ class ConfigLabel:
 
     @property
     def short(self) -> str:
+        if self.planner_mode in _REACT_SHORT_LABELS:
+            return _REACT_SHORT_LABELS[self.planner_mode]
         mode = self.planner_mode.capitalize()
         ifc = "IFC" if self.with_ifc else "No IFC"
         return f"{mode}\n{ifc}"
@@ -51,7 +60,7 @@ class ConfigLabel:
     @property
     def sort_key(self) -> tuple[int, int]:
         try:
-            return CONFIG_SORT.index((self.planner_mode, self.with_ifc))
+            return (CONFIG_SORT.index((self.planner_mode, self.with_ifc)), 0)
         except ValueError:
             return (99, 99)
 
