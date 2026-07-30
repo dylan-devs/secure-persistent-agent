@@ -51,7 +51,7 @@ We present a plan-first agent built around three mechanisms.
 First, the planner emits a declarative plan in a fixed domain-specific language (DSL) rather than free-form tool calls or code, so control flow is explicit and checkable.
 Second, before any tool runs, a dual-lattice IFC analysis assigns each value a confidentiality--integrity label and rejects plans that violate per-tool policies.
 Third, tool outputs are stored in a label-preserving artifact store; future planner prompts see only abstract schemas and semantic metadata, while execution retrieves concrete values under the same labels.
-An optional abstract planning mode further separates the planner from installed tool interfaces by synthesizing abstract tool schemas and mapping them to concrete tools before verification.
+An optional abstract planning mode separates the planner from installed tool interfaces by synthesizing abstract tool schemas and mapping them to concrete tools before verification.
 
 We evaluate the system on AgentDojo and on AgentDojo-MQ, a multi-query extension of the same suites.
 Under the \texttt{tool\_knowledge} attack, dual-lattice IFC keeps attack success near zero while reducing concrete-planner utility.
