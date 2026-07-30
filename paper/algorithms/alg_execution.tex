@@ -1,0 +1,51 @@
+\begin{algorithm}[tb]
+\caption{ExecutePlan}
+\label{alg:execute_plan}
+\KwInput{$P_\mathcal{C}, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, (\mathcal{M}, \mathcal{E})$}
+\KwOutput{step-outputs $\Omega$}
+
+\ForEach{step $s \in P_\mathcal{C}$ in program order}{
+    $s_\mathit{id} \leftarrow \mathsf{CreateID}()$\;
+    \uIf{$s.\mathit{type} = \mathit{retrieve}$}{
+        $\Omega[s_\mathit{id}] \leftarrow \Sigma_{\omega}[s_r]$\;
+    }
+    \uElseIf{$s_\mathit{type} = \mathit{q-llm}$}{
+        $x \leftarrow \ResolveInputs(s_i, \Sigma_{\mu}, T_\mu)$\;
+        $\Omega[s_\mathit{id}] \leftarrow
+          \QuarantinedLLM(s_q, s_o, x, \mathcal{M})$\;
+    }
+    \uElseIf{$s_\mathit{type} = \mathit{tool}$}{
+        $x \leftarrow \ResolveInputs(s_i, \Sigma_{\mu}, T_\mu)$\;
+        $\omega \leftarrow
+          \RunToolIsolated(
+              s_t,
+              x,
+              \mathcal{E}[s_t]
+          )$\;
+        $\Omega[s_\mathit{id}] \leftarrow
+          \ApplyOutputMapping(s, \omega, T_\mu)$\;
+    }
+    \uElseIf{$s_\mathit{type} = \mathit{condition}$}{
+        $b \leftarrow \EvalPredicate(s_p, \Sigma_{\mu}, T_\mu, \Omega)$\;
+        \If{$b$}{
+            $\Omega' \leftarrow
+              \ExecutePlanFn(s_t, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, \mathit{cfg})$\;
+        }
+        \Else{
+            $\Omega' \leftarrow
+              \ExecutePlanFn(s_n, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, \mathit{cfg})$\;
+        }
+        $\Omega \leftarrow \Omega \cup \Omega'$\;
+    }
+    \uElseIf{$s_\mathit{type} = \mathit{loop}$}{
+        $\mathcal{I} \leftarrow \ResolveCollection(s_c, \Sigma_{\mu}, T_\mu, \Omega)$\;
+        $\Omega' \leftarrow \Omega \cup \mathcal{I}$\;
+        \ForEach{item $\in \mathcal{I}$}{
+            $\Omega \leftarrow \Omega \cup
+                \ExecutePlanFn(s_t, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega', \mathit{cfg})$\;
+        }
+    }
+}
+
+\Return $\Omega$\;
+\end{algorithm}

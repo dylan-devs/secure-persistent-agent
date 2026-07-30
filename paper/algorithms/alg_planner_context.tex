@@ -1,0 +1,25 @@
+\begin{algorithm}[t]
+\caption{PlannerVisibleContext}
+\label{alg:planner_visible_context}
+\KwInput{persistent context $\Sigma$}
+\KwOutput{planner-visible abstract context $\Sigma_{\mathit{abs}}$, concrete value map $\Sigma_{\mathit{val}}$, persistent artifact label map $\Lambda_{\Sigma}$}
+
+$\Sigma_{\mathit{abs}} \leftarrow \emptyset$\;
+$\Sigma_{\mathit{val}} \leftarrow \emptyset$\;
+$\Lambda_{\Sigma} \leftarrow \emptyset$\;
+
+\ForEach{$ref \mapsto entry \in \Sigma.\mathit{store}$}{
+    $\mathit{absEntry} \leftarrow \{$\;
+    \Indp
+    $\mathit{abstractSchema}: entry.\mathit{abstractSchema},$\;
+    $\mathit{intent}: entry.\mathit{intent},$\;
+    $\mathit{outputSemantics}: entry.\mathit{outputSemantics}$\;
+    \Indm
+    $\}$\;
+
+    $\Sigma_{\mathit{abs}}[ref] \leftarrow \mathit{absEntry}$\;
+    $\Sigma_{\mathit{val}}[ref] \leftarrow entry.\mathit{value}$\;
+    $\Lambda_{\Sigma}[ref] \leftarrow entry.\mathit{label}$\;
+}
+\Return $(\Sigma_{\mathit{abs}}, \Sigma_{\mathit{val}}, \Lambda_{\Sigma})$\;
+\end{algorithm}

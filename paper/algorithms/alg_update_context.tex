@@ -1,0 +1,29 @@
+\begin{algorithm}[tb]
+\caption{UpdateContext}
+\label{alg:update_context}
+\KwInput{$\Sigma, P_\lambda, \Omega, T_\mu, T_\alpha$}
+\KwOutput{updated context $\Sigma$}
+
+\ForEach{step $s \in P_\lambda$ in program order}{
+    \If{$\mathsf{Persistable}(s)$}{
+        $ref \leftarrow \FreshReference()$\;
+        
+        $\Sigma_{\mu}[ref] \leftarrow \mathsf{AccessMappingFor}(s, T_\mu)$\;
+        
+        $\Sigma_{\lambda}[ref] \leftarrow \mathsf{LabelFor}(s, P_\lambda)$\;
+
+        $\Sigma_{\omega}[ref] \leftarrow \Omega[s.id]$\;
+
+        $\Sigma_{\mathit{\alpha}}[ref] \leftarrow \{$\;
+        \Indp
+        $\mathit{abstractSchema}: \mathsf{AbstractOutputSchemaFor}(s, T_\alpha)$\;
+        $\mathit{intent}: s_\mathit{intent},$\;
+        $\mathit{outputSemantics}: s_\mathit{outputSemantics}$\;
+        \Indm
+        $\}$\;
+
+    }
+}
+
+\Return $\Sigma$\;
+\end{algorithm}

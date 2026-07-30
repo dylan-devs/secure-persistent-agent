@@ -1,0 +1,47 @@
+\begin{algorithm}[tb]
+\caption{MultiQueryDualLatticeAgent}
+\label{alg:end_to_end}
+\KwInput{query sequence $Q$, configuration $\mathit{cfg}$}
+\KwOutput{response sequence $\mathcal{R}$}
+
+$\Sigma \leftarrow \emptyset$\;
+$\mathcal{R} \leftarrow \emptyset$\;
+\ForEach{$q \in Q$}{
+    $(\Sigma_{\alpha}, \Sigma_{\omega}, \Sigma_{\mu}, \Sigma_{\lambda}) \leftarrow \Sigma$\;
+
+    $T_\alpha \leftarrow \AbstractToolsFn(q)$\;
+    $P_\rho \leftarrow \AbstractPlannerFn(q, T_\alpha , \Sigma_{\alpha})$\;
+    $P_\alpha \leftarrow \VerifyDSL(P_\rho)$\;
+
+    \If{$P_\alpha $ is violation}{
+        $\mathcal{R} \leftarrow \mathcal{R} \cup \RenderResponses(\Failure)$\;
+        \Continue
+    }
+
+    $T_\mu \leftarrow
+      \MapTools(P_{\mathit{abs}}.\mathit{toolSteps}, cfg.\mathit{tools})$\;
+
+    \If{$T_\mu $ is violation}{
+        $\mathcal{R} \leftarrow \mathcal{R} \cup \RenderResponses(\Failure)$\;
+        \Continue
+    }
+
+    $P_\mathcal{C} \leftarrow
+      \CreateConcretePlan(P_\alpha , T_\mu , \Sigma_{\omega})$\;
+
+    $\lambda \leftarrow \emptyset$\;
+    $P_\lambda \leftarrow
+        \VerifyPlanIFCFn(P_\mathcal{C}, \Sigma_{\lambda}, \lambda, \mathit{cfg})$\;
+
+    \If{$P_\lambda$ is violation}{
+        $\mathcal{R} \leftarrow \mathcal{R} \cup \RenderResponses(\Failure)$\;
+        \Continue
+    }
+    $\Omega \leftarrow \emptyset$\;
+    $\Omega \leftarrow \ExecutePlanFn(P_\mathcal{C}, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, \mathit{cfg})$\;
+    $\Sigma \leftarrow \UpdateContextFn(\Sigma, P_\lambda, \Omega, T_\mu, T_\alpha)$\;
+    $\mathcal{R} \leftarrow \mathcal{R} \cup \RenderResponses(P_\lambda, \Omega)$\;
+}
+
+\Return $\mathcal{R}$\;
+\end{algorithm}
