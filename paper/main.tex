@@ -42,20 +42,22 @@
 %% ============================================================
 
 \begin{abstract}
-Large language model (LLM) agents use external tools to retrieve data, take actions, and complete multi-step tasks on a user's behalf.
-Because tool descriptions and tool outputs enter the model context, an adversary who controls a tool---or the content it returns---can inject instructions that alter planning or cause confidential data to be disclosed and untrusted values to influence high-impact actions.
+Imagine asking an assistant to summarize today's email, then later to book a trip using details it already found, or to move money between accounts after checking a balance.
+LLM agents make these workflows real by reading inboxes, browsing the web, and calling APIs.
+The cost of that autonomy is that every tool reply becomes part of the model's context.
+A single malicious email, webpage, or third-party tool can therefore rewrite the agent's plan, leak a private message to an untrusted sink, or use an attacker-chosen value in a high-impact call such as a transfer or send.
 
-Existing system-level defenses isolate planning from untrusted data or enforce information-flow constraints, but they do not jointly meet three requirements: \emph{(i)}~planning that remains isolated from untrusted tool metadata and outputs under a strong threat model, \emph{(ii)}~enforcement that prevents both unauthorized disclosure of confidential data and influence of untrusted data on high-impact actions, and \emph{(iii)}~reuse of results across queries without exposing raw untrusted outputs to the planner.
+Defenses that only harden the model, or that only isolate planning without tracking both secrecy and trust across steps and across queries, leave this gap open.
+What is needed is an agent that can still complete multi-step, multi-query work while guaranteeing that confidential data does not flow to the wrong place and that untrusted data cannot authorize consequential actions.
 
-We present a plan-first agent built around three mechanisms.
-First, the planner emits a declarative plan in a fixed domain-specific language (DSL) rather than free-form tool calls or code, so control flow is explicit and checkable.
-Second, before any tool runs, a dual-lattice IFC analysis assigns each value a confidentiality--integrity label and rejects plans that violate per-tool policies.
-Third, tool outputs are stored in a label-preserving artifact store; future planner prompts see only abstract schemas and semantic metadata, while execution retrieves concrete values under the same labels.
-An optional abstract planning mode separates the planner from installed tool interfaces by synthesizing abstract tool schemas and mapping them to concrete tools before verification.
+We present a plan-first agent that turns that requirement into enforceable structure.
+The planner emits a declarative plan in a fixed domain-specific language (DSL), so intended control flow is explicit before any tool runs.
+A dual-lattice information-flow control (IFC) analysis then labels every value for confidentiality and integrity and rejects plans that violate per-tool policies.
+Tool outputs are kept in a label-preserving artifact store: later queries can retrieve prior results, but the planner sees only abstract schemas and semantic metadata---never the raw sensitive payload.
+An optional abstract planning mode further keeps the planner off installed tool interfaces by inventing abstract tools and mapping them to concrete implementations before verification.
 
-We evaluate the system on AgentDojo and on AgentDojo-MQ, a multi-query extension of the same suites.
-Under the \texttt{tool\_knowledge} attack, dual-lattice IFC keeps attack success near zero while reducing concrete-planner utility.
-Across-query persistence raises concrete utility relative to single-query runs and yields high reuse of persisted artifacts when earlier turns store the needed values.
+On AgentDojo and AgentDojo-MQ, a multi-query extension of the same suites, dual-lattice IFC drives attack success near zero under the \texttt{tool\_knowledge} attack, at a measurable utility cost.
+Persistent artifacts raise concrete utility over single-query runs and are reused at high rates when earlier turns store what later turns need---showing that agents can remember useful work without handing the attacker a second chance to poison the planner.
 \end{abstract}
 
 % NDSS/IEEEtran does not use ACM CCS concepts or \keywords{}.
