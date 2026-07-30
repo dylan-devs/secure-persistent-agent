@@ -42,11 +42,20 @@
 %% ============================================================
 
 \begin{abstract}
-Large language model (LLM) agents extend language models with tools, planning, and memory, enabling them to perform complex, multi-step tasks on behalf of users. These same capabilities expand the attack surface: malicious tools and adversarially crafted retrieved content can subvert both the planning and execution, compromising confidentiality and integrity.
+Large language model (LLM) agents use external tools to retrieve data, take actions, and complete multi-step tasks on a user's behalf.
+Because tool descriptions and tool outputs enter the model context, an adversary who controls a tool---or the content it returns---can inject instructions that alter planning or cause confidential data to be disclosed and untrusted values to influence high-impact actions.
 
-System-level defenses have established several important design principles---particularly isolating planning from untrusted data and enforcing information flow security. However, no existing architecture simultaneously satisfies three requirements: \emph{(i)} plan-first verification under a strong threat model, \emph{(ii)} a unified information flow control (IFC) framework that simultaneously enforces both confidentiality and integrity, and \emph{(iii)} persistent state that safely supports dependent multi-query interactions.
+Existing system-level defenses isolate planning from untrusted data or enforce information-flow constraints, but they do not jointly provide \emph{(i)}~plan-first isolation under a strong threat model, \emph{(ii)}~unified information-flow control (IFC) for both confidentiality and integrity, and \emph{(iii)}~persistent state that later queries can reuse without exposing raw untrusted outputs to the planner.
 
-We present \emph{Dual-Lattice Information Flow Control for Persistent LLM Agents}. A plan-first architecture with two coupled lattices: a confidentiality lattice governing where information may flow, and an integrity lattice governing what information may influence actions. Plans are expressed in a structured domain-specific language (DSL) that enable safe reuse of information across queries. Through the combination of trusted abstract planning, IFC-verified DSL plans, isolated execution, and a label-preserving context subsystem, the architecture enforces confidentiality and integrity in adversarial multi-tool environments.
+We present a plan-first agent built around three mechanisms.
+First, the planner emits a declarative plan in a fixed domain-specific language (DSL) rather than free-form tool calls or code, so control flow is explicit and checkable.
+Second, before any tool runs, a dual-lattice IFC analysis assigns each value a confidentiality--integrity label and rejects plans that violate per-tool policies.
+Third, tool outputs are stored in a label-preserving artifact store; future planner prompts see only abstract schemas and semantic metadata, while execution retrieves concrete values under the same labels.
+An optional abstract planning mode further separates the planner from installed tool interfaces by synthesizing abstract tool schemas and mapping them to concrete tools before verification.
+
+We evaluate the system on AgentDojo and on AgentDojo-MQ, a multi-query extension of the same suites.
+Under the \texttt{tool\_knowledge} attack, dual-lattice IFC keeps attack success near zero while reducing concrete-planner utility.
+Across-query persistence raises concrete utility relative to single-query runs and yields high reuse of persisted artifacts when earlier turns store the needed values.
 \end{abstract}
 
 % NDSS/IEEEtran does not use ACM CCS concepts or \keywords{}.
