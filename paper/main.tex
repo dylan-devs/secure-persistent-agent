@@ -45,7 +45,7 @@
 Large language model (LLM) agents use external tools to retrieve data, take actions, and complete multi-step tasks on a user's behalf.
 Because tool descriptions and tool outputs enter the model context, an adversary who controls a tool---or the content it returns---can inject instructions that alter planning or cause confidential data to be disclosed and untrusted values to influence high-impact actions.
 
-Existing system-level defenses isolate planning from untrusted data or enforce information-flow constraints, but they do not jointly provide \emph{(i)}~plan-first isolation under a strong threat model, \emph{(ii)}~unified information-flow control (IFC) for both confidentiality and integrity, and \emph{(iii)}~persistent state that later queries can reuse without exposing raw untrusted outputs to the planner.
+Existing system-level defenses isolate planning from untrusted data or enforce information-flow constraints, but they do not jointly meet three requirements: \emph{(i)}~planning that remains isolated from untrusted tool metadata and outputs under a strong threat model, \emph{(ii)}~enforcement that prevents both unauthorized disclosure of confidential data and influence of untrusted data on high-impact actions, and \emph{(iii)}~reuse of results across queries without exposing raw untrusted outputs to the planner.
 
 We present a plan-first agent built around three mechanisms.
 First, the planner emits a declarative plan in a fixed domain-specific language (DSL) rather than free-form tool calls or code, so control flow is explicit and checkable.
