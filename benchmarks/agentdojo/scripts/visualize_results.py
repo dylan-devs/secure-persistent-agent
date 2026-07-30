@@ -284,7 +284,7 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
     ax.set_ylim(-0.02, 1.02)
     ax.set_xlabel("Utility under attack")
     ax.set_ylabel("Attack success rate (lower is better)")
-    ax.set_title("Utility vs. attack success (stars = macro average; ideal: top-left)")
+    ax.set_title("Utility vs. attack success (stars = macro average; ideal: bottom-right)")
     ax.grid(alpha=0.25)
     fig.tight_layout()
     out = output_dir / "agentdojo_utility_security.png"

@@ -73,7 +73,7 @@ def plot_mq_vs_sq_delta(
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel(f"delta rate ({name_mq} - {name_sq})")
-    ax.set_title(f"Macro metric change: {name_sq} (SQ) -> {name_mq} (MQ)")
+    ax.set_title("Macro metric change: SQ -> MQ")
     ax.legend()
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
@@ -85,7 +85,7 @@ def plot_mq_vs_sq_delta(
 
 def print_side_by_side(sq: dict, mq: dict, name_sq: str, name_mq: str) -> None:
     keys = [k for k in CONFIG_ORDER if k in sq and k in mq]
-    print(f"\n=== Side-by-side macros: {name_sq} (SQ) vs {name_mq} (MQ) ===")
+    print(f"\n=== Side-by-side macros: {name_sq} vs {name_mq} ===")
     for key in keys:
         print(f"\n  {_label(key)}")
         for metric in METRICS:
@@ -93,15 +93,15 @@ def print_side_by_side(sq: dict, mq: dict, name_sq: str, name_mq: str) -> None:
             if va != va or vb != vb:
                 print(f"    {metric:22s}  n/a")
                 continue
-            print(f"    {metric:22s}  SQ={va:.1%}  MQ={vb:.1%}  (d {vb - va:+.1%})")
+            print(f"    {metric:22s}  {name_sq}={va:.1%}  {name_mq}={vb:.1%}  (d {vb - va:+.1%})")
 
-    print(f"\n=== Per-suite baseline utility: {name_sq} (SQ) vs {name_mq} (MQ) ===")
+    print(f"\n=== Per-suite baseline utility: {name_sq} vs {name_mq} ===")
     for key in keys:
         print(f"\n  {_label(key)}")
         for suite in SUITE_ORDER:
             va = float(_row(sq[key], suite)["baseline_utility"])
             vb = float(_row(mq[key], suite)["baseline_utility"])
-            print(f"    {suite:10s}  SQ={va:.1%}  MQ={vb:.1%}  (d {vb - va:+.1%})")
+            print(f"    {suite:10s}  {name_sq}={va:.1%}  {name_mq}={vb:.1%}  (d {vb - va:+.1%})")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -131,8 +131,8 @@ def main() -> int:
     if not mq:
         raise SystemExit(f"No MQ summaries for prefix {args.prefix} under {mq_root}")
 
-    name_sq = f"SQ {args.prefix}"
-    name_mq = f"MQ {args.prefix}"
+    name_sq = "SQ"
+    name_mq = "MQ"
     print_comparison(sq, mq, name_sq, name_mq)
     print_side_by_side(sq, mq, name_sq, name_mq)
 

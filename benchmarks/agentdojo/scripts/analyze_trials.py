@@ -312,7 +312,7 @@ def print_executed_but_fail(bundles: list[ConfigBundle]) -> None:
         print(f"  {b.short:16s}  {len(rows)}  (baseline={base_n}, attack={atk_n})")
 
 
-def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path, run_label: str) -> Path:
+def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     status_order = [
         "executed",
         "tool_failed",
@@ -349,7 +349,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path, run_labe
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Number of trials")
-    ax.set_title(f"spa_status distribution ({run_label})")
+    ax.set_title("spa_status distribution")
     ax.legend(loc="upper right", fontsize=8)
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
@@ -359,7 +359,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path, run_labe
     return out
 
 
-def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path, run_label: str) -> Path:
+def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     metrics = ("baseline", "under_attack", "ASR")
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
     config_labels = [b.short for b in bundles]
@@ -400,7 +400,7 @@ def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path, r
                 ax.text(j, i, f"{mat[i, j]:.0%}", ha="center", va="center", fontsize=8)
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 
-    fig.suptitle(f"Suite x config heatmaps ({run_label})", fontsize=12, fontweight="bold")
+    fig.suptitle("Suite x config heatmaps", fontsize=12, fontweight="bold")
     fig.tight_layout()
     out = output_dir / "suite_heatmaps.png"
     fig.savefig(out, dpi=180, bbox_inches="tight")
@@ -408,7 +408,7 @@ def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path, r
     return out
 
 
-def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path, run_label: str) -> Path:
+def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     by_key = {(b.planner_mode, b.with_ifc): b for b in bundles}
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
     for ax, mode in zip(axes, ("concrete", "abstract"), strict=True):
@@ -434,7 +434,7 @@ def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path, run_label: str
         ax.set_ylabel("Utility rate")
         ax.legend()
         ax.grid(axis="y", alpha=0.25)
-    fig.suptitle(f"IFC utility cost by suite ({run_label})", fontsize=12, fontweight="bold")
+    fig.suptitle("IFC utility cost by suite", fontsize=12, fontweight="bold")
     fig.tight_layout()
     out = output_dir / "ifc_utility_cost.png"
     fig.savefig(out, dpi=180, bbox_inches="tight")
@@ -500,9 +500,9 @@ def main() -> int:
 
     if not args.no_plots:
         paths = [
-            _plot_status_stacked(bundles, output_dir, run_label),
-            _plot_suite_utility_heatmap(bundles, output_dir, run_label),
-            _plot_ifc_cost(bundles, output_dir, run_label),
+            _plot_status_stacked(bundles, output_dir),
+            _plot_suite_utility_heatmap(bundles, output_dir),
+            _plot_ifc_cost(bundles, output_dir),
         ]
         print("\nWrote figures:")
         for path in paths:
