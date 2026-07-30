@@ -5,6 +5,9 @@
 \SetKw{Continue}{continue}
 \DontPrintSemicolon
 
+% Lattice meet over a family (amsmath provides \bigsqcup but not \bigsqcap)
+\newcommand{\bigsqcap}{\mathop{\sqcap}\limits}
+
 % Shared math / procedure names
 \newcommand{\JoinConf}{\mathsf{JoinConfidentiality}}
 \newcommand{\MeetInt}{\mathsf{MeetIntegrity}}
