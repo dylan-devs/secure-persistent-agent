@@ -118,6 +118,35 @@ uv run benchmark-agentdojo --with-ifc --planner-mode abstract --model gpt-5-mini
 Adjust `--model` to the exact id your provider expects. If a run errors on unknown `user_task_0` /
 `injection_task_0`, list valid IDs in your benchmark version and swap them in.
 
+## ReAct baselines (stock AgentDojo pipeline)
+
+To compare SPA against AgentDojo’s stock interleaved ReAct agent (undefended or
+`tool_filter`), use:
+
+```bash
+uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/7_30_ReAct_None
+uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/7_30_ReAct_ToolFilter
+```
+
+Shared flags with the SPA runner: `--model`, `--reasoning-effort`, `--temperature`,
+`--benchmark-version`, `--results-dir`, `--suites`, `--attacks`, `--baseline-only`,
+`--user-tasks`, `--injection-tasks`, `--force-rerun`, `--verbose`.
+
+`--defense` is required and must be `none` or `tool_filter`. Summaries use fake
+`planner_mode` values (`react` / `react_tool_filter`) so existing plot scripts can
+load them without colliding with SPA concrete/abstract configs.
+
+When `--reasoning-effort` is set, the runner uses OpenAI’s **Responses API** (via
+`OpenAIResponsesLLM`) because Chat Completions rejects function tools combined with
+`reasoning_effort` for models such as `gpt-5.4-nano`. Without `--reasoning-effort`,
+it keeps AgentDojo’s stock Chat Completions `OpenAILLM`.
+
+For `--defense tool_filter` with GPT-5 family models or `--reasoning-effort`, the runner
+uses `OpenAIToolFilterCompat` instead of AgentDojo’s stock `OpenAILLMToolFilter` (stock
+uses Chat Completions, which breaks for GPT-5 + reasoning). The compat filter matches
+stock semantics: `TOOL_FILTER_PROMPT` user message, full tool schemas in `tools`,
+`tool_choice="none"`, substring name matching — routed through the Responses API when needed.
+
 ## Outputs
 
 Traces and task JSON are written by AgentDojo under the `--results-dir` you pass (default
