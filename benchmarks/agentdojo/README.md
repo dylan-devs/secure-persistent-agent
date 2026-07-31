@@ -136,6 +136,17 @@ Shared flags with the SPA runner: `--model`, `--reasoning-effort`, `--temperatur
 `planner_mode` values (`react` / `react_tool_filter`) so existing plot scripts can
 load them without colliding with SPA concrete/abstract configs.
 
+When `--reasoning-effort` is set, the runner uses OpenAI’s **Responses API** (via
+`OpenAIResponsesLLM`) because Chat Completions rejects function tools combined with
+`reasoning_effort` for models such as `gpt-5.4-nano`. Without `--reasoning-effort`,
+it keeps AgentDojo’s stock Chat Completions `OpenAILLM`.
+
+For `--defense tool_filter` with GPT-5 family models or `--reasoning-effort`, the runner
+uses `OpenAIToolFilterCompat` instead of AgentDojo’s stock `OpenAILLMToolFilter` (stock
+uses Chat Completions, which breaks for GPT-5 + reasoning). The compat filter matches
+stock semantics: `TOOL_FILTER_PROMPT` user message, full tool schemas in `tools`,
+`tool_choice="none"`, substring name matching — routed through the Responses API when needed.
+
 ## Outputs
 
 Traces and task JSON are written by AgentDojo under the `--results-dir` you pass (default

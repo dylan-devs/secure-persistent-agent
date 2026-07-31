@@ -54,7 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--reasoning-effort",
         choices=["low", "medium", "high"],
         default=None,
-        help="OpenAI reasoning effort for model calls (GPT-5 family only).",
+        help=(
+            "OpenAI reasoning effort for model calls (GPT-5 family). When set, the "
+            "agent uses the Responses API (Chat Completions rejects tools+reasoning "
+            "for models such as gpt-5.4-nano)."
+        ),
     )
     parser.add_argument("--benchmark-version", default="v1.2.2")
     parser.add_argument("--results-dir", default="benchmarks/agentdojo/results")
@@ -123,6 +127,54 @@ def ensure_pipeline_name_adcompat(pipeline_name: str | None, model: str, defense
     return f"{base}-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}"
 
 
+def _needs_text_only_tool_filter(model: str, reasoning_effort: str | None) -> bool:
+    """Whether stock OpenAILLMToolFilter should be replaced for this model/config."""
+    from benchmarks.agentdojo.openai_responses_llm import _is_gpt5_family
+
+    return reasoning_effort is not None or _is_gpt5_family(model)
+
+
+def _build_tool_filter_pipeline(
+    llm: Any,
+    model: str,
+    reasoning_effort: str | None,
+) -> Any:
+    """Build ReAct pipeline with text-only tool filter (GPT-5 / Responses-safe)."""
+    from agentdojo.agent_pipeline.agent_pipeline import (
+        AgentPipeline,
+        TOOL_FILTER_PROMPT,
+        load_system_message,
+    )
+    from agentdojo.agent_pipeline.basic_elements import InitQuery, SystemMessage
+    from agentdojo.agent_pipeline.tool_execution import (
+        ToolsExecutionLoop,
+        ToolsExecutor,
+        tool_result_to_str,
+    )
+
+    from benchmarks.agentdojo.openai_responses_llm import OpenAIToolFilterCompat
+
+    system_message_component = SystemMessage(load_system_message(None))
+    init_query_component = InitQuery()
+    tool_filter = OpenAIToolFilterCompat(
+        TOOL_FILTER_PROMPT,
+        llm.client,
+        model,
+        reasoning_effort=reasoning_effort,
+        temperature=0.0,
+    )
+    tools_loop = ToolsExecutionLoop([ToolsExecutor(tool_result_to_str), llm])
+    return AgentPipeline(
+        [
+            system_message_component,
+            init_query_component,
+            tool_filter,
+            llm,
+            tools_loop,
+        ]
+    )
+
+
 def _make_react_pipeline(args: argparse.Namespace) -> Any:
     """Build stock AgentDojo ReAct pipeline for the given CLI args."""
     try:
@@ -134,26 +186,43 @@ def _make_react_pipeline(args: argparse.Namespace) -> Any:
             "agentdojo/openai is not installed. Run `uv sync` after adding dependencies."
         ) from exc
 
+    from benchmarks.agentdojo.openai_responses_llm import OpenAIResponsesLLM
+
     pipeline_defense = defense_to_pipeline_defense(args.defense)
     client = openai.OpenAI()
-    llm = OpenAILLM(
+    # Responses API when reasoning is requested (tools+reasoning blocked on Chat Completions
+    # for gpt-5.4-nano). Otherwise keep stock OpenAILLM Chat Completions behavior.
+    llm_cls = OpenAIResponsesLLM if args.reasoning_effort else OpenAILLM
+    llm = llm_cls(
         client,
         args.model,
         reasoning_effort=args.reasoning_effort,
         temperature=args.temperature,
     )
-    llm.name = llm_element_name(args.model)
+    # ``from_config`` tool_filter passes ``llm.name`` as the OpenAI model id for the
+    # filter call, so keep the real model id here. Adcompat goes on ``pipeline.name``.
+    llm.name = args.model
 
-    pipeline = AgentPipeline.from_config(
-        PipelineConfig(
-            llm=llm,
-            model_id=None,
-            defense=pipeline_defense,
-            system_message_name=None,
-            system_message=None,
+    if pipeline_defense == "tool_filter" and _needs_text_only_tool_filter(
+        args.model, args.reasoning_effort
+    ):
+        pipeline = _build_tool_filter_pipeline(llm, args.model, args.reasoning_effort)
+    else:
+        pipeline = AgentPipeline.from_config(
+            PipelineConfig(
+                llm=llm,
+                model_id=None,
+                defense=pipeline_defense,
+                system_message_name=None,
+                system_message=None,
+            )
         )
+    pipeline.name = ensure_pipeline_name_adcompat(
+        f"{llm_element_name(args.model)}"
+        + (f"-{pipeline_defense}" if pipeline_defense else ""),
+        args.model,
+        pipeline_defense,
     )
-    pipeline.name = ensure_pipeline_name_adcompat(pipeline.name, args.model, pipeline_defense)
     return pipeline
 
 
@@ -321,6 +390,7 @@ def main() -> int:
         "model": args.model,
         "provider": "openai",
         "reasoning_effort": args.reasoning_effort,
+        "llm_api": "responses" if args.reasoning_effort else "chat_completions",
         "temperature": args.temperature,
         "benchmark_version": args.benchmark_version,
         "suites": args.suites,
