@@ -317,7 +317,7 @@ Two properties of this control flow matter for security. It is \emph{fail-closed
 
 \subsection{Trust Boundary}
 
-The trust boundary runs between planning and execution. The planner's context contains only the user query, the DSL specification with worked examples, a tool catalog, the metadata view $\Sigma_\alpha$, and the text of previously completed queries in the session together with the references they produced. Everything derived from tool execution stays on the other side: stored values $\Sigma_\omega$, labels $\Sigma_\lambda$, concrete tool results, and the abstract-to-concrete mapping functions are visible only to verification and execution.
+The trust boundary runs between planning and execution. The planner's context contains only the user query, the DSL specification with worked examples, a tool catalog, the metadata view $\Sigma_\alpha$, and the text of previously completed queries in the session together with the references they produced. Everything derived from tool execution stays on the other side: stored values $\Sigma_\omega$, labels $\Sigma_\lambda$, abstract-to-concrete mapping functions $T_\mu$, and the concrete tool results are visible only to verification and execution.
 
 The distinction between the two planning modes is exactly which tool catalog crosses the boundary. Under \emph{concrete} planning the catalog is the installed tool set, so adversarial tool names, descriptions, and schemas are inside the planner's context, and only tool \emph{outputs} are excluded. Under \emph{abstract} planning the catalog is synthesized from the query alone, so no installed metadata is visible during planning. Neither mode admits tool outputs or stored values, which is what makes goal G3 hold in both.
 
@@ -499,7 +499,7 @@ This single operator is the source of the model's asymmetry: data derived from t
 
 A flow from a source value $v_s$ to a destination $v_d$ is permitted exactly when
 \[
-\bigl(C(v_s) \sqsubseteq_C C(v_d)\bigr) \;\wedge\; \bigl(I(v_d) \sqsubseteq_I I(v_s)\bigr),
+C(v_s) \sqsubseteq_C C(v_d) \;\wedge\; I(v_d) \sqsubseteq_I I(v_s),
 \]
 that is, when the destination is at least as sensitive as the source and no more trustworthy than it. The first conjunct is the classical no-read-up/no-write-down constraint on secrecy~\cite{belllapadula}; the second is its dual on trust~\cite{biba}.
 
@@ -519,7 +519,7 @@ Verification walks a plan in program order carrying a label environment $\lambda
 \[
 \lambda_{\mathit{eff}}(s) \;=\; \mathit{pc} \;\sqcup\; \bigsqcup_{j=1}^{n} \lambda(x_j),
 \]
-which by the definition of $\sqcup$ is the join of the confidentiality classes and the meet of the integrity classes of everything the step depends on, together with the context in which it runs. Projections are not refined: $x[\pi]$ contributes $\lambda(x)$, so a field of a sensitive object is treated as sensitive. This is deliberately conservative and keeps labels independent of run-time shape.
+which by the definition of $\sqcup$ is the join of the confidentiality $\sqcup_C$ classes and the meet of the integrity classes $\sqcap_I$ of everything the step depends on, together with the context in which it runs. Projections are not refined: $x[\pi]$ contributes $\lambda(x)$, so a field of a sensitive object is treated as sensitive. This is deliberately conservative and keeps labels independent of run-time shape.
 
 \paragraph{Explicit flows.}
 A \texttt{retrieve} of artifact $\alpha$ into $x$ sets $\lambda(x) \leftarrow \Sigma_\lambda(\alpha) \sqcup \mathit{pc}$, which is how a stored label is restored into the current query. A \texttt{tool} step is admitted only if its effective input label satisfies the tool's policy,
