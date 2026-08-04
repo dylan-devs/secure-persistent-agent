@@ -42,6 +42,7 @@
 %% ============================================================
 
 \begin{abstract}
+
 LLM agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
 A single malicious email, webpage, or tool can therefore rewrite the plan, leak a private message to an unauthorized sink, or steer a consequential call such as a transfer.
 Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave the gap open.
@@ -49,28 +50,12 @@ Our plan-first agent runs its planner once per query over trusted inputs, emitti
 A dual-lattice information-flow control (IFC) analysis then labels each derived value with a confidentiality--integrity pair $(C,I)$, propagates labels through data and control dependence, and statically rejects plans violating per-tool policies.
 A label-preserving artifact store carries results forward: a later query retrieves one under its stored label, and the planner sees only schemas and semantic metadata, never a payload.
 An optional abstract planning mode also keeps installed tool descriptions out of the planner, at further cost in utility.
-On AgentDojo and AgentDojo-MQ, a multi-query extension of the same suites, IFC cuts attack success under the \texttt{tool\_knowledge} attack from $0.4\%$ to $0.0\%$ single-query and $0.3\%$ to $0.2\%$ multi-query, at real cost: concrete baseline utility falls from $53.0\%$ to $29.0\%$.
-Persistence pays part of that back, adding $8.2$ and $5.2$ percentage points of concrete utility without and with IFC, and later turns retrieve a stored artifact on $95.4\%$ and $89.9\%$ of scorable reuse opportunities.
+We evaluate security and task completion on AgentDojo and evaluate persistent reuse on AgentDojo-MQ, our multi-query extension of the same suites.
+Dual-lattice IFC keeps observed \texttt{tool\_knowledge} attack success at or below $0.2\%$, including no successful single-query attacks, while imposing a substantial utility cost in the concrete setting.
+In multi-query episodes, later turns retrieve the required labeled artifact in $95.4\%$ of scorable reuse opportunities without IFC and $89.9\%$ with IFC, demonstrating that persistent state can be reused without exposing artifact payloads to the planner.
+
 \end{abstract}
 
-\begin{abstract}
-    Imagine asking an assistant to summarize today's email, then later to book a trip using details it already found, or to move money between accounts after checking a balance.
-    LLM agents make these workflows real by reading inboxes, browsing the web, and calling APIs.
-    The cost of that autonomy is that every tool reply becomes part of the model's context.
-    A single malicious email, webpage, or third-party tool can therefore rewrite the agent's plan, leak a private message to an untrusted sink, or use an attacker-chosen value in a high-impact call such as a transfer or send.
-    
-    Defenses that only harden the model, or that only isolate planning without tracking both secrecy and trust across steps and across queries, leave this gap open.
-    What is needed is an agent that can still complete multi-step, multi-query work while guaranteeing that confidential data does not flow to the wrong place and that untrusted data cannot authorize consequential actions.
-    
-    We present a plan-first agent that turns that requirement into enforceable structure.
-    The planner emits a declarative plan in a fixed domain-specific language (DSL), so intended control flow is explicit before any tool runs.
-    A dual-lattice information-flow control (IFC) analysis then labels every value for confidentiality and integrity and rejects plans that violate per-tool policies.
-    Tool outputs are kept in a label-preserving artifact store: later queries can retrieve prior results, but the planner sees only abstract schemas and semantic metadata---never the raw sensitive payload.
-    An optional abstract planning mode further keeps the planner off installed tool interfaces by inventing abstract tools and mapping them to concrete implementations before verification.
-    
-    On AgentDojo and AgentDojo-MQ, a multi-query extension of the same suites, dual-lattice IFC drives attack success near zero under the \texttt{tool\_knowledge} attack, at a measurable utility cost.
-    Persistent artifacts raise concrete utility over single-query runs and are reused at high rates when earlier turns store what later turns need---showing that agents can remember useful work without handing the attacker a second chance to poison the planner.
-\end{abstract}
 
 % NDSS/IEEEtran does not use ACM CCS concepts or \keywords{}.
 % If you'd like keywords, IEEEtran supports an optional \begin{IEEEkeywords}...\end{IEEEkeywords}
