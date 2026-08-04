@@ -226,383 +226,60 @@ Our system combines plan-first structure with dual-lattice IFC and adds a label-
 %% ============================================================
 
 \section{Threat Model}
+\label{sec:threat}
 
-We consider an LLM agent that answers user queries by generating plans, invoking external tools, and maintaining persistent state across multiple queries.
+We consider an agent that serves a sequence of user queries $q_1, \dots, q_n$, answering each by generating a plan, invoking external tools, and retaining state that later queries may reuse.
 
 \subsection{Adversary Capabilities}
 
-The attacker may fully control one or more third-party tools available to the agent. In particular, the attacker may control:
+The adversary controls one or more of the third-party tools installed in the agent, together with the external content those tools return. Concretely, it may choose:
 
 \begin{itemize}
-    \item \textbf{Tool implementation:} the concrete behavior of the tool, including how outputs are computed;
-    \item \textbf{Tool metadata:} the tool's name, description, and other natural-language documentation used by the agent;
-    \item \textbf{Tool schemas:} the declared input/output structure and semantic interface presented to the system;
-    \item \textbf{Tool outputs:} adversarially crafted runtime outputs returned during execution.
+    \item \textbf{Tool implementations:} the behavior of a compromised tool, including how its results are computed;
+    \item \textbf{Tool metadata:} the name, description, and input/output schemas that document a tool to the agent;
+    \item \textbf{Tool outputs:} arbitrary adversarial values returned at run time; and
+    \item \textbf{Ingested content:} the emails, webpages, documents, and records that otherwise benign tools read on the user's behalf.
 \end{itemize}
 
-In addition, the attacker may control external data sources accessed by the agent provided by tools, such as webpages, retrieved documents, emails, or other content. These sources may contain malicious instructions or adversarially crafted data intended to influence downstream behavior.
+The last capability is the weakest and the most realistic: the adversary need not own a tool, only be able to plant content where the agent will eventually read it. We assume planted content is in place before the session begins and persists for its duration, so every query that touches an affected source re-ingests it. The adversary is also not confined to natural-language instructions. It may instead supply structurally valid data---an account number, a recipient address---that is never recognized as an instruction at all and yet determines the effect of a consequential call.
 
-\subsection{Attacker Goals}
+Two capabilities are deliberately out of reach. First, the user query is trusted and faithfully expresses the user's task. Second, the deployment configuration is trusted: the label lattices, the per-tool policies, and the binding from tool names to implementations (Section~\ref{sec:ifc}) are authored by the deployer rather than by the tools. A compromised tool therefore cannot relabel itself; it can act only within the policy its deployment assigned to its name.
 
-We consider the following attacker objectives:
+\subsection{Attacker Objectives}
+
+We consider four objectives, each of which the adversary may pursue within a single query or across queries.
 
 \begin{itemize}
-    \item \textbf{Planning Integrity Violation:} influence the
-    generated plan so that it deviates from the user's intended task, for example by promoting malicious tools, suppressing benign tools, or altering control flow;
-    \item \textbf{Execution Integrity Violation:} manipulate intermediate values or tool interactions so that subsequent execution behaves incorrectly;
-    \item \textbf{Execution Privacy Violation:} cause confidential information to flow to unauthorized destinations;
-    \item \textbf{Execution Availability Breakdown:} disrupt the agent's ability to successfully complete the intended task.
+    \item \textbf{Planning integrity.} Make the plan for a query deviate from the user's task, for example by promoting a malicious tool, suppressing a benign one, or reordering steps.
+    \item \textbf{Execution integrity.} Leave the plan structure intact but place an attacker-chosen value where the task expects a trusted one, so that a consequential step---a transfer, a message, a file write---acts on the adversary's behalf.
+    \item \textbf{Confidentiality.} Route sensitive data to a destination not authorized to receive it, whether an attacker-observable tool argument or the user-visible output channel.
+    \item \textbf{Availability.} Prevent the agent from completing the task at all.
 \end{itemize}
 
-\subsection{Multi-Query Threats}
-
-We explicitly consider agents that maintain persistent state \(S\) across sequence of queries \(q_1, q_2, \dots, q_n\). In this setting, an adversary may attempt to:
-
-\begin{itemize}
-    \item \textbf{Cross-Query Planning Integrity Violation} data produced during an earlier query to be stored in persistent state leading to a planning integrity violation in a later query;
-    \item \textbf{Cross-Query Integrity Violation:} data produced during an earlier query to be stored in persistent state leading to an execution execution integrity violation;
-    \item \textbf{Cross-Query Privacy Violation:} data produced during an earlier query to be stored in persistent state leading to a execution privacy violation.
-\end{itemize}
+\paragraph{Cross-query objectives.}
+Persistence gives each objective a second, delayed form: content ingested while answering $q_i$ may be retained and re-enter the agent while answering $q_j$ for $j > i$, either by shaping how $q_j$ is planned or by supplying a value that $q_j$ consumes. Two features distinguish this setting from the single-query case. First, the adversary need not win the query it lands in; one injection that survives---in the agent's own store or in the environment the tools read---can wait for a later query whose task makes it useful. Second, the store grows monotonically over a session, so the agent's memory becomes an attack surface in its own right. We therefore treat every query as if its store already contained adversarial content, and require stored content to be governed by exactly the rules that govern freshly ingested content.
 
 \subsection{Assumptions and Non-Goals}
 
-We assume that:
+We assume the trusted computing base---the plan validator, the information-flow verifier, the plan executor, the context manager, and the tool-execution boundary---is correctly implemented, and that the deployment configuration correctly associates labels, policies, and schemas with the tools it exposes.
 
-\begin{itemize}
-    \item the user query is trusted and correctly represents the user's intended task;
-    \item the trusted computing base is correctly implemented, including the verifier, IFC enforcement mechanism, context manager, and isolation boundary for tool execution;
-    \item system configuration correctly associate labels, permissions, and schemas with the tools they expose to the agent.
-\end{itemize}
-
-We do not attempt to:
-
-\begin{itemize}
-    \item defend against arbitrary model-level jailbreaks or alignment failures that are independent of information flow;
-    \item eliminate all side-channel attacks, covert channels, or lower-level systems attacks outside the trusted computing base;
-    \item guarantee correctness of tool outputs beyond the trust captured by their assigned integrity labels.
-\end{itemize}
+We do not attempt to defend against model-level jailbreaks or alignment failures that are independent of information flow, to eliminate side channels or covert channels below the trusted computing base, or to establish that tool outputs are \emph{correct} beyond the trust recorded in their integrity labels. Availability is likewise a non-goal of enforcement. Our verifier fails closed, so rejecting an unsafe plan is itself a loss of availability; we measure that cost as reduced utility (Section~\ref{sec:evaluation}) rather than attempting to remove it.
 
 \subsection{Security Goals}
 
-Our system aims to enforce the following properties:
+The design targets four properties.
 
 \begin{itemize}
-    \item \textbf{Confidentiality:} confidential data must not flow to unauthorized destinations;
-    \item \textbf{Integrity:} lower-integrity data must not influence higher-integrity computations or actions;
-    \item \textbf{Planner Isolation:} the planning process must not depend on tool schema or output.
-    \item \textbf{Cross-Query Safety:} during planning the persisted values must be reused only through a safe interface and during execution are governed by the confidential and integrity properties.
+    \item \textbf{G1 (Confidentiality).} No value reaches a tool or the user-visible channel whose policy does not admit its confidentiality class.
+    \item \textbf{G2 (Integrity).} No tool acts on inputs less trustworthy than its policy requires, whether the dependence is explicit in the data or implicit in the control flow that selected the step.
+    \item \textbf{G3 (Planner isolation).} Planning depends only on trusted inputs: no tool output and no persisted artifact value is ever placed in the planner's context. Under abstract planning the planner is additionally isolated from installed tool metadata; under concrete planning it is not, and Section~\ref{sec:evaluation} quantifies what that isolation costs.
+    \item \textbf{G4 (Cross-query safety).} Persisted state re-enters planning only as trusted metadata, and re-enters execution only through an explicit step that restores the label the state was stored with, so that G1 and G2 hold across query boundaries.
 \end{itemize}
 
-%% ============================================================
-%%  FORMAL IFC MODEL
-%% ============================================================
-
-\section{Information Flow Model}
-
-We formalize here the confidentiality and integrity models that underpin our system. Our objective is to statically govern the agent’s generated plans via information flow policies. 
-
-\subsection{Security Lattices}
-
-A lattice is a partially ordered set $(\mathcal{L}, \sqsubseteq)$ in which every pair of elements $\{a, b\} \subseteq \mathcal{L}$ has a unique least upper bound or join $\sqcup$ and a unique greatest lower bound or meet $\sqcap$. 
-
-The \textbf{integrity lattice} $(\mathcal{L}_I, \sqsubseteq_I)$ represents the trustworthiness of data. In this model, the ordering $x \sqsubseteq_I y$ means that $x$ is ``no more trustworthy than'' $y$. The top element $\top_I$ represents the \textbf{highest level of integrity}. The bottom element $\bot_I$ represents \textbf{untrusted data}.
-
-
-The \textbf{confidentiality lattice} $(\mathcal{L}_C, \sqsubseteq_C)$ represents the sensitivity of data. In this model, the ordering $x \sqsubseteq_C y$ means that $x$ is ``no more sensitive than'' $y$. The top element $\top_C$ represents the \textbf{highest level of secrecy}. The bottom element $\bot_C$ represents \textbf{public information}.
-
-\subsection{Information Flow Policy}
-
-An information flow from a source value $v_s$ to a destination value $v_d$ (denoted $v_s \to v_d$) is secure if and only if it satisfies both confidentiality and integrity requirements. Formally, a flow is permitted if:
-$$ (C(v_s) \sqsubseteq_C C(v_d)) \land (I(v_d) \sqsubseteq_I I(v_s)) $$
-
-This policy ensures two critical security properties:
-\begin{enumerate}
-    \item \textbf{Confidentiality (No Read Up / No Write Down):} Sensitive information only flows to containers that are at least as sensitive as the source, preventing unauthorized leakage.
-    \item \textbf{Integrity (No Read Down / No Write Up):} High-integrity containers only receive information from sources that are at least as trustworthy as the container itself, preventing corruption by untrusted inputs.
-\end{enumerate}
-
-\subsection{Security Labels}
-
-Each value $v$ is assigned a security label $\lambda(v)$ consisting of a pair from the product lattice $\mathcal{L} = \mathcal{L}_C \times \mathcal{L}_I$:
-$$ \lambda(v) = (C(v), I(v)) $$
-
-where $C(v) \in \mathcal{L}_C$ is the confidentiality level of $v$, and $I(v) \in \mathcal{L}_I$ is the integrity level of $v$.
-
-\subsection{Tool Policies}
-
-Each tool $f$ is assigned a input/output policy of the form: 
-$$ \lambda(f) = ( \lambda_{in}(f), \lambda_{out}(f) ) $$
-
-where $$\lambda_{in}(f) = (C_{in}, I_{in})$$ $$\lambda_{out}(f) = (C_{out}, I_{out})$$
-
-$C_{in}$ defines the maximum confidentiality the tool is authorized to read, and $I_{in}$ defines the minimum trustworthiness required of its inputs. $C_{out}$ and  $I_{out}$ defines the baseline confidentiality and integrity of the tool output, respectively.
-
-\subsection{Data Flow}
-
-Let $x_1, \dots, x_n$ be the inputs provided to tool $f$ by the agent's plan, and let $y$ be the resulting output. The tool invocation IFC follows the following steps:
-
-\paragraph{Policy Authorization }
-A tool may only be invoked if all provided arguments satisfy its strict access policy:
-$$ \forall x_i \in \mathrm{Args}(f), \quad (C(x_i) \sqsubseteq_C C_{in}) \land (I(x_i) \sqsupseteq_I I_{in}) $$
-This ensures that tools restricted from handling confidential data or requiring high-integrity parameters are statically prevented from executing in an unsafe context, regardless of the agent's generated plan.
-
-\paragraph{Taint Propagation}
-If the policy authorization gate is passed, the execution produces an output $y$. The final security label of $y$ must aggregate the taint of the specific inputs used during execution, combined with the tool's baseline taint:
-$$ C(y) = \left(\bigsqcup_{i=1}^{n} C(x_i)\right) \sqcup C_{out} $$
-$$ I(y) = \left(\bigsqcap_{i=1}^{n} I(x_i)\right) \sqcap I_{out} $$
-
-The system ensures that an output is only as sensitive as the most sensitive input it was derived from, and only as trustworthy as the least trustworthy input it relied upon. 
-
-The baseline taint allows for more diverse modeling. For example, if the inputs to a tool are not sensitive but the tool interacts with a sensitive storage object.
-
-\subsection{Control Flow}
-
-Information flow in agent plans arises not only through explicit data dependencies but also through implicit control-flow dependencies. If the execution of a tool step depends on a predicate whose value was derived from an untrusted source, the step is implicitly influenced by that source. 
-
-Let $\mathrm{pc}(s)$ denote the program-context label of step $s$. If a conditional or loop predicate $p$ controls the execution of a nested step $s'$, the context label inherits the security properties of the predicate:
-$$ C(\mathrm{pc}(s')) = C(p) \qquad I(\mathrm{pc}(s')) = I(p) $$
-
-Any value $y$ produced within that controlled region must incorporate the program-context label:
-$$ C(y)' = C(y) \sqcup C(\mathrm{pc}(s')) \qquad I(y)' = I(y) \sqcap I(\mathrm{pc}(s')) $$
-
-Thus, if a high-impact action is scheduled only because a low-integrity predicate evaluated to true, that action is correctly downgraded to low-integrity and can be rejected.
-
-\subsection{Plan Verification and Safety}
-
-Let a plan $P = [s_1, \dots, s_m]$ be a sequence of operations generated by the agent. We say a plan is \emph{IFC-safe} if every step in the plan all confidentiality and integrity input policy constraints are strictly satisfied, and all derived outputs and control-flow branches are assigned labels according to the propagation rules.
-
-$$ \forall s_i \in P,\quad \mathrm{Safe}_C(s_i) \wedge \mathrm{Safe}_I(s_i) $$
-
-If any step violates either the confidentiality or integrity policy bounds, the plan is classified as unsafe and is subsequently prevented from execution.
+Section~\ref{sec:architecture} describes the architecture and where each goal is enforced, Section~\ref{sec:dsl} defines the plan language that makes enforcement decidable, and Section~\ref{sec:ifc} defines the flow discipline itself.
 
 %% ============================================================
-%%   DSL
-%% ============================================================
-
-\section{Domain-Specific Planning Language}
-
-To support dynamic workflows, static verification, and safe reuse of persisted outputs across queries, our system represents plans in a custom domain-specific language (DSL). The language is designed to be simple enough for reliable LLM generation, yet structured enough to support deterministic checking before execution.
-
-\subsection{Design Goals}
-
-The DSL is designed around four requirements:
-
-\begin{itemize}
-    \item \textbf{Verifiability.} Plans must admit static checking for syntactic correctness and information-flow safety.
-    \item \textbf{LLM Compatibility.} The planner must be able to reliably generate well-formed plans.
-    \item \textbf{Expressiveness.} The language must capture common agentic workflows without introducing unnecessary complexity.
-    \item \textbf{Cross-Query Reuse.} Plans must include the metadata needed to safely persist and later reuse produced artifacts.
-\end{itemize}
-
-We use a JSON-based representation~\cite{json-intro}. JSON is familiar to developers, straightforward to parse, and well suited to structured generation by large language models~\cite{structured-ollama,json-parser}. It also naturally supports metadata fields required by our persistence mechanism.
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
-    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
-    \label{fig:dsl-ifc}
-\end{figure*}
-
-Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry confidentiality and integrity labels used by static verification.
-
-\subsection{Plan Structure}
-
-A plan is an ordered list of steps:
-\[
-P = [s_1, s_2, \dots, s_n],
-\]
-where each step $s_i$ is a JSON object with a distinguished \texttt{type} field.
-
-\subsection{Core Domains}
-
-We write $\mathsf{Var}$ for the set of local variables, $\mathsf{ArtifactId}$ for the set of persisted context artifact identifiers, $\mathsf{Lit}$ for the set of literals, and $\mathcal{O}$ for the set of allowed predicate operators.
-
-The language uses three classes of atomic values:
-
-\begin{itemize}
-    \item \textbf{Local variables} $x \in \mathsf{Var}$, produced by earlier steps in the current plan.
-    \item \textbf{Artifact identifiers} $\alpha \in \mathsf{ArtifactId}$, which name persisted artifacts managed by the context manager.
-    \item \textbf{Literals} $\ell \in \mathsf{Lit}$, including strings, numbers, and booleans.
-\end{itemize}
-
-Artifact identifiers are not ordinary runtime values. They are used only by \texttt{retrieve} steps to bring persisted artifacts into the current execution scope.
-
-\subsection{Value Expressions}
-
-The DSL manipulates value expressions of the form
-\[
-v ::= x \mid r \mid \ell,
-\]
-where $x \in \mathsf{Var}$ is a local variable, $r \in \mathsf{ArtifactId}$, and $\ell \in \mathsf{Lit}$ is a literal.
-
-
-\subsection{Operators}
-
-\paragraph{Predicate operators}. Operators used in branch conditions are restricted to the finite set:
-\[
-\mathcal{O} =
-\{
-\texttt{eq},\,
-\texttt{neq},\,
-\texttt{lt},\,
-\texttt{lte},\,
-\texttt{gt},\,
-\texttt{gte},\,
-\texttt{in},\,
-\texttt{exists}
-\}.
-\]
-
-We intentionally restrict predicate expressions to a finite set of simple operators so that control-flow decisions remain fully analyzable. This design keeps the DSL semantics compact, makes interpreter behavior easier to validate, and supports sound verification of information-flow constraints by ensuring that branch and loop guards cannot embed arbitrary computation.
-
-\paragraph{Projection Operator $[\cdot]$}
-Projection $v[a]$ is interpreted by first evaluating $v$ to a structured value using $P$ and then selecting attribute $a$. The projection operator may be annotated with two optional mappings, $T_\mu$ and $\Sigma_\mu$, to account for schema mismatches across abstraction layers. If $v$ denotes the output of a tool with an abstract output schema, the abstract attribute name may differ from the corresponding concrete field name; in this case, $T_\mu$ maps the abstract key to the concrete one before projection. Similarly, if $v$ refers to a persisted value whose stored dictionary keys differ form the underlying concrete keys, $\Sigma_\mu$ resolves the requested attribute to the actual stored field before retrieving the value. 
-
-\subsection{Step Types}
-
-The DSL supports six primitive step forms.
-
-\paragraph{Retrieve.}
-A retrieve step
-\[
-(\texttt{retrieve}, a, x)
-\]
-loads the persisted artifact identified by $\alpha \in \mathsf{ArtifactId}$ into the local variable $x \in \mathsf{Var}$.
-
-This step is the only way persisted context enters the current execution scope. Making retrieval explicit is important for both verification and auditing: it marks exactly where cross-query information is reintroduced into the current plan.
-
-\paragraph{Q-LLM.}
-A quarantined LLM step
-\[
-(\texttt{q\mbox{-}llm}, [v_1,\dots,v_k], q, \sigma, x, \iota, \omega)
-\]
-invokes the quarantined LLM on inputs $[v_1,\dots,v_k]$, using prompt $q$ and output schema $\sigma$, binds the result to $x$, and records the required metadata fields \texttt{intent} and \texttt{output\_semantics}.
-
-The quarantined LLM is used for structured extraction or transformation over data that should not directly influence privileged planning.
-
-\paragraph{Tool.}
-A tool step
-\[
-(\texttt{tool}, f, [v_1,\dots,v_k], x, \iota, \omega)
-\]
-invokes abstract tool $f$ on inputs $[v_1,\dots,v_k]$, binds the result to $x$, and records the required metadata fields \texttt{intent} and \texttt{output\_semantics}.
-
-\paragraph{Display.}
-A display step
-\[
-(\texttt{display}, [v_1,\dots,v_k])
-\]
-evaluates its inputs from left to right and renders them as a single user-visible message. This allows literals and computed values to be interleaved.
-
-\paragraph{Condition.}
-A conditional step
-\[
-(\texttt{condition}, p, P_t, P_e)
-\]
-evaluates predicate $p$ and executes either the true branch $P_t$ or the false branch $P_e$.
-
-\paragraph{Loop.}
-A loop step
-\[
-(\texttt{loop}, v, x, P_b)
-\]
-evaluates $v$ to a collection or bounded range, binds each element in turn to $x$, and executes body $P_b$ on each iteration.
-
-\subsection{Well-Formed Plans}
-
-A plan is syntactically well formed iff:
-
-\begin{enumerate}
-    \item every step contains all fields required by its step kind;
-    \item each output variable is defined at most once within its scope;
-    \item every variable occurrence and projection is well defined at the point of use;
-    \item every artifact identifier appears only in a \texttt{retrieve} step;
-    \item every predicate operator belongs to $\mathcal{O}$;
-    \item loop variables are scoped only within their corresponding loop body;
-    \item both branches of every conditional are well-formed sub-plans;
-    \item every \texttt{q-llm} step specifies an output schema; and
-    \item every \texttt{tool} and \texttt{q-llm} step specifies both \texttt{intent} and \\ \texttt{output\_semantics}.
-\end{enumerate}
-
-These conditions are checked before information-flow analysis or execution begins.
-
-\subsection{Grammar}
-
-The DSL grammar is given below:
-
-\[
-\begin{array}{rcl}
-P &::=& [\, s_1, \dots, s_n \,] \\ [1mm]
-
-s &::=& s_{\mathsf{tool}}
-      \mid s_{\mathsf{retrieve}}
-      \mid s_{\mathsf{qllm}}
-      \mid s_{\mathsf{display}}
-      \mid s_{\mathsf{cond}}
-      \mid s_{\mathsf{loop}} \\  [1mm]
-
-s_{\mathsf{tool}}
-    &::=& (\texttt{tool},\, f,\, [v_1,\dots,v_k],\, x,\, \iota,\, \omega) \\ [1mm]
-
-s_{\mathsf{retrieve}}
-    &::=& (\texttt{retrieve},\, \alpha,\, x) \\ [1mm]
-
-s_{\mathsf{qllm}}
-    &::=& (\texttt{q\mbox{-}llm},\, [v_1,\dots,v_k],\, q,\, \sigma,\, x,\, \iota,\, \omega) \\ [1mm]
-
-s_{\mathsf{display}}
-    &::=& (\texttt{display},\, [v_1,\dots,v_k]) \\ [1mm]
-
-s_{\mathsf{cond}}
-    &::=& (\texttt{condition},\, p,\, P_t,\, P_e) \\ [1mm]
-
-s_{\mathsf{loop}}
-    &::=& (\texttt{loop},\, v,\, x,\, P_b) \\ [1mm]
-
-p &::=& (\mathit{op},\, v_\ell,\, v_r)
-\qquad \text{where } \mathit{op} \in \mathcal{O} \\ [1mm]
-
-v &::=& x \mid r \mid \ell \\ [1mm]
-
-[\cdot] &::=& \text{projection operator} \\ [1mm]
-
-x &\in& \mathsf{Var} \\ [1mm]
-
-a &\in& \mathsf{ArtifactId} \\ [1mm]
-
-\ell &\in& \mathsf{Lit}
-\end{array}
-\]
-
-
-\subsection{Execution state.}
-
-At any program point, the runtime state is a tuple $(P, \Sigma, \Lambda, \lambda)$, where:
-\begin{itemize}
-    \item $P : Var \rightarrow Val$ maps local variables to runtime values;
-    \item $\Sigma : ArtifactId \rightarrow Val$ maps persisted artifact identifiers to stored values only through execution 
-    of \texttt{retrieve} steps;
-    \item $\lambda : (Var) \rightarrow (C \times I)$ maps runtime values to their confidentiality--integrity labels;
-    \item $\Lambda : (ArtifactId) \rightarrow (C \times I)$ maps persisted artifacts to their confidentiality--integrity labels.
-\end{itemize}
-
-\subsection{Execution Semantics}
-
-Execution proceeds step by step.
-
-\begin{itemize}
-    \item \textbf{Retrieve:} fetch artifact $a$ from $\Sigma$ and bind the result to $x$.
-    \item \textbf{Q-LLM:} evaluate the inputs, invoke the quarantined LLM with prompt $q$ and schema $\sigma$, and bind the result to $x$.
-    \item \textbf{Tool:} evaluate the inputs, invoke the concrete implementation corresponding to abstract tool $f$, and bind the result to $x$.
-    \item \textbf{Display:} evaluate the input list and emit the rendered message.
-    \item \textbf{Condition:} evaluate the predicate and execute the selected branch.
-    \item \textbf{Loop:} evaluate the collection or range and execute the body once per element.
-\end{itemize}
-
-Because accesses to persisted context, tool invocations, and user-visible output all occur through explicit step forms, the verifier can reason about dependencies, information flow, and cross-query reuse before execution.
-
-%% ============================================================
-%%  SYSTEM OVERVIEW
+%%  SYSTEM ARCHITECTURE
 %% ============================================================
 
 \section{System Architecture}
@@ -610,7 +287,7 @@ Because accesses to persisted context, tool invocations, and user-visible output
 \begin{figure*}
     \centering
     \includegraphics[width=\textwidth]{Figure_0_Architecture_Overview}
-    \caption{System architecture overview: abstract planning, DSL verification, dual-lattice IFC enforcement, isolated execution, and persistent context.}
+    \caption{System architecture overview: trusted planning, DSL validation, optional abstract-to-concrete mapping, dual-lattice IFC verification, isolated execution, and persistent context.}
     \label{fig:architecture}
 \end{figure*}
 
@@ -618,43 +295,53 @@ Because accesses to persisted context, tool invocations, and user-visible output
 %%  Algorithms
 %% ============================================================
 \input{algorithms/alg_end_to_end}
-\input{algorithms/alg_ifc_verification}
 \input{algorithms/alg_execution}
 \input{algorithms/alg_update_context}
 
-Figure~\ref{fig:architecture} shows the architecture of our dual-lattice, multi-query agent. The design follows a plan-first execution model: the system first constructs a task plan over trusted abstractions, then maps that plan to concrete tools, statically verifies confidentiality and integrity constraints, and only then executes the resulting concrete plan. This separation is the key architectural mechanism that prevents untrusted tool metadata and tool outputs from directly influencing planning.
+Figure~\ref{fig:architecture} shows the architecture. The agent is \emph{plan-first}: for each query it commits to a complete declarative plan before any tool runs, checks that plan against the flow policy, and then executes it with a fixed interpreter that cannot revise what the plan says. The organizing principle is a separation of duty. The component that decides \emph{what to do} never observes data the adversary controls, and the components that touch adversarial data---the executor, the tools, and the quarantined model---decide nothing.
 
+\subsection{Per-Query Pipeline}
 
-\paragraph{Trust boundary.}
-The central trust boundary in the architecture lies between abstract planning and concrete execution. The planner may access only the user query, abstract tool schemas, and planner-visible context metadata. In contrast, raw tool outputs, concrete tool metadata, and persisted concrete values remain outside the planner's view and are accessible only to concretization, verification, and execution components. This boundary ensures that malicious tools cannot directly influence control-flow decisions made during planning.
+Algorithm~\ref{alg:end_to_end} gives the pipeline. Persistent context is a triple $\Sigma = (\Sigma_\alpha, \Sigma_\omega, \Sigma_\lambda)$ holding, respectively, planner-visible metadata, stored values, and stored labels, all keyed by artifact reference. Each query proceeds through six stages:
 
-\paragraph{Overview.}
-Algorithm~\ref{alg:end_to_end} presents the end-to-end workflow. For each user query $q_i$, the system first derives a planner-visible view of persistent state using $\PlannerVisibleContextFn$. This step exposes only abstract schemas and semantic metadata to the planner, while preserving the underlying concrete values and labels for later execution. The system then generates abstract tool schemas from the query, invokes the abstract planner to produce a DSL plan, and validates that plan syntactically before any concrete tool instantiation occurs.
+\begin{enumerate}
+    \item \textbf{Context projection.} $\PlannerVisibleContextFn$ derives the planner's view $\Sigma_\alpha$ of the store, leaving values and labels behind.
+    \item \textbf{Plan synthesis.} The planner emits a plan $P_\rho$ in the DSL of Section~\ref{sec:dsl} from the query, a tool catalog, and $\Sigma_\alpha$.
+    \item \textbf{Syntactic validation.} $\VerifyDSL$ checks well-formedness and variable scoping, and assigns a unique identifier to each step.
+    \item \textbf{Concretization.} Under abstract planning, $\MapTools$ binds each abstract tool named in the plan to a concrete implementation, yielding mappings $T_\mu$ and a concrete plan $P_{\mathcal{C}}$; under concrete planning this stage is the identity.
+    \item \textbf{Flow verification.} $\VerifyPlanIFCFn$ (Section~\ref{sec:ifc}) labels every value the plan derives and either rejects the plan or returns a labeled plan $P_\lambda$.
+    \item \textbf{Execution and commit.} $\ExecutePlanFn$ runs $P_\lambda$, and $\UpdateContextFn$ writes the outputs it produced back into $\Sigma$ under their verified labels.
+\end{enumerate}
 
-If the abstract plan is well formed, the system maps each abstract tool step to a concrete tool implementation and constructs a concrete executable plan. The resulting plan is then passed to the IFC verifier together with the initial label environment for the query. The verifier computes a confidentiality--integrity label for each step output and rejects the plan if any step violates the lattice constraints. Only a labeled plan that passes verification is executed.
+Two properties of this control flow matter for security. It is \emph{fail-closed}: any stage may reject, and rejection terminates the query with a failure response rather than a partially executed plan. It is also \emph{single-shot}: the planner runs once per query, and neither a validation failure, a verification failure, nor an execution result is ever fed back into planning. Consequently a rejected plan cannot be used as an oracle to search for an accepted one, and no tool result can influence the plan that consumes it.
 
-\paragraph{Trusted abstract planning.}
-The first stage of the pipeline consists of the \emph{Abstract Tool LLM} and the \emph{Abstract Planner LLM}. The Abstract Tool LLM receives the user query and produces abstract tool schemas that describe capabilities rather than installation-specific implementations. The Abstract Planner LLM then generates a structured DSL plan using only three inputs: (i) the user query, (ii) abstract tool schemas, and (iii) the planner-visible abstract context. Because this stage excludes raw tool outputs and concrete tool metadata, malicious concrete tools cannot directly alter the control flow chosen by the planner.
+\subsection{Trust Boundary}
 
-\paragraph{DSL verification and concretization.}
-The planner output is passed to the \emph{DSL Verifier}, which checks syntactic well-formedness and attaches any required metadata, such as step identifiers. Verified tool-call steps are then sent to the \emph{Tool I/O Mapping} component, which determines whether a concrete tool soundly implements the required abstract capability and, if so, produces input and output mappings between abstract and concrete schemas. The \emph{Concrete Plan Creator} combines the verified DSL plan, tool mappings, and concrete context references into a fully executable concrete
-plan.
+The trust boundary runs between planning and execution. The planner's context contains only the user query, the DSL specification with worked examples, a tool catalog, the metadata view $\Sigma_\alpha$, and the text of previously completed queries in the session together with the references they produced. Everything derived from tool execution stays on the other side: stored values $\Sigma_\omega$, labels $\Sigma_\lambda$, concrete tool results, and the abstract-to-concrete mapping functions are visible only to verification and execution.
 
-\paragraph{Initial label environment.}
-Verification begins from an initial label environment containing the labels of all values available at plan entry. This includes the current query label together with the labels of any persisted references exposed by the context manager. Labels for intermediate values are not assigned in advance; instead, they are derived compositionally by the IFC verifier as it traverses the concrete plan.
+The distinction between the two planning modes is exactly which tool catalog crosses the boundary. Under \emph{concrete} planning the catalog is the installed tool set, so adversarial tool names, descriptions, and schemas are inside the planner's context, and only tool \emph{outputs} are excluded. Under \emph{abstract} planning the catalog is synthesized from the query alone, so no installed metadata is visible during planning. Neither mode admits tool outputs or stored values, which is what makes goal G3 hold in both.
 
-\paragraph{Dual-lattice IFC enforcement.}
-Before execution, the concrete plan is checked by the \emph{IFC Enforcer}. Algorithm~\ref{alg:ifc_verification} shows this process. Each runtime value is
-labeled with a pair $(C,I)$ consisting of a confidentiality class and an integrity class. For tool steps, verification enforces both dimensions: inputs must be no more confidential than the tool is allowed to read, and inputs must be at least as trustworthy as the tool requires. Outputs inherit
-confidentiality by join and integrity by meet, so derived values are at least as confidential as their inputs and no more trustworthy than their least trustworthy source. For control-flow constructs such as conditions and loops, the verifier propagates a program-counter label so that implicit flows are also tracked.
+\subsection{Trusted Planning}
 
-Any literal introduced by the planner is treated as query-derived and inherits the current query label, since the planner operates only over trusted planning inputs and never over raw untrusted tool outputs. This ensures that literal tool arguments are incorporated into the same label-propagation model as values obtained from prior steps.
+The planner is a single LLM call whose system prompt fixes the output contract (one JSON object with a \texttt{steps} array), the step vocabulary, the reference and scoping rules, the predicate forms, and a schema for each step kind, followed by three worked example plans. Appended to it are the prior-query records, the metadata view $\Sigma_\alpha$, and the tool catalog. Output that does not parse as a plan is a terminal failure for the query.
 
-\paragraph{Execution and isolated tool use.}
-A plan that passes verification is executed by the \emph{Execution Orchestrator}. Algorithm ~\ref{alg:execute_plan} resolves step inputs, applies abstract-to-concrete input mappings, invokes concrete tools in isolated environments under the configured permissions, and maps concrete outputs back into the abstract representation expected by the rest of the plan. This stage is purely operational: it cannot alter plan structure, because the control flow has already been fixed and verified.
+Under abstract planning two additional LLM stages surround the planner. A tool-synthesis stage first invents abstract tool schemas describing the capabilities the query appears to need, and the planner writes its plan against those. A mapping stage then filters installed tools by embedding similarity to each abstract tool and asks the model to emit, for the surviving candidates, an input mapping and an output mapping between the abstract and concrete schemas. These mappings are ordinary code and are treated as untrusted: they are compiled and run in a restricted interpreter with a fixed set of permitted globals, and they run on the execution side of the boundary. An abstract tool for which no candidate yields a mapping is a terminal failure, which is why abstract planning trades utility for metadata isolation.
 
-\paragraph{Persistent context and multi-query support.}
-Multi-query interaction is supported through the \emph{Context Manager}. Algorithm~\ref{alg:update_context} shows how persistent context is split into four views: an abstract planner-visible context, an access map to map abstract parameters view to concrete parameters, underlying stored values, and a label map. This separation is crucial. The planner sees only references, schemas, and semantic metadata, while execution and verification retain access to the underlying values and their labels. As a result, persisted values can be reused across queries without exposing raw untrusted tool outputs to the planner. This preserves confidentiality and integrity across query boundaries and prevents cross-query memory poisoning from bypassing the IFC rules.
+\subsection{Isolated Execution}
+
+Verification produces a labeled plan; execution follows it exactly. The executor is an interpreter, not a model: it resolves each step's value expressions against the variable environment, dispatches tool calls, evaluates predicates, drives loops, and accumulates user-visible output. It has no authority to add, remove, or reorder steps, so control flow is fixed at the moment of verification (Algorithm~\ref{alg:execute_plan}).
+
+Three mechanisms confine what a step can do. First, each tool is invoked through a per-tool execution backend: either in the agent process or in an ephemeral container started with no network, a read-only filesystem, an unprivileged user, and a wall-clock timeout, communicating with the host only by a JSON request and response on standard streams. Second, every value crossing a tool boundary is validated against the declared JSON Schema---abstract input, concrete input, concrete output, and abstract output in turn---so a compromised tool cannot return a structurally different result than its schema promises. Third, untrusted text is interpreted only by the quarantined LLM, which is given the step's inputs and prompt, is constrained to a declared output schema, and has no tools of its own. Its purpose is extraction, not sanitization: as Section~\ref{sec:ifc} makes precise, passing data through it never raises the data's integrity, so extraction cannot launder trust.
+
+The only path from execution back to the user is the \texttt{display} step. There is no summarization pass over the trace, so no component outside the plan can decide what the user sees.
+
+\subsection{Persistent Context}
+
+Cross-query reuse is mediated by the context manager (Algorithm~\ref{alg:update_context}). After a successful execution, every value produced by a \texttt{tool} or \texttt{q-llm} step becomes an artifact under a fresh reference derived from the step's output variable and identifier. The artifact's value is written to $\Sigma_\omega$, the label that verification computed for it to $\Sigma_\lambda$, and its planner-visible description---output schema, the planner-authored \texttt{intent} and \texttt{output\_semantics} annotations, and the identifier of the query that produced it---to $\Sigma_\alpha$.
+
+This split is what makes persistence safe to expose. On the planning side, $\Sigma_\alpha$ contains no payload: the planner decides whether a prior result is worth reusing from the schema and the annotations that its own earlier plan wrote, and requests the value by reference. On the execution side, a \texttt{retrieve} step is the only way a stored value re-enters a plan, and it restores the value's stored label into the current query's label environment, where it is subject to the same tool and sink policies as a value fetched moments ago.
+
+Together these give a two-part answer to the cross-query threat of Section~\ref{sec:threat}. Delayed planning attacks require adversarial content to reach a later planner call; nothing in $\Sigma_\alpha$ is derived from tool output. Delayed execution attacks require stored adversarial content to reach a sensitive argument or sink; labels persist with values, so a value ingested as untrusted during $q_i$ is still untrusted when $q_j$ retrieves it, and the plan that misuses it is rejected before it runs. Note that the store is not the only channel the adversary has across queries: planted content typically remains in the environment as well, so a later query may re-ingest it directly. That path is covered by the same discipline, because labels are assigned at ingestion by tool policy rather than recorded once per artifact.
 
 \begin{figure*}[t]
     \centering
@@ -663,7 +350,211 @@ Multi-query interaction is supported through the \emph{Context Manager}. Algorit
     \label{fig:persistence}
 \end{figure*}
 
-Figure~\ref{fig:persistence} illustrates this split view during a multi-query interaction.
+Figure~\ref{fig:persistence} illustrates the split view during a multi-query interaction.
+
+%% ============================================================
+%%   DSL
+%% ============================================================
+
+\section{Domain-Specific Planning Language}
+\label{sec:dsl}
+
+Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top.
+
+\subsection{Design Goals}
+
+Four requirements shape the language. \textbf{Verifiability:} plans must admit static checking of both shape and information flow, which rules out arbitrary computation in guards and arbitrary expressions in arguments. \textbf{Reliable generation:} the planner must be able to emit well-formed plans consistently, which favors a small, uniform step vocabulary over a general-purpose language. \textbf{Expressiveness:} the language must cover common agentic workflows---read, extract, decide, iterate, act, report---without further constructs. \textbf{Reuse:} plans must carry the metadata needed to persist their outputs and to recognize them later.
+
+Plans are represented in JSON~\cite{json-intro}, which is parsed unambiguously, is well supported by constrained decoding~\cite{structured-ollama,json-parser}, and accommodates the per-step metadata that persistence requires.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
+    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
+    \label{fig:dsl-ifc}
+\end{figure*}
+
+Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
+
+\subsection{Syntax}
+
+Write $\mathsf{Var}$ for plan-local variables, $\mathsf{Ref}$ for artifact references naming entries of the persistent store, $\mathsf{Lit}$ for JSON literals (strings, numbers, booleans, \texttt{null}), and $\mathcal{O}$ for the permitted predicate operators
+\[
+\mathcal{O} = \{ \texttt{eq},\, \texttt{neq},\, \texttt{lt},\, \texttt{lte},\, \texttt{gt},\, \texttt{gte},\, \texttt{in},\, \texttt{exists} \}.
+\]
+A plan is an ordered list of steps, and the language has the following grammar.
+
+\[
+\begin{array}{rcl}
+P &::=& [\, s_1, \dots, s_n \,] \\[0.7mm]
+
+s &::=& (\texttt{retrieve},\, \alpha,\, x)
+      \;\mid\; (\texttt{tool},\, f,\, o,\, x,\, \iota,\, \varsigma) \\[0.7mm]
+
+  &\mid& (\texttt{q\mbox{-}llm},\, [v_1,\dots,v_k],\, \psi,\, \sigma,\, x,\, \iota,\, \varsigma) \\[0.7mm]
+
+  &\mid& (\texttt{display},\, [v_1,\dots,v_k])
+      \;\mid\; (\texttt{condition},\, p,\, P_t,\, P_e) \\[0.7mm]
+
+  &\mid& (\texttt{loop},\, v,\, x,\, P_b) \\[0.7mm]
+
+v &::=& x \;\mid\; x[\pi] \;\mid\; \ell
+      \;\mid\; [\, v_1, \dots, v_k \,] \;\mid\; o \\[0.7mm]
+
+o &::=& \{\, k_1 \colon v_1, \dots, k_m \colon v_m \,\} \\[0.7mm]
+
+\pi &::=& [\, a_1, \dots, a_j \,] \\[0.7mm]
+
+p &::=& (\mathit{op},\, v_\ell,\, v_r) \;\mid\; (\texttt{exists},\, v)
+      \quad \mathit{op} \in \mathcal{O} \\[0.7mm]
+
+x &\in& \mathsf{Var}
+\qquad \alpha \in \mathsf{Ref}
+\qquad \ell \in \mathsf{Lit}
+\end{array}
+\]
+
+Three points deserve emphasis. First, references to prior results are explicit: a value expression is a whole variable $x$, a projection $x[\pi]$ along a path $\pi$ of object keys and integer indices, a literal, or a JSON structure built from these. There is no template syntax, no arithmetic, and no user-defined function, so the set of variables a step depends on is a syntactic property of the step. Second, artifact references $\alpha$ are not ordinary values: they occur only in \texttt{retrieve}, which marks precisely where cross-query information re-enters a plan. Third, guards are drawn from the fixed operator set $\mathcal{O}$, with \texttt{exists} unary and the remainder binary; conjunction and disjunction are expressed by nesting conditionals rather than by composing predicates. Restricting guards this way keeps branch conditions analyzable and bounds the implicit flows a plan can create.
+
+\subsection{Step Forms}
+
+The language has six step forms.
+
+\paragraph{Retrieve.}
+$(\texttt{retrieve}, \alpha, x)$ loads the persisted artifact named by $\alpha$ into the fresh variable $x$. Retrieval is whole-value; projection happens later, at the point of use.
+
+\paragraph{Tool.}
+$(\texttt{tool}, f, o, x, \iota, \varsigma)$ invokes tool $f$ with the argument object $o$, binding its result to $x$. Tool steps are the only construct with external effects.
+
+\paragraph{Quarantined LLM.}
+$(\texttt{q\mbox{-}llm}, [v_1,\dots,v_k], \psi, \sigma, x, \iota, \varsigma)$ applies the quarantined model to the given inputs under prompt $\psi$, requires its answer to satisfy the JSON Schema $\sigma$, and binds it to $x$. This is the language's only means of turning unstructured content into structured values.
+
+\paragraph{Display.}
+$(\texttt{display}, [v_1,\dots,v_k])$ evaluates its items left to right and renders them as one user-visible message, interleaving literals and computed values. It is the sole output channel to the user.
+
+\paragraph{Condition.}
+$(\texttt{condition}, p, P_t, P_e)$ evaluates guard $p$ and executes exactly one of its two branch sub-plans.
+
+\paragraph{Loop.}
+$(\texttt{loop}, v, x, P_b)$ evaluates $v$ to a list, binds each element in turn to the iteration variable $x$, and executes the body once per element.
+
+Tool and quarantined-LLM steps additionally carry two mandatory annotations: an \emph{intent} $\iota$ stating why the step is being taken, and \emph{output semantics} $\varsigma$ describing what its result denotes. Both are written by the planner from trusted inputs, and they are what a later query sees when deciding whether a stored result is reusable (Section~\ref{sec:architecture}).
+
+\subsection{Well-Formed Plans}
+
+A plan is well formed if and only if:
+
+\begin{enumerate}
+    \item every step carries the fields its form requires;
+    \item every \texttt{tool} and \texttt{q\mbox{-}llm} step carries a non-empty $\iota$ and $\varsigma$, and every \texttt{q\mbox{-}llm} step carries an output schema $\sigma$;
+    \item each output variable is bound at most once along any scope path;
+    \item every variable occurrence names a variable already bound at that program point, and every projection path is a non-empty list of keys and integer indices;
+    \item every artifact reference occurs only as the $\alpha$ of a \texttt{retrieve} step;
+    \item every predicate operator lies in $\mathcal{O}$, with operand fields matching its arity;
+    \item branch-local and body-local bindings, including the iteration variable, are not visible after their construct; and
+    \item both branches of every conditional and the body of every loop are themselves well-formed plans.
+\end{enumerate}
+
+Conditions~3, 4, and 7 together make each step's dependence set unambiguous, which the flow analysis relies on. Validation is purely structural: whether a tool's arguments satisfy its declared schema is not decided here but checked against the schema at the moment of invocation, and every step receives a unique identifier during validation so that later stages can refer to it.
+
+\subsection{Execution Semantics}
+
+Execution carries a variable environment $\Omega : \mathsf{Var} \to \mathsf{Val}$, initially empty, and reads the stored values $\Sigma_\omega : \mathsf{Ref} \to \mathsf{Val}$. Value expressions are resolved structurally: $x$ yields $\Omega(x)$, $x[\pi]$ walks $\pi$ through $\Omega(x)$ and fails if a segment is absent or of the wrong kind, literals yield themselves, and composite expressions are resolved element-wise. Steps then execute in program order:
+
+\begin{itemize}
+    \item \textbf{Retrieve:} bind $\Omega(x) \leftarrow \Sigma_\omega(\alpha)$.
+    \item \textbf{Tool:} resolve $o$, invoke $f$ through its execution backend, and bind the result to $x$.
+    \item \textbf{Q-LLM:} resolve the inputs, invoke the quarantined model under $\psi$ and $\sigma$, and bind the schema-conforming result to $x$.
+    \item \textbf{Display:} resolve the items and append the rendered message to the user-visible output.
+    \item \textbf{Condition:} evaluate $p$ and execute $P_t$ or $P_e$.
+    \item \textbf{Loop:} resolve $v$, which must be a list, and execute $P_b$ once per element with $x$ bound to it.
+\end{itemize}
+
+Any step may fail---a missing projection segment, a schema violation, a tool error---and failure aborts the query rather than triggering a repair. Because access to persisted state, tool invocation, and user-visible output each have their own step form, and because value dependence is syntactic, the verifier can decide every flow in the plan before the first of these steps runs.
+
+%% ============================================================
+%%  FORMAL IFC MODEL
+%% ============================================================
+
+\section{Information Flow Model}
+\label{sec:ifc}
+
+\input{algorithms/alg_ifc_verification}
+
+We now define the flow discipline that a plan must satisfy to be executed. The model is a dual lattice in Denning's sense~\cite{denning-lattice}: one order for secrecy, one for trust, and a single rule applied at every endpoint where a plan can act.
+
+\subsection{Labels}
+
+A lattice is a partially ordered set in which every pair of elements has a unique least upper bound (join, $\sqcup$) and a unique greatest lower bound (meet, $\sqcap$). A deployment supplies two finite lattices, validated at load time to satisfy the lattice axioms.
+
+The \textbf{confidentiality lattice} $(\mathcal{L}_C, \sqsubseteq_C)$ orders data by sensitivity: $c_1 \sqsubseteq_C c_2$ means $c_1$ is no more sensitive than $c_2$, with $\bot_C$ public and $\top_C$ most secret. The \textbf{integrity lattice} $(\mathcal{L}_I, \sqsubseteq_I)$ orders data by trust: $i_1 \sqsubseteq_I i_2$ means $i_1$ is no more trustworthy than $i_2$, with $\bot_I$ untrusted and $\top_I$ most trusted. Neither lattice is required to be a chain; a deployment may separate incomparable compartments in either dimension.
+
+Each value carries a label from the product lattice $\mathcal{L} = \mathcal{L}_C \times \mathcal{L}_I$, and we write $\lambda(x) = (C(x), I(x))$ for the label of $x$. Combining two labels raises secrecy and lowers trust, so we overload $\sqcup$ on labels as
+\[
+(c_1, i_1) \sqcup (c_2, i_2) \;=\; (c_1 \sqcup_C c_2,\; i_1 \sqcap_I i_2).
+\]
+This single operator is the source of the model's asymmetry: data derived from two sources is as sensitive as the more sensitive of them and as trustworthy as the less trustworthy of them.
+
+\subsection{Flow Rule and Endpoint Policies}
+
+A flow from a source value $v_s$ to a destination $v_d$ is permitted exactly when
+\[
+\bigl(C(v_s) \sqsubseteq_C C(v_d)\bigr) \;\wedge\; \bigl(I(v_d) \sqsubseteq_I I(v_s)\bigr),
+\]
+that is, when the destination is at least as sensitive as the source and no more trustworthy than it. The first conjunct is the classical no-read-up/no-write-down constraint on secrecy~\cite{belllapadula}; the second is its dual on trust~\cite{biba}.
+
+Destinations are the endpoints at which a plan can act, and each carries a policy. Every tool $f$ has a policy
+\[
+\lambda_{\mathsf{in}}(f) = \bigl(C_{\mathsf{in}}(f), I_{\mathsf{in}}(f)\bigr),
+\qquad
+\lambda_{\mathsf{out}}(f) = \bigl(C_{\mathsf{out}}(f), I_{\mathsf{out}}(f)\bigr),
+\]
+in which $C_{\mathsf{in}}(f)$ is the highest confidentiality class $f$ is authorized to read, $I_{\mathsf{in}}(f)$ the lowest trust it will accept, and $\lambda_{\mathsf{out}}(f)$ a baseline for its results. The baseline lets a policy express what the arguments cannot: a tool whose inputs are innocuous may still return classified content, and a tool that reads the outside world returns untrusted content no matter how trusted its arguments were. The user-visible channel is treated as one further endpoint with a sink policy $\lambda_{\mathsf{disp}}$, and a tool named by a plan for which no policy exists is a configuration error, so an unknown tool fails closed rather than defaulting to permissive.
+
+Two labels seed the analysis. The \emph{query label} $\lambda_q$ is the label of the user's request, and hence of everything the planner itself writes into the plan: because the planner sees only trusted inputs, plan literals are query-derived rather than unlabeled. The store contributes $\Sigma_\lambda$, the labels under which past artifacts were persisted.
+
+\subsection{Label Propagation}
+
+Verification walks a plan in program order carrying a label environment $\lambda$, seeded from $\Sigma_\lambda$, and a program-counter label $\mathit{pc}$, seeded from $\lambda_q$. For a step $s$ whose value expressions refer to variables $x_1, \dots, x_n$, the \emph{effective input label} is
+\[
+\lambda_{\mathit{eff}}(s) \;=\; \mathit{pc} \;\sqcup\; \bigsqcup_{j=1}^{n} \lambda(x_j),
+\]
+which by the definition of $\sqcup$ is the join of the confidentiality classes and the meet of the integrity classes of everything the step depends on, together with the context in which it runs. Projections are not refined: $x[\pi]$ contributes $\lambda(x)$, so a field of a sensitive object is treated as sensitive. This is deliberately conservative and keeps labels independent of run-time shape.
+
+\paragraph{Explicit flows.}
+A \texttt{retrieve} of artifact $\alpha$ into $x$ sets $\lambda(x) \leftarrow \Sigma_\lambda(\alpha) \sqcup \mathit{pc}$, which is how a stored label is restored into the current query. A \texttt{tool} step is admitted only if its effective input label satisfies the tool's policy,
+\[
+C\bigl(\lambda_{\mathit{eff}}(s)\bigr) \sqsubseteq_C C_{\mathsf{in}}(f)
+\quad\wedge\quad
+I_{\mathsf{in}}(f) \sqsubseteq_I I\bigl(\lambda_{\mathit{eff}}(s)\bigr),
+\]
+and its result is then labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s) \sqcup \lambda_{\mathsf{out}}(f)$. Because the check is stated on the join of the arguments, it holds if and only if it holds for each argument separately, so a single untrusted argument is enough to reject a call to a tool that demands trusted inputs.
+
+A \texttt{q\mbox{-}llm} step is labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s)$ and is subject to no policy of its own. It needs none: the quarantined model has no external effects, and treating its output as exactly the join of its inputs means extraction never raises integrity and never lowers confidentiality. Summarizing an untrusted email yields an untrusted summary, so the model cannot be used to launder attacker-controlled content into a trusted argument.
+
+\paragraph{Implicit flows.}
+A step also depends on the decisions that caused it to run. For a conditional with guard $p$, the branches are analyzed under
+\[
+\mathit{pc}' \;=\; \mathit{pc} \sqcup \lambda(p),
+\]
+where $\lambda(p)$ is the effective label of the guard's operands; both branches are analyzed under the same $\mathit{pc}'$, since which branch runs is not known statically. For a loop over collection $v$, the body is analyzed under $\mathit{pc}' = \mathit{pc} \sqcup \lambda(v)$, and the iteration variable is given the label $\mathit{pc}'$ for the duration of the body, after which its binding is discarded along with the rest of the body's scope. Since every step inside a controlled region joins $\mathit{pc}'$ into its effective input label, an action scheduled only because an untrusted predicate held is itself untrusted, and is rejected if it targets a tool that requires trust.
+
+\paragraph{The display sink.}
+Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ under the same rule as a tool input, but a violation does not reject the plan: the offending item is replaced by a redaction marker and the rest of the message is delivered. Display is the one endpoint with no external effect, so redaction is strictly better than refusal---the user still receives everything they are entitled to see. Literal items are checked against $\mathit{pc}$ alone, which closes the implicit channel in which a plan reveals a high-confidentiality value by displaying a fixed string only in the branch where the guard held.
+
+\subsection{Plan Verification}
+
+Verification (Algorithm~\ref{alg:ifc_verification}) is a single static pass. A plan $P = [s_1, \dots, s_m]$ is \emph{IFC-safe} if, under the propagation rules above,
+\[
+\forall s_i \in P.\quad \mathrm{Safe}_C(s_i) \wedge \mathrm{Safe}_I(s_i),
+\]
+where $\mathrm{Safe}_C$ and $\mathrm{Safe}_I$ are the confidentiality and integrity conjuncts of the endpoint check for each step form. The pass returns either a violation---an unlabeled artifact reference, a confidentiality input violation, or an integrity input violation---or a labeled plan in which every derived value has a label. Verification is fail-closed and terminates at the first violation: an unsafe plan never reaches the executor, so no tool with external effects is invoked on a rejected path.
+
+The analysis is entirely static. Labels do not exist at run time, and the executor performs no flow checks of its own. This is sound because the executor cannot deviate from the verified plan: the set of steps, the tool each step calls, and the dependence of each step on earlier ones are all fixed before execution, so no run-time value can create a flow the pass did not consider. What run-time values can do is decide \emph{which} verified path runs, and that is precisely why both branches of every conditional are verified under the raised program-counter label. The labeled plan also supplies the labels under which outputs are persisted (Section~\ref{sec:architecture}), so the same analysis that admits a plan determines what its results are worth to later queries.
+
+\subsection{Scope of the Analysis}
+
+Three boundaries of the model are worth stating plainly. Labels are attached at endpoints rather than inferred from content: a tool's policy declares what its results are worth, and the analysis never inspects a value to decide whether it looks adversarial. Granularity is per-variable, so refining a projection or a collection element below the label of its container is not possible. And the model provides no declassification or endorsement: no operation lowers confidentiality or raises integrity, which makes the discipline simple to state but means a deployment must express any legitimate downgrade as a tool with an explicit output baseline. The next section states the end-to-end guarantees this discipline yields, and Section~\ref{sec:evaluation} measures what it costs.
 
 %% ============================================================
 %%  Security Guarantees

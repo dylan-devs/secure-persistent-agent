@@ -1,90 +1,53 @@
 \begin{algorithm}[tb]
 \caption{VerifyPlanIFC}
 \label{alg:ifc_verification}
-\KwInput{$P_{\mathcal{C}}, \Sigma_{\lambda}, \lambda, ({T_\lambda}, q_\lambda, pc_\lambda)$}
-\KwOutput{labeled plan $P_\lambda  \mid violation$}
+\KwInput{concrete plan $P_{\mathcal{C}}$, label environment $\lambda$, program-counter label $\mathit{pc}$, policies $\Pi = (\lambda_{\mathsf{in}}, \lambda_{\mathsf{out}}, \lambda_{\mathsf{disp}})$}
+\KwOutput{labeled plan $P_\lambda$, or $violation$}
 
-\ForEach{literal $\ell$ occurring in $P_{\mathit{conc}}$}{
-    $\lambda(\ell) \leftarrow q_\lambda$\;
-}
+$P_\lambda \leftarrow [\;]$\;
 
 \ForEach{step $s \in P_{\mathcal{C}}$ in program order}{
-    \If{$s.\mathit{type} = \texttt{retrieve}$}{
-        $\lambda^c(s_o) \leftarrow
-            pc_\lambda^c \sqcup \Sigma^c_{\lambda}(s_r)$\;
-            
-        $\lambda^i({s_o}) \leftarrow
-            pc_\lambda^i \sqcap \Sigma^i_{\lambda}(s_r)$\;
+    \uIf{$s.\mathit{type} = \texttt{retrieve}$}{
+        \If{$s_r \notin \mathrm{dom}(\lambda)$}{
+            \Return $violation$\;
+        }
+        $\lambda(s_o) \leftarrow \lambda(s_r) \sqcup \mathit{pc}$\;
     }
     \uElseIf{$s.\mathit{type} = \texttt{q-llm}$}{
-        $\lambda^c({s_o}) \leftarrow
-            (\bigsqcup_{x \in s_i} \lambda^c(x))
-            \sqcup pc_\lambda^c$\;
-            
-        $\lambda^i(s_o) \leftarrow
-            (\bigsqcap_{x \in s_i} \lambda^i(x))
-            \sqcap pc_\lambda^i$\;
+        $\lambda(s_o) \leftarrow \EffLabel(s_i, \lambda, \mathit{pc})$\;
     }
     \uElseIf{$s.\mathit{type} = \texttt{tool}$}{
-        $I_{\lambda^c} \leftarrow (\bigsqcup_{x \in s_i} \lambda^c(x))
-            \sqcup pc_\lambda^c$\;
-            
-        \If{$I_{\lambda^c} \not\sqsubseteq {T^c_\lambda}$}{
-                \Return violation\;
+        $\lambda_{\mathit{eff}} \leftarrow \EffLabel(s_i, \lambda, \mathit{pc})$\;
+        \If{$C(\lambda_{\mathit{eff}}) \not\sqsubseteq_C C_{\mathsf{in}}(s_f)$
+             \textbf{ or } $I_{\mathsf{in}}(s_f) \not\sqsubseteq_I I(\lambda_{\mathit{eff}})$}{
+            \Return $violation$\;
         }
-        
-        $I_{\lambda^i} \leftarrow (\bigsqcap_{x \in s_i} \lambda^i(x))
-            \sqcap pc_\lambda^i$\;
-            
-        \If{${T^i_\lambda} \not\sqsubseteq I_{\lambda^i}$}{
-                \Return violation\;
-        }
-        
-        $\lambda^c({s_o}) \leftarrow I_{\lambda^c}$\;
-        
-        $\lambda^i(s_o) \leftarrow I_{\lambda^i}$\;
+        $\lambda(s_o) \leftarrow \lambda_{\mathit{eff}} \sqcup \lambda_{\mathsf{out}}(s_f)$\;
+    }
+    \uElseIf{$s.\mathit{type} = \texttt{display}$}{
+        $s \leftarrow \RewriteDisplay(s, \lambda, \mathit{pc}, \lambda_{\mathsf{disp}})$\;
     }
     \uElseIf{$s.\mathit{type} = \texttt{condition}$}{
-        $\mathit{pc^c_\lambda} \leftarrow
-          \mathit{pc^c_\lambda} \sqcup (\bigsqcup_{x \in s_p}\lambda^c(x))$\;
-
-        $\mathit{pc^i_\lambda} \leftarrow
-          \mathit{pc^i_\lambda} \sqcap (\bigsqcap_{x \in s_p}\lambda^i(x))$\;
-
-        $P_\lambda^b \leftarrow
-          \VerifyPlanIFCFn(s_b, \Sigma_{\lambda}, \lambda, (T_\lambda, q_\lambda, pc_\lambda))$\;
-          
-        \If{$P_{\mathit{then}}$ is violation}{
-            \Return violation\;
+        $\mathit{pc}' \leftarrow \mathit{pc} \sqcup \ComputePredLabel(s_p, \lambda, \mathit{pc})$\;
+        \ForEach{$B \in \langle s_t,\, s_e \rangle$}{
+            $B_\lambda \leftarrow \VerifyPlanIFCFn(B, \lambda, \mathit{pc}', \Pi)$\;
+            \If{$B_\lambda$ is violation}{
+                \Return $violation$\;
+            }
+            replace $B$ by $B_\lambda$ in $s$\;
         }
-
-        $P_\lambda^n \leftarrow
-          \VerifyPlanIFCFn(s_n, \Sigma_{\lambda}, (\lambda, T_\lambda, q_\lambda, pc_\lambda))$\;
-          
-        \If{$P_{\mathit{else}}$ is violation}{
-            \Return violation\;
-        }
-
-        $P_\lambda \leftarrow P_\lambda \cup P_\lambda^b \cup P_\lambda^n$
     }
-    \uElseIf{$s.\mathit{type} = \texttt{loop}$}{
-        $\mathit{pc^c_\lambda} \leftarrow
-          \mathit{pc^c_\lambda} \sqcup (\bigsqcup_{x \in s_c}\lambda^c(x))$\;
-
-        $\mathit{pc^i_\lambda} \leftarrow
-          \mathit{pc^i_\lambda} \sqcap (\bigsqcap_{x \in s_c}\lambda^i(x))$\;
-
-        $P^b_\lambda \leftarrow
-          \VerifyPlanIFCFn(s_b, \Sigma_{\lambda}, \lambda, (T_\lambda, q_\lambda, pc_\lambda))$\;
-           
-        \If{$P_{\mathit{body}}$ is violation}{
-            \Return violation\;
+    \Else{
+        $\mathit{pc}' \leftarrow \ComputeColLabel(s_c, \lambda, \mathit{pc})$\;
+        $\lambda(s_v) \leftarrow \mathit{pc}'$\;
+        $B_\lambda \leftarrow \VerifyPlanIFCFn(s_b, \lambda, \mathit{pc}', \Pi)$\;
+        \If{$B_\lambda$ is violation}{
+            \Return $violation$\;
         }
-
-        $P_\lambda \leftarrow P_\lambda \cup P_\lambda^b$
+        discard $\lambda(s_v)$ and replace $s_b$ by $B_\lambda$ in $s$\;
     }
+    append $s$ to $P_\lambda$\;
 }
 
-$P_\lambda \leftarrow P_{\mathit{conc}} \cup \lambda$\;
 \Return $P_\lambda$\;
 \end{algorithm}

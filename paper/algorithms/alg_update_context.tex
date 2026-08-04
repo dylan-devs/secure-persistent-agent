@@ -1,27 +1,25 @@
 \begin{algorithm}[tb]
 \caption{UpdateContext}
 \label{alg:update_context}
-\KwInput{$\Sigma, P_\lambda, \Omega, T_\mu, T_\alpha$}
+\KwInput{context $\Sigma$, labeled plan $P_\lambda$ with label environment $\lambda$, variable environment $\Omega$, query $q$}
 \KwOutput{updated context $\Sigma$}
 
 \ForEach{step $s \in P_\lambda$ in program order}{
-    \If{$\mathsf{Persistable}(s)$}{
-        $ref \leftarrow \FreshReference()$\;
-        
-        $\Sigma_{\mu}[ref] \leftarrow \mathsf{AccessMappingFor}(s, T_\mu)$\;
-        
-        $\Sigma_{\lambda}[ref] \leftarrow \mathsf{LabelFor}(s, P_\lambda)$\;
+    \If{$\Persistable(s)$ \textbf{ and } $s_o \in \mathrm{dom}(\lambda)$}{
+        $\mathit{ref} \leftarrow \FreshReference(s)$\;
 
-        $\Sigma_{\omega}[ref] \leftarrow \Omega[s.id]$\;
+        $\Sigma_{\omega}[\mathit{ref}] \leftarrow \Omega[s_o]$\;
 
-        $\Sigma_{\mathit{\alpha}}[ref] \leftarrow \{$\;
+        $\Sigma_{\lambda}[\mathit{ref}] \leftarrow \lambda(s_o)$\;
+
+        $\Sigma_{\mathit{\alpha}}[\mathit{ref}] \leftarrow \{$\;
         \Indp
-        $\mathit{abstractSchema}: \mathsf{AbstractOutputSchemaFor}(s, T_\alpha)$\;
-        $\mathit{intent}: s_\mathit{intent},$\;
-        $\mathit{outputSemantics}: s_\mathit{outputSemantics}$\;
+        $\mathit{schema}: \mathsf{OutputSchemaFor}(s),$\;
+        $\mathit{intent}: s_\iota,$\;
+        $\mathit{outputSemantics}: s_\varsigma,$\;
+        $\mathit{sourceQuery}: q$\;
         \Indm
         $\}$\;
-
     }
 }
 

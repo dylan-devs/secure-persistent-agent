@@ -1,18 +1,16 @@
 \begin{algorithm}[t]
 \caption{InstantiateConcretePlan}
 \label{alg:concrete_planning}
-\KwInput{verified abstract plan $P_{\mathit{abs}}$, configuration $cfg$, concrete context map $\Sigma_{\mathit{val}}$}
-\KwOutput{concrete executable plan $P_{\mathit{conc}}$ or failure}
+\KwInput{verified abstract plan $P_{\alpha}$, configuration $\mathit{cfg}$}
+\KwOutput{concrete executable plan $P_{\mathcal{C}}$ and mappings $T_\mu$, or failure}
 
-$M_{\mathit{tools}} \leftarrow
-  \MapTools(P_{\mathit{abs}}.\mathit{toolSteps}, cfg.\mathit{tools})$\;
+$T_\mu \leftarrow \MapTools(P_{\alpha}.\mathit{toolSteps}, \mathit{cfg}.\mathit{tools})$\;
 
-\If{$\exists\, t \in P_{\mathit{abs}}.\mathit{toolSteps}$ with no sound implementation in $M_{\mathit{tools}}$}{
+\If{$\exists\, f \in P_{\alpha}.\mathit{toolSteps}$ with no sound implementation in $T_\mu$}{
     \Return failure\;
 }
 
-$P_{\mathit{conc}} \leftarrow
-  \CreateConcretePlan(P_{\mathit{abs}}, M_{\mathit{tools}}, \Sigma_{\mathit{val}})$\;
+$P_{\mathcal{C}} \leftarrow \CreateConcretePlan(P_{\alpha}, T_\mu)$\;
 
-\Return $P_{\mathit{conc}}$\;
+\Return $(P_{\mathcal{C}}, T_\mu)$\;
 \end{algorithm}

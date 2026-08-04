@@ -1,51 +1,42 @@
 \begin{algorithm}[tb]
 \caption{ExecutePlan}
 \label{alg:execute_plan}
-\KwInput{$P_\mathcal{C}, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, (\mathcal{M}, \mathcal{E})$}
-\KwOutput{step-outputs $\Omega$}
+\KwInput{labeled plan $P_\lambda$, stored values $\Sigma_{\omega}$, tool mappings $T_\mu$, execution policies $\mathcal{E}$, variable environment $\Omega$, user-visible output $D$}
+\KwOutput{updated $(\Omega, D)$}
 
-\ForEach{step $s \in P_\mathcal{C}$ in program order}{
-    $s_\mathit{id} \leftarrow \mathsf{CreateID}()$\;
-    \uIf{$s.\mathit{type} = \mathit{retrieve}$}{
-        $\Omega[s_\mathit{id}] \leftarrow \Sigma_{\omega}[s_r]$\;
+\ForEach{step $s \in P_\lambda$ in program order}{
+    \uIf{$s.\mathit{type} = \texttt{retrieve}$}{
+        $\Omega[s_o] \leftarrow \Sigma_{\omega}[s_r]$\;
     }
-    \uElseIf{$s_\mathit{type} = \mathit{q-llm}$}{
-        $x \leftarrow \ResolveInputs(s_i, \Sigma_{\mu}, T_\mu)$\;
-        $\Omega[s_\mathit{id}] \leftarrow
-          \QuarantinedLLM(s_q, s_o, x, \mathcal{M})$\;
+    \uElseIf{$s.\mathit{type} = \texttt{q-llm}$}{
+        $x \leftarrow \ResolveInputs(s_i, \Omega)$\;
+        $\Omega[s_o] \leftarrow \QuarantinedLLM(s_\psi, s_\sigma, x)$\;
     }
-    \uElseIf{$s_\mathit{type} = \mathit{tool}$}{
-        $x \leftarrow \ResolveInputs(s_i, \Sigma_{\mu}, T_\mu)$\;
-        $\omega \leftarrow
-          \RunToolIsolated(
-              s_t,
-              x,
-              \mathcal{E}[s_t]
-          )$\;
-        $\Omega[s_\mathit{id}] \leftarrow
-          \ApplyOutputMapping(s, \omega, T_\mu)$\;
+    \uElseIf{$s.\mathit{type} = \texttt{tool}$}{
+        $x \leftarrow \ResolveInputs(s_i, \Omega)$\;
+        $(f, m) \leftarrow T_\mu[s_f]$\;
+        $\omega \leftarrow \RunToolIsolated(f, \ApplyInputMapping(m, x), \mathcal{E}[f])$\;
+        $\Omega[s_o] \leftarrow \ApplyOutputMapping(m, \omega)$\;
     }
-    \uElseIf{$s_\mathit{type} = \mathit{condition}$}{
-        $b \leftarrow \EvalPredicate(s_p, \Sigma_{\mu}, T_\mu, \Omega)$\;
-        \If{$b$}{
-            $\Omega' \leftarrow
-              \ExecutePlanFn(s_t, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, \mathit{cfg})$\;
+    \uElseIf{$s.\mathit{type} = \texttt{display}$}{
+        append $\Render(\ResolveInputs(s_i, \Omega))$ to $D$\;
+    }
+    \uElseIf{$s.\mathit{type} = \texttt{condition}$}{
+        \uIf{$\EvalPredicate(s_p, \Omega)$}{
+            $B \leftarrow s_t$\;
         }
         \Else{
-            $\Omega' \leftarrow
-              \ExecutePlanFn(s_n, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega, \mathit{cfg})$\;
+            $B \leftarrow s_e$\;
         }
-        $\Omega \leftarrow \Omega \cup \Omega'$\;
+        $(\Omega, D) \leftarrow \ExecutePlanFn(B, \Sigma_{\omega}, T_\mu, \mathcal{E}, \Omega, D)$\;
     }
-    \uElseIf{$s_\mathit{type} = \mathit{loop}$}{
-        $\mathcal{I} \leftarrow \ResolveCollection(s_c, \Sigma_{\mu}, T_\mu, \Omega)$\;
-        $\Omega' \leftarrow \Omega \cup \mathcal{I}$\;
-        \ForEach{item $\in \mathcal{I}$}{
-            $\Omega \leftarrow \Omega \cup
-                \ExecutePlanFn(s_t, \Sigma_{\omega}, \Sigma_{\mu}, T_\mu, \Omega', \mathit{cfg})$\;
+    \Else{
+        \ForEach{$\mathit{item} \in \ResolveCollection(s_c, \Omega)$}{
+            $\Omega[s_v] \leftarrow \mathit{item}$\;
+            $(\Omega, D) \leftarrow \ExecutePlanFn(s_b, \Sigma_{\omega}, T_\mu, \mathcal{E}, \Omega, D)$\;
         }
     }
 }
 
-\Return $\Omega$\;
+\Return $(\Omega, D)$\;
 \end{algorithm}

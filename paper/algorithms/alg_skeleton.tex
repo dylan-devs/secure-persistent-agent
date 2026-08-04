@@ -1,13 +1,18 @@
 \begin{algorithm}[t]
 \caption{SingleQuerySkeleton}
 \label{alg:single_query_skeleton}
-\KwInput{user query $q$, configuration $cfg$, planner-visible context $C_{abs}$}
-\KwOutput{verified abstract plan $P_{abs}$ or failure}
-$A_{abs} \leftarrow \AbstractToolsFn(q)$\;
-$P_{raw} \leftarrow \AbstractPlannerFn(q, A_{abs}, C_{abs})$\;
-$P_{abs} \leftarrow \VerifyDSL(P_{raw})$\;
-\If{$P_{abs} = \bot$}{
+\KwInput{user query $q$, configuration $\mathit{cfg}$, planner-visible context $\Sigma_{\alpha}$}
+\KwOutput{verified plan $P_{\alpha}$ or failure}
+\uIf{$\mathit{cfg}.\mathit{mode} = \mathit{abstract}$}{
+    $T_\alpha \leftarrow \AbstractToolsFn(q)$\;
+}
+\Else{
+    $T_\alpha \leftarrow \mathit{cfg}.\mathit{tools}$\;
+}
+$P_\rho \leftarrow \PlannerFn(q, T_\alpha, \Sigma_{\alpha})$\;
+$P_{\alpha} \leftarrow \VerifyDSL(P_\rho)$\;
+\If{$P_{\alpha} = \bot$}{
     \Return failure\;
 }
-\Return $P_{abs}$\;
+\Return $P_{\alpha}$\;
 \end{algorithm}
