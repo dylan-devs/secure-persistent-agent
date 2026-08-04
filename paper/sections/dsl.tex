@@ -1,5 +1,6 @@
 \section{Domain-Specific Planning Language}
 \label{sec:dsl}
+Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
 
 Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top.
 
@@ -8,15 +9,6 @@ Plans are written in a domain-specific language (DSL) designed so that a languag
 Four requirements shape the language. \textbf{Verifiability:} plans must admit static checking of both shape and information flow, which rules out arbitrary computation in guards and arbitrary expressions in arguments. \textbf{Reliable generation:} the planner must be able to emit well-formed plans consistently, which favors a small, uniform step vocabulary over a general-purpose language. \textbf{Expressiveness:} the language must cover common agentic workflows---read, extract, decide, iterate, act, report---without further constructs. \textbf{Reuse:} plans must carry the metadata needed to persist their outputs and to recognize them later.
 
 Plans are represented in JSON~\cite{json-intro}, which is parsed unambiguously, is well supported by constrained decoding~\cite{structured-ollama,json-parser}, and accommodates the per-step metadata that persistence requires.
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.85\textwidth]{Figure_2_DSL_With_IFC}
-    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
-    \label{fig:dsl-ifc}
-\end{figure*}
-
-Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
 
 \subsection{Syntax}
 

@@ -1,6 +1,13 @@
 \section{Information Flow Model}
 \label{sec:ifc}
 
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
+    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
+    \label{fig:dsl-ifc}
+\end{figure*}
+
 \input{algorithms/alg_ifc_verification}
 
 We now define the flow discipline that a plan must satisfy to be executed. The model is a dual lattice in Denning's sense~\cite{denning-lattice}: one order for secrecy, one for trust, and a single rule applied at every endpoint where a plan can act.

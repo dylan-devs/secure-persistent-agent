@@ -79,23 +79,10 @@ Abstract IFC    & 6.7\%  & 8.9\%  & 0.0\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.85\textwidth]{agentdojo/by_suite}
-\caption{Single-query AgentDojo: per-suite baseline utility, utility under attack, and ASR.}
-\label{fig:sq-suite}
-\end{figure*}
 
 Concrete No IFC is the only competitive utility setting (53.0\% macro baseline).
 The four attack successes all occur in banking (\texttt{user\_task\_12} with four injection tasks); ASR is $0\%$ on the other suites.
 Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%---about 25--35 percentage points on workspace, slack, and travel, and 6 on banking (Appendix~\ref{app:charts}, Figure~\ref{fig:sq-ifc-cost}).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\columnwidth]{agentdojo/spa_status_stacked}
-\caption{Single-query pipeline outcomes by configuration. IFC rejection dominates Concrete IFC; abstract-to-concrete mapping failures dominate both abstract configurations.}
-\label{fig:sq-status}
-\end{figure}
 
 Figure~\ref{fig:sq-status} explains most of the utility gap.
 Without IFC, about 81\% of concrete trials reach execution.
@@ -128,12 +115,6 @@ Abstract IFC    & 9.7\%  & 8.3\%  & 0.0\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.85\textwidth]{agentdojo_mq/by_suite}
-\caption{AgentDojo-MQ: per-suite baseline utility, utility under attack, and ASR.}
-\label{fig:mq-suite}
-\end{figure*}
 
 \paragraph{IFC and pipeline status.}
 Enabling IFC lowers concrete baseline utility from 62.5\% to 35.3\% (about 19--33 percentage points by suite).

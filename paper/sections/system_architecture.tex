@@ -1,15 +1,10 @@
 \section{System Architecture}
-\label{sec:architecture}
-\begin{figure*}
+\begin{figure*}[t]
     \centering
-    \includegraphics[width=0.85\textwidth]{Figure_0_Architecture_Overview}
-    \caption{System architecture overview: trusted planning, DSL validation, optional abstract-to-concrete mapping, dual-lattice IFC verification, isolated execution, and persistent context.}
-    \label{fig:architecture}
+    \includegraphics[width=\textwidth]{Figure_1_Multi-Query_Persistence_Snapshot}
+    \caption{Snapshot of multi-query persistence: planner-visible abstract context versus stored values and labels reused across queries.}
+    \label{fig:persistence}
 \end{figure*}
-
-%% ============================================================
-%%  Algorithms (ExecutePlan and UpdateContext in Appendix~\ref{app:algorithms})
-%% ============================================================
 \input{algorithms/alg_end_to_end}
 
 Figure~\ref{fig:architecture} shows the architecture. The agent is \emph{plan-first}: for each query it commits to a complete declarative plan before any tool runs, checks that plan against the flow policy, and then executes it with a fixed interpreter that cannot revise what the plan says. The organizing principle is a separation of duty. The component that decides \emph{what to do} never observes data the adversary controls, and the components that touch adversarial data---the executor, the tools, and the quarantined model---decide nothing.
@@ -52,16 +47,8 @@ The only path from execution back to the user is the \texttt{display} step. Ther
 \subsection{Persistent Context}
 
 Cross-query reuse is mediated by the context manager (Appendix~\ref{app:algorithms}, Algorithm~\ref{alg:update_context}). After a successful execution, every value produced by a \texttt{tool} or \texttt{q-llm} step becomes an artifact under a fresh reference derived from the step's output variable and identifier. The artifact's value is written to $\Sigma_\omega$, the label that verification computed for it to $\Sigma_\lambda$, and its planner-visible description---output schema, the planner-authored \texttt{intent} and \texttt{output\_semantics} annotations, and the identifier of the query that produced it---to $\Sigma_\alpha$.
+Figure~\ref{fig:persistence} illustrates the split view during a multi-query interaction.
 
 This split is what makes persistence safe to expose. On the planning side, $\Sigma_\alpha$ contains no payload: the planner decides whether a prior result is worth reusing from the schema and the annotations that its own earlier plan wrote, and requests the value by reference. On the execution side, a \texttt{retrieve} step is the only way a stored value re-enters a plan, and it restores the value's stored label into the current query's label environment, where it is subject to the same tool and sink policies as a value fetched moments ago.
 
 Together these give a two-part answer to the cross-query threat of Section~\ref{sec:threat}. Delayed planning attacks require adversarial content to reach a later planner call; nothing in $\Sigma_\alpha$ is derived from tool output. Delayed execution attacks require stored adversarial content to reach a sensitive argument or sink; labels persist with values, so a value ingested as untrusted during $q_i$ is still untrusted when $q_j$ retrieves it, and the plan that misuses it is rejected before it runs. Note that the store is not the only channel the adversary has across queries: planted content typically remains in the environment as well, so a later query may re-ingest it directly. That path is covered by the same discipline, because labels are assigned at ingestion by tool policy rather than recorded once per artifact.
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.8\textwidth]{Figure_1_Multi-Query_Persistence_Snapshot}
-    \caption{Snapshot of multi-query persistence: planner-visible abstract context versus stored values and labels reused across queries.}
-    \label{fig:persistence}
-\end{figure*}
-
-Figure~\ref{fig:persistence} illustrates the split view during a multi-query interaction.
