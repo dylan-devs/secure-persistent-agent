@@ -1,0 +1,85 @@
+% Additional figures moved from the main Evaluation section to save pages.
+% Labels are preserved so cross-references from the main body remain valid.
+
+\subsection*{Setup figures}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_3_UserTask_Overview}
+    \caption{Overview of an AgentDojo user task and its associated injection tasks.}
+    \label{fig:usertask}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_5_Dependency_Taxonomy}
+    \caption{Dependency taxonomy used to structure multi-query episodes (e.g., sequential, selective, conditional, fan-out, and orthogonal dependencies).}
+    \label{fig:taxonomy}
+\end{figure}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figure_7_Agentdojo-MQ_Example}
+    \caption{Example AgentDojo-MQ episode showing cross-turn artifact production and retrieve-based reuse.}
+    \label{fig:mq-example}
+\end{figure*}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_6_Evaluation_Metrics}
+    \caption{Evaluation metrics for utility, attack success, and multi-query reuse.}
+    \label{fig:eval-metrics}
+\end{figure}
+
+\subsection*{Single-query charts}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo/macro_average}
+\caption{Single-query AgentDojo: attack-run--weighted macro baseline utility, utility under attack, and ASR for each configuration.}
+\label{fig:sq-macro}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo/utility_security}
+\caption{Single-query utility under attack versus ASR. Stars mark attack-run--weighted macros. Ideal points lie toward high utility and low ASR (bottom-right).}
+\label{fig:sq-util-asr}
+\end{figure}
+
+\subsection*{Multi-query charts}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo_mq/macro_average}
+\caption{AgentDojo-MQ: attack-run--weighted macro baseline utility, utility under attack, and ASR.}
+\label{fig:mq-macro}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_macro}
+\caption{AgentDojo-MQ macro soft-hit reuse, strict reuse, and unscorable rate (user-task baselines).}
+\label{fig:mq-reuse}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_by_suite}
+\caption{AgentDojo-MQ soft-hit reuse by suite (user-task baselines).}
+\label{fig:mq-reuse-suite}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/mq_vs_sq_macro_delta}
+\caption{Change in baseline-run--weighted macro metrics from single-query AgentDojo to AgentDojo-MQ.}
+\label{fig:mq-vs-sq}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/utility_vs_reuse_scatter}
+\caption{AgentDojo-MQ baseline utility versus soft-hit reuse. Stars mark macros.}
+\label{fig:mq-util-reuse}
+\end{figure}

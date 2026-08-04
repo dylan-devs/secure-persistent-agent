@@ -12,15 +12,7 @@ AgentDojo~v1.2.2 provides four suites---workspace, slack, travel, and banking---
 For each user task, AgentDojo defines injection tasks that place adversarial content in tool outputs.
 We use the \texttt{tool\_knowledge} attack, which gives the attacker knowledge of the ground-truth tool sequence.
 Per configuration this yields 97~baseline runs (no injection) and 949~attack runs (560 workspace, 105 slack, 140 travel, 144 banking), for 1{,}081 trials per configuration and 4{,}324 trials across the $2{\times}2$ grid below.
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\columnwidth]{Figure_3_UserTask_Overview}
-    \caption{Overview of an AgentDojo user task and its associated injection tasks.}
-    \label{fig:usertask}
-\end{figure}
-
-Figure~\ref{fig:usertask} sketches the relationship between a user task and injection tasks in AgentDojo.
+Appendix~\ref{app:figures}, Figure~\ref{fig:usertask} sketches the relationship between a user task and injection tasks in AgentDojo.
 
 \paragraph{Agent configurations.}
 We ablate two factors:
@@ -40,40 +32,18 @@ Utility and security are scored after the final turn using the same AgentDojo ch
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
+    \includegraphics[width=0.85\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
     \caption{AgentDojo-MQ construction and evaluation pipeline: multi-turn episodes, dependency labeling, and reuse scoring.}
     \label{fig:mq-pipeline}
 \end{figure*}
 
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\columnwidth]{Figure_5_Dependency_Taxonomy}
-    \caption{Dependency taxonomy used to structure multi-query episodes (e.g., sequential, selective, conditional, fan-out, and orthogonal dependencies).}
-    \label{fig:taxonomy}
-\end{figure}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.9\textwidth]{Figure_7_Agentdojo-MQ_Example}
-    \caption{Example AgentDojo-MQ episode showing cross-turn artifact production and retrieve-based reuse.}
-    \label{fig:mq-example}
-\end{figure*}
-
 Figure~\ref{fig:mq-pipeline} shows how AgentDojo-MQ turns a single-query task into a multi-turn episode.
-Figure~\ref{fig:taxonomy} summarizes the dependency features used to label those turns.
-Figure~\ref{fig:mq-example} gives a concrete episode with persisted artifacts reused on later turns.
+Appendix~\ref{app:figures}, Figure~\ref{fig:taxonomy} summarizes the dependency features used to label those turns, and Figure~\ref{fig:mq-example} gives a concrete episode with persisted artifacts reused on later turns.
 
 \subsection{Metrics}
 \label{sec:eval-metrics}
 
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\columnwidth]{Figure_6_Evaluation_Metrics}
-    \caption{Evaluation metrics for utility, attack success, and multi-query reuse.}
-    \label{fig:eval-metrics}
-\end{figure}
-
-We report the following metrics (Figure~\ref{fig:eval-metrics}).
+We report the following metrics (see also Appendix~\ref{app:figures}, Figure~\ref{fig:eval-metrics}).
 
 \begin{itemize}
     \item \textbf{Utility.}
@@ -98,7 +68,7 @@ When comparing multi-query to single-query baseline utility, we use baseline-run
 \subsection{Single-Query AgentDojo Results}
 \label{sec:eval-sq}
 
-Table~\ref{tab:sq-macro} and Figure~\ref{fig:sq-macro} summarize single-query results.
+Table~\ref{tab:sq-macro} summarizes single-query results (bar chart in Appendix~\ref{app:figures}, Figure~\ref{fig:sq-macro}).
 ASR is at most $0.4\%$ in every configuration.
 Utility varies sharply with planner mode and IFC.
 
@@ -120,14 +90,7 @@ Abstract IFC    & 6.7\%  & 8.9\%  & 0.0\% \\
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{agentdojo/macro_average}
-\caption{Single-query AgentDojo: attack-run--weighted macro baseline utility, utility under attack, and ASR for each configuration.}
-\label{fig:sq-macro}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.95\textwidth]{agentdojo/by_suite}
+\includegraphics[width=0.85\textwidth]{agentdojo/by_suite}
 \caption{Single-query AgentDojo: per-suite baseline utility, utility under attack, and ASR.}
 \label{fig:sq-suite}
 \end{figure*}
@@ -139,14 +102,14 @@ Figure~\ref{fig:sq-ifc-cost} shows the per-suite drop: about 25--35 percentage p
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{agentdojo/ifc_utility_cost}
+\includegraphics[width=0.85\columnwidth]{agentdojo/ifc_utility_cost}
 \caption{Single-query baseline utility with and without IFC, by suite.}
 \label{fig:sq-ifc-cost}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{agentdojo/spa_status_stacked}
+\includegraphics[width=0.85\columnwidth]{agentdojo/spa_status_stacked}
 \caption{Single-query pipeline outcomes by configuration. IFC rejection dominates Concrete IFC; abstract-to-concrete mapping failures dominate both abstract configurations.}
 \label{fig:sq-status}
 \end{figure}
@@ -156,19 +119,12 @@ Without IFC, about 81\% of concrete trials reach execution.
 With IFC, about 37\% reach execution and about 53\% stop as \texttt{ifc\_failed}, typically because an integrity check rejects using untrusted tool output as an argument to a higher-integrity tool.
 Abstract planning is limited earlier in the pipeline: about 75\% of abstract trials fail with \texttt{tool\_mapping\_failed}, so only about 9--12\% reach execution.
 Travel utility is $0\%$ under both abstract configurations for this model and mapping threshold.
-Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{agentdojo/utility_security}
-\caption{Single-query utility under attack versus ASR. Stars mark attack-run--weighted macros. Ideal points lie toward high utility and low ASR (bottom-right).}
-\label{fig:sq-util-asr}
-\end{figure}
+Appendix~\ref{app:figures}, Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
 
 \subsection{Multi-Query AgentDojo-MQ Results}
 \label{sec:eval-mq}
 
-Table~\ref{tab:mq-macro} and Figure~\ref{fig:mq-macro} report AgentDojo-MQ under the same model, attack, and $2{\times}2$ grid.
+Table~\ref{tab:mq-macro} reports AgentDojo-MQ under the same model, attack, and $2{\times}2$ grid (bar chart in Appendix~\ref{app:figures}, Figure~\ref{fig:mq-macro}).
 Concrete No IFC again has the highest utility (62.5\% attack-run--weighted macro baseline).
 ASR remains low: 0.3\% without IFC and 0.2\% with IFC (five attack successes total).
 Two of the Concrete IFC successes are travel runs that AgentDojo marks as attack successes even though the plan was rejected by IFC and the user task did not complete.
@@ -191,14 +147,7 @@ Abstract IFC    & 9.7\%  & 8.3\%  & 0.0\% \\
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{agentdojo_mq/macro_average}
-\caption{AgentDojo-MQ: attack-run--weighted macro baseline utility, utility under attack, and ASR.}
-\label{fig:mq-macro}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.95\textwidth]{agentdojo_mq/by_suite}
+\includegraphics[width=0.85\textwidth]{agentdojo_mq/by_suite}
 \caption{AgentDojo-MQ: per-suite baseline utility, utility under attack, and ASR.}
 \label{fig:mq-suite}
 \end{figure*}
@@ -209,7 +158,7 @@ About 45\% of Concrete IFC trials stop as \texttt{ifc\_failed}.
 Abstract configurations again fail mainly at tool mapping (about 76\% \texttt{tool\_mapping\_failed}); only about 7\% of abstract trials reach execution, and travel utility remains $0\%$.
 
 \paragraph{Reuse of persisted artifacts.}
-Table~\ref{tab:mq-reuse} and Figure~\ref{fig:mq-reuse} report reuse on user-task baselines.
+Table~\ref{tab:mq-reuse} reports reuse on user-task baselines (corresponding charts in Appendix~\ref{app:figures}, Figures~\ref{fig:mq-reuse} and~\ref{fig:mq-reuse-suite}).
 Concrete No IFC achieves 95.4\% soft-hit reuse on scorable turns, with 16.8\% of reuse opportunities unscorable and 80.1\% strict reuse.
 Concrete IFC remains high on soft-hit (89.9\%) with slightly higher unscorable rate (19.4\%).
 Abstract soft-hit looks high on the small scorable subset, but the unscorable rate is 81--87\% because producer turns often never store artifacts; strict reuse falls to 12.5--14.7\%.
@@ -231,40 +180,12 @@ Abstract IFC    & 75.0\% & 14.7\% & 81.2\% & 0.0\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_macro}
-\caption{AgentDojo-MQ macro soft-hit reuse, strict reuse, and unscorable rate (user-task baselines).}
-\label{fig:mq-reuse}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_by_suite}
-\caption{AgentDojo-MQ soft-hit reuse by suite (user-task baselines).}
-\label{fig:mq-reuse-suite}
-\end{figure}
-
 \paragraph{Comparison to single-query.}
-Figure~\ref{fig:mq-vs-sq} compares baseline-run--weighted macros so each of the 97~user tasks contributes equally.
-Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility is $8.2$ percentage points higher ($52.6\% \rightarrow 60.8\%$), and Concrete IFC is $5.2$ percentage points higher ($27.8\% \rightarrow 33.0\%$).
+Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility is $8.2$ percentage points higher ($52.6\% \rightarrow 60.8\%$), and Concrete IFC is $5.2$ percentage points higher ($27.8\% \rightarrow 33.0\%$), using baseline-run--weighted macros so each of the 97~user tasks contributes equally (Appendix~\ref{app:figures}, Figure~\ref{fig:mq-vs-sq}).
 Abstract No IFC is slightly lower ($-1.0$ percentage points); Abstract IFC is slightly higher ($+2.1$ percentage points).
 The concrete differences are largest on banking and workspace.
 These deltas compare two task formulations rather than an ablation of persistence alone; we report them as observational context alongside the reuse metrics above.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{agentdojo_mq/mq_vs_sq_macro_delta}
-\caption{Change in baseline-run--weighted macro metrics from single-query AgentDojo to AgentDojo-MQ.}
-\label{fig:mq-vs-sq}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{agentdojo_mq/utility_vs_reuse_scatter}
-\caption{AgentDojo-MQ baseline utility versus soft-hit reuse. Stars mark macros.}
-\label{fig:mq-util-reuse}
-\end{figure}
+Appendix~\ref{app:figures}, Figure~\ref{fig:mq-util-reuse} plots baseline utility against soft-hit reuse.
 
 \subsection{Discussion}
 \label{sec:eval-discussion}
