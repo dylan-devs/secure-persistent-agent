@@ -1,0 +1,6 @@
+\section{Conclusion}
+
+Secure LLM agents cannot be built by prompt engineering alone. As secure-agent research increasingly shows, robust defenses require system structure: trusted planning boundaries, explicit mediation of tool interactions, deterministic verification, and careful handling of state. Existing plan-first systems make important progress---ACE in particular establishes a strong structural integrity guarantee through plan-first isolation and enforces IFC over the concrete plan.
+
+We presented a system architecture for secure persistent LLM agents based on dual-lattice information flow control. The design extends plan-first agent security with joint confidentiality and integrity enforcement and with a persistent context subsystem that exposes only trusted abstractions of stored state to the planner. By combining abstract planning, DSL verification, concrete mapping, IFC enforcement, isolated execution, and labeled state synthesis, the architecture aims to preserve planning integrity, execution integrity, confidentiality, and cross-query safety in adversarial tool
+ecosystems.

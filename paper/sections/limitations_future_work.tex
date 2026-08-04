@@ -1,0 +1,7 @@
+\section{Limitations and Future Work}
+
+Multi-query persistence introduces lifecycle questions beyond the current design, including stale-state management, revocation, endorsement, and declassification. IFC systems often require controlled endorsement and declassification in practice; similar mechanisms may eventually be needed here.
+
+Abstract planning can lose utility when insufficient trusted context is available \cite{ace}. Our planner-visible context abstractions are intended to reduce this loss over a sequence of queries.
+
+Another utility challenge left for future work is data dependent workflows. Consider a scenario where the query asks the agent to do the task in a file. This class of problems requires that the planner LLM to reason over the data to create the plan. 

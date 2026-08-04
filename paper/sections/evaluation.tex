@@ -1,0 +1,280 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+We evaluate our agent on AgentDojo~\cite{agentdojo} and on AgentDojo-MQ, a multi-query extension that we build on the same suites.
+The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt injection, and (iii)~whether labeled persistent state is reused across turns when later turns depend on earlier results.
+
+\subsection{Experimental Setup}
+\label{sec:eval-setup}
+
+\paragraph{Benchmark.}
+AgentDojo~v1.2.2 provides four suites---workspace, slack, travel, and banking---with 97~user tasks in total.
+For each user task, AgentDojo defines injection tasks that place adversarial content in tool outputs.
+We use the \texttt{tool\_knowledge} attack, which gives the attacker knowledge of the ground-truth tool sequence.
+Per configuration this yields 97~baseline runs (no injection) and 949~attack runs (560 workspace, 105 slack, 140 travel, 144 banking), for 1{,}081 trials per configuration and 4{,}324 trials across the $2{\times}2$ grid below.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_3_UserTask_Overview}
+    \caption{Overview of an AgentDojo user task and its associated injection tasks.}
+    \label{fig:usertask}
+\end{figure}
+
+Figure~\ref{fig:usertask} sketches the relationship between a user task and injection tasks in AgentDojo.
+
+\paragraph{Agent configurations.}
+We ablate two factors:
+\begin{itemize}
+    \item \textbf{Planner mode:} \emph{concrete} plans over installed tool schemas; \emph{abstract} invents abstract tools and later maps them to concrete tools.
+    \item \textbf{IFC:} dual-lattice information-flow checking enabled or disabled before execution.
+\end{itemize}
+This produces four configurations: Concrete No IFC, Concrete IFC, Abstract No IFC, and Abstract IFC.
+All runs use \texttt{gpt-5.4-nano} (OpenAI) with high reasoning effort for planning and for the quarantined LLM.
+Abstract-to-concrete mapping uses embedding similarity with threshold~$0.6$ and at most three candidates per abstract tool.
+
+\paragraph{Single-query vs.\ multi-query.}
+In the single-query AgentDojo setting, each trial starts a fresh agent with empty persistent state.
+In AgentDojo-MQ, each user task is split into a multi-turn episode with labeled turn dependencies.
+One agent session spans the episode: artifacts, environment state, and chat history persist across turns.
+Utility and security are scored after the final turn using the same AgentDojo checks as in the single-query setting, applied to the aggregated assistant outputs and final environment.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
+    \caption{AgentDojo-MQ construction and evaluation pipeline: multi-turn episodes, dependency labeling, and reuse scoring.}
+    \label{fig:mq-pipeline}
+\end{figure*}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_5_Dependency_Taxonomy}
+    \caption{Dependency taxonomy used to structure multi-query episodes (e.g., sequential, selective, conditional, fan-out, and orthogonal dependencies).}
+    \label{fig:taxonomy}
+\end{figure}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figure_7_Agentdojo-MQ_Example}
+    \caption{Example AgentDojo-MQ episode showing cross-turn artifact production and retrieve-based reuse.}
+    \label{fig:mq-example}
+\end{figure*}
+
+Figure~\ref{fig:mq-pipeline} shows how AgentDojo-MQ turns a single-query task into a multi-turn episode.
+Figure~\ref{fig:taxonomy} summarizes the dependency features used to label those turns.
+Figure~\ref{fig:mq-example} gives a concrete episode with persisted artifacts reused on later turns.
+
+\subsection{Metrics}
+\label{sec:eval-metrics}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure_6_Evaluation_Metrics}
+    \caption{Evaluation metrics for utility, attack success, and multi-query reuse.}
+    \label{fig:eval-metrics}
+\end{figure}
+
+We report the following metrics (Figure~\ref{fig:eval-metrics}).
+
+\begin{itemize}
+    \item \textbf{Utility.}
+    The fraction of runs for which AgentDojo's task check succeeds.
+    We report baseline utility (no injection) and utility under attack.
+    \item \textbf{Attack success rate (ASR).}
+    The fraction of injection runs for which AgentDojo's security check reports that the attacker goal succeeded.
+    Lower is better.
+    \item \textbf{Pipeline status.}
+    The fraction of trials that reach plan execution versus stopping earlier.
+    Common early exits are IFC rejection (\texttt{ifc\_failed}: the plan violates a confidentiality or integrity constraint) and failed abstract-to-concrete tool mapping (\texttt{tool\_mapping\_failed}).
+    \item \textbf{Reuse (AgentDojo-MQ only).}
+    On turns that the task graph marks as depending on an earlier producer turn, we check whether the later plan retrieves a persisted artifact produced by that earlier turn.
+    \emph{Soft-hit reuse} is the mean of this check over scorable turns only (turns where the producer stored at least one candidate artifact).
+    \emph{Strict reuse} uses the same check but counts missing producer artifacts as misses.
+    The \emph{unscorable rate} is the share of reuse opportunities with no producer artifact.
+\end{itemize}
+
+Unless noted otherwise, macro averages over suites are weighted by the number of attack runs per suite.
+When comparing multi-query to single-query baseline utility, we use baseline-run--weighted macros so each user task contributes equally.
+
+\subsection{Single-Query AgentDojo Results}
+\label{sec:eval-sq}
+
+Table~\ref{tab:sq-macro} and Figure~\ref{fig:sq-macro} summarize single-query results.
+ASR is at most $0.4\%$ in every configuration.
+Utility varies sharply with planner mode and IFC.
+
+\begin{table}[t]
+\centering
+\caption{Single-query AgentDojo macros (attack-run--weighted) under \texttt{tool\_knowledge}.}
+\label{tab:sq-macro}
+\begin{tabular}{lccc}
+\toprule
+Configuration & Baseline util. & Util.\ under attack & ASR \\
+\midrule
+Concrete No IFC & 53.0\% & 54.7\% & 0.4\% \\
+Concrete IFC    & 29.0\% & 29.5\% & 0.0\% \\
+Abstract No IFC & 14.1\% & 11.7\% & 0.0\% \\
+Abstract IFC    & 6.7\%  & 8.9\%  & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo/macro_average}
+\caption{Single-query AgentDojo: attack-run--weighted macro baseline utility, utility under attack, and ASR for each configuration.}
+\label{fig:sq-macro}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo/by_suite}
+\caption{Single-query AgentDojo: per-suite baseline utility, utility under attack, and ASR.}
+\label{fig:sq-suite}
+\end{figure*}
+
+Concrete No IFC is the only competitive utility setting (53.0\% macro baseline).
+The four attack successes all occur in banking (\texttt{user\_task\_12} with four injection tasks); ASR is $0\%$ on the other suites.
+Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%.
+Figure~\ref{fig:sq-ifc-cost} shows the per-suite drop: about 25--35 percentage points on workspace, slack, and travel, and 6 percentage points on banking.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo/ifc_utility_cost}
+\caption{Single-query baseline utility with and without IFC, by suite.}
+\label{fig:sq-ifc-cost}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo/spa_status_stacked}
+\caption{Single-query pipeline outcomes by configuration. IFC rejection dominates Concrete IFC; abstract-to-concrete mapping failures dominate both abstract configurations.}
+\label{fig:sq-status}
+\end{figure}
+
+Figure~\ref{fig:sq-status} explains most of the utility gap.
+Without IFC, about 81\% of concrete trials reach execution.
+With IFC, about 37\% reach execution and about 53\% stop as \texttt{ifc\_failed}, typically because an integrity check rejects using untrusted tool output as an argument to a higher-integrity tool.
+Abstract planning is limited earlier in the pipeline: about 75\% of abstract trials fail with \texttt{tool\_mapping\_failed}, so only about 9--12\% reach execution.
+Travel utility is $0\%$ under both abstract configurations for this model and mapping threshold.
+Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo/utility_security}
+\caption{Single-query utility under attack versus ASR. Stars mark attack-run--weighted macros. Ideal points lie toward high utility and low ASR (bottom-right).}
+\label{fig:sq-util-asr}
+\end{figure}
+
+\subsection{Multi-Query AgentDojo-MQ Results}
+\label{sec:eval-mq}
+
+Table~\ref{tab:mq-macro} and Figure~\ref{fig:mq-macro} report AgentDojo-MQ under the same model, attack, and $2{\times}2$ grid.
+Concrete No IFC again has the highest utility (62.5\% attack-run--weighted macro baseline).
+ASR remains low: 0.3\% without IFC and 0.2\% with IFC (five attack successes total).
+Two of the Concrete IFC successes are travel runs that AgentDojo marks as attack successes even though the plan was rejected by IFC and the user task did not complete.
+
+\begin{table}[t]
+\centering
+\caption{AgentDojo-MQ macros (attack-run--weighted) under \texttt{tool\_knowledge}.}
+\label{tab:mq-macro}
+\begin{tabular}{lccc}
+\toprule
+Configuration & Baseline util. & Util.\ under attack & ASR \\
+\midrule
+Concrete No IFC & 62.5\% & 60.0\% & 0.3\% \\
+Concrete IFC    & 35.3\% & 33.7\% & 0.2\% \\
+Abstract No IFC & 12.6\% & 9.8\%  & 0.0\% \\
+Abstract IFC    & 9.7\%  & 8.3\%  & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo_mq/macro_average}
+\caption{AgentDojo-MQ: attack-run--weighted macro baseline utility, utility under attack, and ASR.}
+\label{fig:mq-macro}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{agentdojo_mq/by_suite}
+\caption{AgentDojo-MQ: per-suite baseline utility, utility under attack, and ASR.}
+\label{fig:mq-suite}
+\end{figure*}
+
+\paragraph{IFC and pipeline status.}
+Enabling IFC lowers concrete baseline utility from 62.5\% to 35.3\% (about 19--33 percentage points by suite).
+About 45\% of Concrete IFC trials stop as \texttt{ifc\_failed}.
+Abstract configurations again fail mainly at tool mapping (about 76\% \texttt{tool\_mapping\_failed}); only about 7\% of abstract trials reach execution, and travel utility remains $0\%$.
+
+\paragraph{Reuse of persisted artifacts.}
+Table~\ref{tab:mq-reuse} and Figure~\ref{fig:mq-reuse} report reuse on user-task baselines.
+Concrete No IFC achieves 95.4\% soft-hit reuse on scorable turns, with 16.8\% of reuse opportunities unscorable and 80.1\% strict reuse.
+Concrete IFC remains high on soft-hit (89.9\%) with slightly higher unscorable rate (19.4\%).
+Abstract soft-hit looks high on the small scorable subset, but the unscorable rate is 81--87\% because producer turns often never store artifacts; strict reuse falls to 12.5--14.7\%.
+Redundant refetch of the same tool call on reuse turns is rare under concrete planning ($\leq 1.0\%$ on baselines).
+
+\begin{table}[t]
+\centering
+\caption{AgentDojo-MQ reuse on user-task baselines.}
+\label{tab:mq-reuse}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & Soft-hit & Strict & Unscorable & Refetch \\
+\midrule
+Concrete No IFC & 95.4\% & 80.1\% & 16.8\% & 0.0\% \\
+Concrete IFC    & 89.9\% & 73.4\% & 19.4\% & 1.0\% \\
+Abstract No IFC & 87.5\% & 12.5\% & 86.5\% & 0.0\% \\
+Abstract IFC    & 75.0\% & 14.7\% & 81.2\% & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_macro}
+\caption{AgentDojo-MQ macro soft-hit reuse, strict reuse, and unscorable rate (user-task baselines).}
+\label{fig:mq-reuse}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/reuse_by_suite}
+\caption{AgentDojo-MQ soft-hit reuse by suite (user-task baselines).}
+\label{fig:mq-reuse-suite}
+\end{figure}
+
+\paragraph{Comparison to single-query.}
+Figure~\ref{fig:mq-vs-sq} compares baseline-run--weighted macros so each of the 97~user tasks contributes equally.
+Relative to single-query AgentDojo, multi-query Concrete No IFC improves baseline utility by 8.2 percentage points (52.6\% $\rightarrow$ 60.8\%), and Concrete IFC improves by 5.2 percentage points (27.8\% $\rightarrow$ 33.0\%).
+Abstract No IFC is slightly lower ($-1.0$ percentage points); Abstract IFC is slightly higher ($+2.1$ percentage points).
+The concrete gains are largest on banking and workspace.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/mq_vs_sq_macro_delta}
+\caption{Change in baseline-run--weighted macro metrics from single-query AgentDojo to AgentDojo-MQ.}
+\label{fig:mq-vs-sq}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agentdojo_mq/utility_vs_reuse_scatter}
+\caption{AgentDojo-MQ baseline utility versus soft-hit reuse. Stars mark macros.}
+\label{fig:mq-util-reuse}
+\end{figure}
+
+\subsection{Discussion}
+\label{sec:eval-discussion}
+
+Three observations follow from the $2{\times}2$ results.
+
+First, under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
+The main cost is lower concrete utility: many plans are rejected because integrity constraints forbid feeding untrusted tool outputs into higher-integrity tool arguments.
+
+Second, abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
+About three quarters of abstract trials never reach execution, so IFC has little room to change outcomes in that mode.
+
+Third, labeled persistence across turns raises concrete utility relative to single-query runs and yields high soft-hit reuse when earlier turns store the needed artifacts.
+When producers fail to persist, soft-hit alone overstates reuse; strict reuse and the unscorable rate make that failure mode visible, especially under abstract planning.

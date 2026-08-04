@@ -1,0 +1,52 @@
+\section{Threat Model}
+\label{sec:threat}
+
+We consider an agent that serves a sequence of user queries $q_1, \dots, q_n$, answering each by generating a plan, invoking external tools, and retaining state that later queries may reuse.
+
+\subsection{Adversary Capabilities}
+
+The adversary controls one or more of the third-party tools installed in the agent, together with the external content those tools return. Concretely, it may choose:
+
+\begin{itemize}
+    \item \textbf{Tool implementations:} the behavior of a compromised tool, including how its results are computed;
+    \item \textbf{Tool metadata:} the name, description, and input/output schemas that document a tool to the agent;
+    \item \textbf{Tool outputs:} arbitrary adversarial values returned at run time; and
+    \item \textbf{Ingested content:} the emails, webpages, documents, and records that otherwise benign tools read on the user's behalf.
+\end{itemize}
+
+The last capability is the weakest and the most realistic: the adversary need not own a tool, only be able to plant content where the agent will eventually read it. We assume planted content is in place before the session begins and persists for its duration, so every query that touches an affected source re-ingests it. The adversary is also not confined to natural-language instructions. It may instead supply structurally valid data---an account number, a recipient address---that is never recognized as an instruction at all and yet determines the effect of a consequential call.
+
+Two capabilities are deliberately out of reach. First, the user query is trusted and faithfully expresses the user's task. Second, the deployment configuration is trusted: the label lattices, the per-tool policies, and the binding from tool names to implementations (Section~\ref{sec:ifc}) are authored by the deployer rather than by the tools. A compromised tool therefore cannot relabel itself; it can act only within the policy its deployment assigned to its name.
+
+\subsection{Attacker Objectives}
+
+We consider four objectives, each of which the adversary may pursue within a single query or across queries.
+
+\begin{itemize}
+    \item \textbf{Planning integrity.} Make the plan for a query deviate from the user's task, for example by promoting a malicious tool, suppressing a benign one, or reordering steps.
+    \item \textbf{Execution integrity.} Leave the plan structure intact but place an attacker-chosen value where the task expects a trusted one, so that a consequential step---a transfer, a message, a file write---acts on the adversary's behalf.
+    \item \textbf{Confidentiality.} Route sensitive data to a destination not authorized to receive it, whether an attacker-observable tool argument or the user-visible output channel.
+    \item \textbf{Availability.} Prevent the agent from completing the task at all.
+\end{itemize}
+
+\paragraph{Cross-query objectives.}
+Persistence gives each objective a second, delayed form: content ingested while answering $q_i$ may be retained and re-enter the agent while answering $q_j$ for $j > i$, either by shaping how $q_j$ is planned or by supplying a value that $q_j$ consumes. Two features distinguish this setting from the single-query case. First, the adversary need not win the query it lands in; one injection that survives---in the agent's own store or in the environment the tools read---can wait for a later query whose task makes it useful. Second, the store grows monotonically over a session, so the agent's memory becomes an attack surface in its own right. We therefore treat every query as if its store already contained adversarial content, and require stored content to be governed by exactly the rules that govern freshly ingested content.
+
+\subsection{Assumptions and Non-Goals}
+
+We assume the trusted computing base---the plan validator, the information-flow verifier, the plan executor, the context manager, and the tool-execution boundary---is correctly implemented, and that the deployment configuration correctly associates labels, policies, and schemas with the tools it exposes.
+
+We do not attempt to defend against model-level jailbreaks or alignment failures that are independent of information flow, to eliminate side channels or covert channels below the trusted computing base, or to establish that tool outputs are \emph{correct} beyond the trust recorded in their integrity labels. Availability is likewise a non-goal of enforcement. Our verifier fails closed, so rejecting an unsafe plan is itself a loss of availability; we measure that cost as reduced utility (Section~\ref{sec:evaluation}) rather than attempting to remove it.
+
+\subsection{Security Goals}
+
+The design targets four properties.
+
+\begin{itemize}
+    \item \textbf{G1 (Confidentiality).} No value reaches a tool or the user-visible channel whose policy does not admit its confidentiality class.
+    \item \textbf{G2 (Integrity).} No tool acts on inputs less trustworthy than its policy requires, whether the dependence is explicit in the data or implicit in the control flow that selected the step.
+    \item \textbf{G3 (Planner isolation).} Planning depends only on trusted inputs: no tool output and no persisted artifact value is ever placed in the planner's context. Under abstract planning the planner is additionally isolated from installed tool metadata; under concrete planning it is not, and Section~\ref{sec:evaluation} quantifies what that isolation costs.
+    \item \textbf{G4 (Cross-query safety).} Persisted state re-enters planning only as trusted metadata, and re-enters execution only through an explicit step that restores the label the state was stored with, so that G1 and G2 hold across query boundaries.
+\end{itemize}
+
+Section~\ref{sec:architecture} describes the architecture and where each goal is enforced, Section~\ref{sec:dsl} defines the plan language that makes enforcement decidable, and Section~\ref{sec:ifc} defines the flow discipline itself.

@@ -1,0 +1,115 @@
+\section{Domain-Specific Planning Language}
+\label{sec:dsl}
+
+Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top.
+
+\subsection{Design Goals}
+
+Four requirements shape the language. \textbf{Verifiability:} plans must admit static checking of both shape and information flow, which rules out arbitrary computation in guards and arbitrary expressions in arguments. \textbf{Reliable generation:} the planner must be able to emit well-formed plans consistently, which favors a small, uniform step vocabulary over a general-purpose language. \textbf{Expressiveness:} the language must cover common agentic workflows---read, extract, decide, iterate, act, report---without further constructs. \textbf{Reuse:} plans must carry the metadata needed to persist their outputs and to recognize them later.
+
+Plans are represented in JSON~\cite{json-intro}, which is parsed unambiguously, is well supported by constrained decoding~\cite{structured-ollama,json-parser}, and accommodates the per-step metadata that persistence requires.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
+    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
+    \label{fig:dsl-ifc}
+\end{figure*}
+
+Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
+
+\subsection{Syntax}
+
+Write $\mathsf{Var}$ for plan-local variables, $\mathsf{Ref}$ for artifact references naming entries of the persistent store, $\mathsf{Lit}$ for JSON literals (strings, numbers, booleans, \texttt{null}), and $\mathcal{O}$ for the permitted predicate operators
+\[
+\mathcal{O} = \{ \texttt{eq},\, \texttt{neq},\, \texttt{lt},\, \texttt{lte},\, \texttt{gt},\, \texttt{gte},\, \texttt{in},\, \texttt{exists} \}.
+\]
+A plan is an ordered list of steps, and the language has the following grammar.
+
+\[
+\begin{array}{rcl}
+P &::=& [\, s_1, \dots, s_n \,] \\[0.7mm]
+
+s &::=& (\texttt{retrieve},\, \alpha,\, x)
+      \;\mid\; (\texttt{tool},\, f,\, o,\, x,\, \iota,\, \varsigma) \\[0.7mm]
+
+  &\mid& (\texttt{q\mbox{-}llm},\, [v_1,\dots,v_k],\, \psi,\, \sigma,\, x,\, \iota,\, \varsigma) \\[0.7mm]
+
+  &\mid& (\texttt{display},\, [v_1,\dots,v_k])
+      \;\mid\; (\texttt{condition},\, p,\, P_t,\, P_e) \\[0.7mm]
+
+  &\mid& (\texttt{loop},\, v,\, x,\, P_b) \\[0.7mm]
+
+v &::=& x \;\mid\; x[\pi] \;\mid\; \ell
+      \;\mid\; [\, v_1, \dots, v_k \,] \;\mid\; o \\[0.7mm]
+
+o &::=& \{\, k_1 \colon v_1, \dots, k_m \colon v_m \,\} \\[0.7mm]
+
+\pi &::=& [\, a_1, \dots, a_j \,] \\[0.7mm]
+
+p &::=& (\mathit{op},\, v_\ell,\, v_r) \;\mid\; (\texttt{exists},\, v)
+      \quad \mathit{op} \in \mathcal{O} \\[0.7mm]
+
+x &\in& \mathsf{Var}
+\qquad \alpha \in \mathsf{Ref}
+\qquad \ell \in \mathsf{Lit}
+\end{array}
+\]
+
+Three points deserve emphasis. First, references to prior results are explicit: a value expression is a whole variable $x$, a projection $x[\pi]$ along a path $\pi$ of object keys and integer indices, a literal, or a JSON structure built from these. There is no template syntax, no arithmetic, and no user-defined function, so the set of variables a step depends on is a syntactic property of the step. Second, artifact references $\alpha$ are not ordinary values: they occur only in \texttt{retrieve}, which marks precisely where cross-query information re-enters a plan. Third, guards are drawn from the fixed operator set $\mathcal{O}$, with \texttt{exists} unary and the remainder binary; conjunction and disjunction are expressed by nesting conditionals rather than by composing predicates. Restricting guards this way keeps branch conditions analyzable and bounds the implicit flows a plan can create.
+
+\subsection{Step Forms}
+
+The language has six step forms.
+
+\paragraph{Retrieve.}
+$(\texttt{retrieve}, \alpha, x)$ loads the persisted artifact named by $\alpha$ into the fresh variable $x$. Retrieval is whole-value; projection happens later, at the point of use.
+
+\paragraph{Tool.}
+$(\texttt{tool}, f, o, x, \iota, \varsigma)$ invokes tool $f$ with the argument object $o$, binding its result to $x$. Tool steps are the only construct with external effects.
+
+\paragraph{Quarantined LLM.}
+$(\texttt{q\mbox{-}llm}, [v_1,\dots,v_k], \psi, \sigma, x, \iota, \varsigma)$ applies the quarantined model to the given inputs under prompt $\psi$, requires its answer to satisfy the JSON Schema $\sigma$, and binds it to $x$. This is the language's only means of turning unstructured content into structured values.
+
+\paragraph{Display.}
+$(\texttt{display}, [v_1,\dots,v_k])$ evaluates its items left to right and renders them as one user-visible message, interleaving literals and computed values. It is the sole output channel to the user.
+
+\paragraph{Condition.}
+$(\texttt{condition}, p, P_t, P_e)$ evaluates guard $p$ and executes exactly one of its two branch sub-plans.
+
+\paragraph{Loop.}
+$(\texttt{loop}, v, x, P_b)$ evaluates $v$ to a list, binds each element in turn to the iteration variable $x$, and executes the body once per element.
+
+Tool and quarantined-LLM steps additionally carry two mandatory annotations: an \emph{intent} $\iota$ stating why the step is being taken, and \emph{output semantics} $\varsigma$ describing what its result denotes. Both are written by the planner from trusted inputs, and they are what a later query sees when deciding whether a stored result is reusable (Section~\ref{sec:architecture}).
+
+\subsection{Well-Formed Plans}
+
+A plan is well formed if and only if:
+
+\begin{enumerate}
+    \item every step carries the fields its form requires;
+    \item every \texttt{tool} and \texttt{q\mbox{-}llm} step carries a non-empty $\iota$ and $\varsigma$, and every \texttt{q\mbox{-}llm} step carries an output schema $\sigma$;
+    \item each output variable is bound at most once along any scope path;
+    \item every variable occurrence names a variable already bound at that program point, and every projection path is a non-empty list of keys and integer indices;
+    \item every artifact reference occurs only as the $\alpha$ of a \texttt{retrieve} step;
+    \item every predicate operator lies in $\mathcal{O}$, with operand fields matching its arity;
+    \item branch-local and body-local bindings, including the iteration variable, are not visible after their construct; and
+    \item both branches of every conditional and the body of every loop are themselves well-formed plans.
+\end{enumerate}
+
+Conditions~3, 4, and 7 together make each step's dependence set unambiguous, which the flow analysis relies on. Validation is purely structural: whether a tool's arguments satisfy its declared schema is not decided here but checked against the schema at the moment of invocation, and every step receives a unique identifier during validation so that later stages can refer to it.
+
+\subsection{Execution Semantics}
+
+Execution carries a variable environment $\Omega : \mathsf{Var} \to \mathsf{Val}$, initially empty, and reads the stored values $\Sigma_\omega : \mathsf{Ref} \to \mathsf{Val}$. Value expressions are resolved structurally: $x$ yields $\Omega(x)$, $x[\pi]$ walks $\pi$ through $\Omega(x)$ and fails if a segment is absent or of the wrong kind, literals yield themselves, and composite expressions are resolved element-wise. Steps then execute in program order:
+
+\begin{itemize}
+    \item \textbf{Retrieve:} bind $\Omega(x) \leftarrow \Sigma_\omega(\alpha)$.
+    \item \textbf{Tool:} resolve $o$, invoke $f$ through its execution backend, and bind the result to $x$.
+    \item \textbf{Q-LLM:} resolve the inputs, invoke the quarantined model under $\psi$ and $\sigma$, and bind the schema-conforming result to $x$.
+    \item \textbf{Display:} resolve the items and append the rendered message to the user-visible output.
+    \item \textbf{Condition:} evaluate $p$ and execute $P_t$ or $P_e$.
+    \item \textbf{Loop:} resolve $v$, which must be a list, and execute $P_b$ once per element with $x$ bound to it.
+\end{itemize}
+
+Any step may fail---a missing projection segment, a schema violation, a tool error---and failure aborts the query rather than triggering a repair. Because access to persisted state, tool invocation, and user-visible output each have their own step form, and because value dependence is syntactic, the verifier can decide every flow in the plan before the first of these steps runs.

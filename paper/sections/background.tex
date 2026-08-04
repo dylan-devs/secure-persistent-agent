@@ -1,0 +1,53 @@
+\section{Background}
+\label{sec:background}
+
+This section reviews the concepts used in the rest of the paper: how LLM agents execute, how prompt injection attacks them, how information-flow control states secrecy and trust, and how recent plan-first defenses apply those ideas.
+
+\subsection{LLM Agents}
+LLM agents add planning, memory, and tools so a model can interact with external systems rather than only generate text~\cite{toolformer,llmbasedagentssurvey}.
+Given a user request, the agent must choose tools, fill arguments, and use returned results across multiple steps---for example reading email, querying a calendar, or calling a booking API.
+
+Two execution styles matter for security.
+In an \emph{interleaved} (ReAct-style) loop, the model alternates reasoning, tool calls, and observations, and each observation may change the next decision~\cite{react}.
+Flexibility is high, but so is exposure: untrusted tool output enters the planning context immediately.
+In a \emph{plan-first} design, the agent first builds a multi-step plan from trusted inputs and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
+The pattern was proposed to avoid re-sending a growing transcript on every step rather than to resist attacks~\cite{rewoo}, but the separation it imposes also reduces the chance that retrieved content rewrites control flow at runtime.
+It does not remove all risk: untrusted values can still appear as tool \emph{arguments} and change external side effects even when the step sequence is fixed.
+
+\subsection{Prompt Injection Attacks}
+Prompt injection embeds adversarial instructions in LLM inputs so the model departs from the intended task~\cite{formalizingbencpromptinjection,notwhatyousignedupfor}.
+The root issue is that instructions and data share the same natural-language channel.
+\emph{Direct} injection targets a channel the attacker controls; \emph{indirect} injection hides instructions in content the agent later reads---emails, webpages, files, or tool outputs~\cite{notwhatyousignedupfor,injecagent}.
+Agents are especially exposed because ingesting external content is part of normal operation.
+
+Attacks affect both \emph{control flow} (which tools run, in what order) and \emph{data flow} (which values those tools receive)~\cite{camel}.
+A plan may look correct while an attacker-chosen string still becomes a transfer recipient or email destination, which is why an injected payload need not read as an instruction at all.
+Tool \emph{metadata} is another carrier: names, descriptions, and schemas are usually placed in the model context to guide tool use~\cite{openai2025functioncalling,langchain2024tool}, so a malicious description can bias selection or misuse otherwise benign tools~\cite{toolhijacker,xthp,ace}.
+Secure designs must therefore treat tool documentation, schemas, and outputs as security-relevant inputs.
+
+\subsection{Information-Flow Security}
+Information-flow control (IFC) regulates how data may propagate through a system~\cite{ifc-typed-language,language-based-ifc}.
+Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
+Two classical instantiations read that order in opposite directions.
+\textbf{Confidentiality} lattices treat the order as secrecy, and Bell--LaPadula's no-read-up/no-write-down rule keeps sensitive data from reaching less privileged sinks~\cite{belllapadula}.
+\textbf{Integrity} lattices treat the order as trust, and Biba's dual rule keeps high-integrity actions from depending on less trusted inputs~\cite{biba}.
+For agents both matter, and neither implies the other.
+A system that tracks only secrecy can still let an untrusted webpage value drive a high-impact tool call; no secret leaves, but the action is subverted.
+A system that tracks only trust can still route a private message to a destination the user never authorized.
+
+IFC can be realized in more than one way.
+A \emph{uniform dual-lattice} policy labels every value with a confidentiality--integrity pair drawn from the product of the two lattices, so that combining values raises secrecy and lowers trust, and checks one flow rule at every endpoint where the agent can act; each tool contributes only the lattice elements its policy declares.
+Alternatively, systems may attach richer metadata---for example CaMeL's capabilities that record provenance sources and allowed readers---and enforce \emph{per-tool} policies written as general programs~\cite{camel}.
+CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require \texttt{send\_money} arguments to come from a trusted user source).
+That expressiveness is strictly more general than comparing two labels, and it buys checks a lattice cannot state.
+Its cost is that policies are use-case-specific and written in unrestricted Python, so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
+Our design takes the dual-lattice route so secrecy and trust share one checkable discipline over the plan.
+
+\subsection{Plan-First Defenses and Abstract Tools}
+Plan-first defenses fix intended control flow before untrusted outputs can rewrite planning.
+CaMeL compiles the trusted user query with a Privileged LLM into executable code, parses untrusted tool text with a Quarantined LLM, and mediates tool calls through capabilities and per-tool policies~\cite{camel}.
+The Privileged LLM sees the code it wrote and never the contents of the variables that code produces, so a tool result cannot redirect the program.
+ACE instead has the planner invent trusted \emph{abstract} tool schemas from the query alone, map them to concrete installed tools, then verify and execute the concrete plan in isolation~\cite{ace}.
+Abstract planning keeps malicious tool descriptions out of the planner context; ACE also checks a secrecy lattice over the concrete plan, while multi-query labeled persistence is left open.
+Abstract planning has a cost that appears even with no attacker present: a plan fails outright when no installed tool can be bound to an abstract one, and ACE reports the same effect as lost utility when the query alone carries too little trusted context to describe the capability it needs~\cite{ace}.
+Our system combines plan-first structure with dual-lattice IFC and adds a label-preserving artifact store for cross-query reuse, optionally using abstract tools when isolation from installed schemas is required.
