@@ -247,9 +247,10 @@ Abstract IFC    & 75.0\% & 14.7\% & 81.2\% & 0.0\% \\
 
 \paragraph{Comparison to single-query.}
 Figure~\ref{fig:mq-vs-sq} compares baseline-run--weighted macros so each of the 97~user tasks contributes equally.
-Relative to single-query AgentDojo, multi-query Concrete No IFC improves baseline utility by 8.2 percentage points (52.6\% $\rightarrow$ 60.8\%), and Concrete IFC improves by 5.2 percentage points (27.8\% $\rightarrow$ 33.0\%).
+Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility is $8.2$ percentage points higher ($52.6\% \rightarrow 60.8\%$), and Concrete IFC is $5.2$ percentage points higher ($27.8\% \rightarrow 33.0\%$).
 Abstract No IFC is slightly lower ($-1.0$ percentage points); Abstract IFC is slightly higher ($+2.1$ percentage points).
-The concrete gains are largest on banking and workspace.
+The concrete differences are largest on banking and workspace.
+These deltas compare two task formulations rather than an ablation of persistence alone; we report them as observational context alongside the reuse metrics above.
 
 \begin{figure}[t]
 \centering
@@ -276,5 +277,5 @@ The main cost is lower concrete utility: many plans are rejected because integri
 Second, abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
 About three quarters of abstract trials never reach execution, so IFC has little room to change outcomes in that mode.
 
-Third, labeled persistence across turns raises concrete utility relative to single-query runs and yields high soft-hit reuse when earlier turns store the needed artifacts.
+Third, on AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
 When producers fail to persist, soft-hit alone overstates reuse; strict reuse and the unscorable rate make that failure mode visible, especially under abstract planning.

@@ -1,6 +1,11 @@
 \section{Conclusion}
+\label{sec:conclusion}
 
-Secure LLM agents cannot be built by prompt engineering alone. As secure-agent research increasingly shows, robust defenses require system structure: trusted planning boundaries, explicit mediation of tool interactions, deterministic verification, and careful handling of state. Existing plan-first systems make important progress---ACE in particular establishes a strong structural integrity guarantee through plan-first isolation and enforces IFC over the concrete plan.
+Prompt engineering alone cannot secure tool-using LLM agents: untrusted content enters the same channel as instructions, and consequential actions need enforceable constraints on secrecy and trust.
+This paper presents a plan-first architecture that closes three gaps relative to prior system-level defenses.
+A declarative DSL fixes control flow and data dependences before any tool runs; dual-lattice IFC checks confidentiality and integrity against per-tool policies on the full plan; and a label-preserving artifact store lets later queries reuse results while exposing only planner-safe metadata.
 
-We presented a system architecture for secure persistent LLM agents based on dual-lattice information flow control. The design extends plan-first agent security with joint confidentiality and integrity enforcement and with a persistent context subsystem that exposes only trusted abstractions of stored state to the planner. By combining abstract planning, DSL verification, concrete mapping, IFC enforcement, isolated execution, and labeled state synthesis, the architecture aims to preserve planning integrity, execution integrity, confidentiality, and cross-query safety in adversarial tool
-ecosystems.
+On AgentDojo and AgentDojo-MQ under \texttt{tool\_knowledge}, dual-lattice IFC holds attack success at $0.0\%$ single-query and $0.2\%$ multi-query, at a substantial concrete utility cost.
+Across multi-query episodes, later turns retrieve stored labeled artifacts on the large majority of scorable reuse opportunities without placing payloads in the planner.
+Abstract planning remains limited mainly by tool mapping.
+Together, these results support plan-first dual-lattice IFC with labeled persistence as a practical path toward agents that remain useful across queries without treating the context window as an unchecked memory.

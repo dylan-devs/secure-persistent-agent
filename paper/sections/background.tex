@@ -29,8 +29,8 @@ Secure designs must therefore treat tool documentation, schemas, and outputs as 
 Information-flow control (IFC) regulates how data may propagate through a system~\cite{ifc-typed-language,language-based-ifc}.
 Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
 Two classical instantiations read that order in opposite directions.
-\textbf{Confidentiality} lattices treat the order as secrecy, and Bell--LaPadula's no-read-up/no-write-down rule keeps sensitive data from reaching less privileged sinks~\cite{belllapadula}.
-\textbf{Integrity} lattices treat the order as trust, and Biba's dual rule keeps high-integrity actions from depending on less trusted inputs~\cite{biba}.
+\textbf{Confidentiality} lattices treat the order as secrecy: Bell--LaPadula's no-read-up / no-write-down rule forbids sensitive data from flowing to less secret sinks~\cite{belllapadula}.
+\textbf{Integrity} lattices treat the order as trust: Biba's dual rule (no-read-down / no-write-up) forbids less trusted data from influencing higher-integrity actions~\cite{biba}.
 For agents both matter, and neither implies the other.
 A system that tracks only secrecy can still let an untrusted webpage value drive a high-impact tool call; no secret leaves, but the action is subverted.
 A system that tracks only trust can still route a private message to a destination the user never authorized.

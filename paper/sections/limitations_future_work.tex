@@ -1,7 +1,22 @@
 \section{Limitations and Future Work}
+\label{sec:limitations}
 
-Multi-query persistence introduces lifecycle questions beyond the current design, including stale-state management, revocation, endorsement, and declassification. IFC systems often require controlled endorsement and declassification in practice; similar mechanisms may eventually be needed here.
+Several limits of the current design are worth stating explicitly.
 
-Abstract planning can lose utility when insufficient trusted context is available \cite{ace}. Our planner-visible context abstractions are intended to reduce this loss over a sequence of queries.
+\paragraph{Utility under IFC.}
+Fail-closed dual-lattice checking rejects many plans that would feed untrusted tool outputs into higher-integrity arguments.
+That is the intended integrity guarantee, but it is also the main concrete utility cost on AgentDojo and AgentDojo-MQ.
+Recovering useful workflows without weakening the lattice---for example through narrower tool policies, finer-grained labels, or carefully scoped endorsement---is left open.
 
-Another utility challenge left for future work is data dependent workflows. Consider a scenario where the query asks the agent to do the task in a file. This class of problems requires that the planner LLM to reason over the data to create the plan. 
+\paragraph{Abstract planning.}
+Abstract-to-concrete mapping, not IFC, is the dominant failure mode in abstract configurations: roughly three quarters of trials never reach execution.
+Better matching, richer trusted context for synthesis, and planner-visible artifact metadata that better describes reusable capabilities remain future work~\cite{ace}.
+
+\paragraph{No declassification or endorsement.}
+The model never lowers confidentiality or raises integrity.
+Legitimate downgrades must be encoded as tools with explicit output baselines, which is simple but inflexible for long-lived stores that need revocation, stale-state expiry, or controlled release of previously secret results.
+
+\paragraph{Data-dependent planning.}
+Because the planner never sees tool payloads, it cannot inspect file contents, inbox text, or other runtime data when choosing the next structure of the plan.
+Workflows that require ``read this and then decide what tools to call'' must either be expressed with runtime \texttt{condition}/\texttt{loop} over schemas the planner already trusts, or fall outside the plan-first boundary.
+Supporting such tasks without reopening the planner to untrusted text is an open challenge.

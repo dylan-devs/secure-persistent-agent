@@ -56,7 +56,9 @@ x &\in& \mathsf{Var}
 \end{array}
 \]
 
-Three points deserve emphasis. First, references to prior results are explicit: a value expression is a whole variable $x$, a projection $x[\pi]$ along a path $\pi$ of object keys and integer indices, a literal, or a JSON structure built from these. There is no template syntax, no arithmetic, and no user-defined function, so the set of variables a step depends on is a syntactic property of the step. Second, artifact references $\alpha$ are not ordinary values: they occur only in \texttt{retrieve}, which marks precisely where cross-query information re-enters a plan. Third, guards are drawn from the fixed operator set $\mathcal{O}$, with \texttt{exists} unary and the remainder binary; conjunction and disjunction are expressed by nesting conditionals rather than by composing predicates. Restricting guards this way keeps branch conditions analyzable and bounds the implicit flows a plan can create.
+Value expressions only name data---variables, projections, literals, or JSON built from these---never templates, arithmetic, or user-defined functions, so each step's dependence set is readable from its syntax.
+Artifact references $\alpha$ appear only in \texttt{retrieve}, marking where cross-query state re-enters a plan.
+Guards use the fixed operators in $\mathcal{O}$ (\texttt{exists} unary, the rest binary); conjunction and disjunction are nested conditionals rather than composed predicates, which keeps branches analyzable and bounds implicit flows.
 
 \subsection{Step Forms}
 
