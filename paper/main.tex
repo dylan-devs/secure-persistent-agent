@@ -1,16 +1,21 @@
 \pdfminorversion=7
 \documentclass[conference]{IEEEtran}
 
+\usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
 \input{algorithms/macros}
+\usepackage[section]{placeins}
 
 \usepackage{threeparttable}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{xcolor}
-\usepackage{url}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage{textcomp}
+\lstset{upquote=true}
 \graphicspath{{./figures/}{./charts/}}
 
 \newcommand{\wang}[1]{{\color{blue} #1}}
@@ -81,21 +86,27 @@ Across multi-query episodes, later turns retrieve a stored labeled artifact on $
 
 \appendices
 
+\onecolumn
 \section{Additional Algorithms}
 \label{app:algorithms}
 \input{sections/app_algorithms}
 
-\section{Additional Figures and Tables}
+
+\onecolumn
+\section{Additional Figures}
 \label{app:figures}
 \input{sections/app_figures}
 
-\section{Example Workflows}
-\label{app:workflows}
-This appendix will include example workflows.
 
+\onecolumn
+\section{Additional Figures Charts}
+\label{app:charts}
+\input{sections/app_charts}
+
+
+\onecolumn
 \section{Prompts}
 \label{app:prompts}
-This appendix will include planner and quarantined-LLM prompts.
-
+\input{sections/app_prompts}
 
 \end{document}

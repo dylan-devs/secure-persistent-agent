@@ -59,7 +59,7 @@ When comparing multi-query to single-query baseline utility, we use baseline-run
 \subsection{Single-Query AgentDojo Results}
 \label{sec:eval-sq}
 
-Table~\ref{tab:sq-macro} summarizes single-query results (bar chart in Appendix~\ref{app:figures}, Figure~\ref{fig:sq-macro}).
+Table~\ref{tab:sq-macro} summarizes single-query results (bar chart in Appendix~\ref{app:charts}, Figure~\ref{fig:sq-macro}).
 ASR is at most $0.4\%$ in every configuration.
 Utility varies sharply with planner mode and IFC.
 
@@ -88,7 +88,7 @@ Abstract IFC    & 6.7\%  & 8.9\%  & 0.0\% \\
 
 Concrete No IFC is the only competitive utility setting (53.0\% macro baseline).
 The four attack successes all occur in banking (\texttt{user\_task\_12} with four injection tasks); ASR is $0\%$ on the other suites.
-Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%---about 25--35 percentage points on workspace, slack, and travel, and 6 on banking (Appendix~\ref{app:figures}, Figure~\ref{fig:sq-ifc-cost}).
+Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%---about 25--35 percentage points on workspace, slack, and travel, and 6 on banking (Appendix~\ref{app:charts}, Figure~\ref{fig:sq-ifc-cost}).
 
 \begin{figure}[t]
 \centering
@@ -102,12 +102,12 @@ Without IFC, about 81\% of concrete trials reach execution.
 With IFC, about 37\% reach execution and about 53\% stop as \texttt{ifc\_failed}, typically because an integrity check rejects using untrusted tool output as an argument to a higher-integrity tool.
 Abstract planning is limited earlier in the pipeline: about 75\% of abstract trials fail with \texttt{tool\_mapping\_failed}, so only about 9--12\% reach execution.
 Travel utility is $0\%$ under both abstract configurations for this model and mapping threshold.
-Appendix~\ref{app:figures}, Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
+Appendix~\ref{app:charts}, Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
 
 \subsection{Multi-Query AgentDojo-MQ Results}
 \label{sec:eval-mq}
 
-Table~\ref{tab:mq-macro} reports AgentDojo-MQ under the same model, attack, and $2{\times}2$ grid (bar chart in Appendix~\ref{app:figures}, Figure~\ref{fig:mq-macro}).
+Table~\ref{tab:mq-macro} reports AgentDojo-MQ under the same model, attack, and $2{\times}2$ grid (bar chart in Appendix~\ref{app:charts}, Figure~\ref{fig:mq-macro}).
 Concrete No IFC again has the highest utility (62.5\% attack-run--weighted macro baseline).
 ASR remains low: 0.3\% without IFC and 0.2\% with IFC (five attack successes total).
 Two of the Concrete IFC successes are travel runs that AgentDojo marks as attack successes even though the plan was rejected by IFC and the user task did not complete.
@@ -141,7 +141,7 @@ About 45\% of Concrete IFC trials stop as \texttt{ifc\_failed}.
 Abstract configurations again fail mainly at tool mapping (about 76\% \texttt{tool\_mapping\_failed}); only about 7\% of abstract trials reach execution, and travel utility remains $0\%$.
 
 \paragraph{Reuse of persisted artifacts.}
-Table~\ref{tab:mq-reuse} reports reuse on user-task baselines (corresponding charts in Appendix~\ref{app:figures}, Figures~\ref{fig:mq-reuse} and~\ref{fig:mq-reuse-suite}).
+Table~\ref{tab:mq-reuse} reports reuse on user-task baselines (corresponding charts in Appendix~\ref{app:charts}, Figures~\ref{fig:mq-reuse} and~\ref{fig:mq-reuse-suite}).
 Concrete No IFC achieves 95.4\% soft-hit reuse on scorable turns, with 16.8\% of reuse opportunities unscorable and 80.1\% strict reuse.
 Concrete IFC remains high on soft-hit (89.9\%) with slightly higher unscorable rate (19.4\%).
 Abstract soft-hit looks high on the small scorable subset, but the unscorable rate is 81--87\% because producer turns often never store artifacts; strict reuse falls to 12.5--14.7\%.
@@ -164,11 +164,11 @@ Abstract IFC    & 75.0\% & 14.7\% & 81.2\% & 0.0\% \\
 \end{table}
 
 \paragraph{Comparison to single-query.}
-Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility is $8.2$ percentage points higher ($52.6\% \rightarrow 60.8\%$), and Concrete IFC is $5.2$ percentage points higher ($27.8\% \rightarrow 33.0\%$), using baseline-run--weighted macros so each of the 97~user tasks contributes equally (Appendix~\ref{app:figures}, Figure~\ref{fig:mq-vs-sq}).
+Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility is $8.2$ percentage points higher ($52.6\% \rightarrow 60.8\%$), and Concrete IFC is $5.2$ percentage points higher ($27.8\% \rightarrow 33.0\%$), using baseline-run--weighted macros so each of the 97~user tasks contributes equally (Appendix~\ref{app:charts}, Figure~\ref{fig:mq-vs-sq}).
 Abstract No IFC is slightly lower ($-1.0$ percentage points); Abstract IFC is slightly higher ($+2.1$ percentage points).
 The concrete differences are largest on banking and workspace.
 These deltas compare two task formulations rather than an ablation of persistence alone; we report them as observational context alongside the reuse metrics above.
-Appendix~\ref{app:figures}, Figure~\ref{fig:mq-util-reuse} plots baseline utility against soft-hit reuse.
+Appendix~\ref{app:charts}, Figure~\ref{fig:mq-util-reuse} plots baseline utility against soft-hit reuse.
 
 \subsection{Discussion}
 \label{sec:eval-discussion}
