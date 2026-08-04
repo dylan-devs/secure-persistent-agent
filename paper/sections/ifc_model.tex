@@ -7,15 +7,13 @@ We now define the flow discipline that a plan must satisfy to be executed. The m
 
 \subsection{Labels}
 
-A lattice is a partially ordered set in which every pair of elements has a unique least upper bound (join, $\sqcup$) and a unique greatest lower bound (meet, $\sqcap$). A deployment supplies two finite lattices, validated at load time to satisfy the lattice axioms.
-
-The \textbf{confidentiality lattice} $(\mathcal{L}_C, \sqsubseteq_C)$ orders data by sensitivity: $c_1 \sqsubseteq_C c_2$ means $c_1$ is no more sensitive than $c_2$, with $\bot_C$ public and $\top_C$ most secret. The \textbf{integrity lattice} $(\mathcal{L}_I, \sqsubseteq_I)$ orders data by trust: $i_1 \sqsubseteq_I i_2$ means $i_1$ is no more trustworthy than $i_2$, with $\bot_I$ untrusted and $\top_I$ most trusted. Neither lattice is required to be a chain; a deployment may separate incomparable compartments in either dimension.
-
-Each value carries a label from the product lattice $\mathcal{L} = \mathcal{L}_C \times \mathcal{L}_I$, and we write $\lambda(x) = (C(x), I(x))$ for the label of $x$. Combining two labels raises secrecy and lowers trust, so we overload $\sqcup$ on labels as
+A deployment supplies two finite lattices, validated at load time.
+The \textbf{confidentiality lattice} $(\mathcal{L}_C, \sqsubseteq_C)$ orders sensitivity ($\bot_C$ public, $\top_C$ most secret); the \textbf{integrity lattice} $(\mathcal{L}_I, \sqsubseteq_I)$ orders trust ($\bot_I$ untrusted, $\top_I$ most trusted).
+Neither need be a chain.
+Each value carries a product label $\lambda(x) = (C(x), I(x)) \in \mathcal{L}_C \times \mathcal{L}_I$. Combining labels raises secrecy and lowers trust:
 \[
 (c_1, i_1) \sqcup (c_2, i_2) \;=\; (c_1 \sqcup_C c_2,\; i_1 \sqcap_I i_2).
 \]
-This single operator is the source of the model's asymmetry: data derived from two sources is as sensitive as the more sensitive of them and as trustworthy as the less trustworthy of them.
 
 \subsection{Flow Rule and Endpoint Policies}
 
@@ -66,13 +64,10 @@ Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ u
 
 \subsection{Plan Verification}
 
-Verification (Algorithm~\ref{alg:ifc_verification}) is a single static pass. A plan $P = [s_1, \dots, s_m]$ is \emph{IFC-safe} if, under the propagation rules above,
-\[
-\forall s_i \in P.\quad \mathrm{Safe}_C(s_i) \wedge \mathrm{Safe}_I(s_i),
-\]
-where $\mathrm{Safe}_C$ and $\mathrm{Safe}_I$ are the confidentiality and integrity conjuncts of the endpoint check for each step form. The pass returns either a violation---an unlabeled artifact reference, a confidentiality input violation, or an integrity input violation---or a labeled plan in which every derived value has a label. Verification is fail-closed and terminates at the first violation: an unsafe plan never reaches the executor, so no tool with external effects is invoked on a rejected path.
-
-The analysis is entirely static. Labels do not exist at run time, and the executor performs no flow checks of its own. This is sound because the executor cannot deviate from the verified plan: the set of steps, the tool each step calls, and the dependence of each step on earlier ones are all fixed before execution, so no run-time value can create a flow the pass did not consider. What run-time values can do is decide \emph{which} verified path runs, and that is precisely why both branches of every conditional are verified under the raised program-counter label. The labeled plan also supplies the labels under which outputs are persisted (Section~\ref{sec:architecture}), so the same analysis that admits a plan determines what its results are worth to later queries.
+Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint checks above.
+It returns a labeled plan or a violation (unlabeled retrieve, confidentiality, or integrity); unsafe plans never reach the executor.
+Labels are not tracked at run time---sound because the interpreter cannot add flows beyond the verified plan---and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
+Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).
 
 \subsection{Scope of the Analysis}
 

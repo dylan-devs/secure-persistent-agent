@@ -29,16 +29,7 @@ In the single-query AgentDojo setting, each trial starts a fresh agent with empt
 In AgentDojo-MQ, each user task is split into a multi-turn episode with labeled turn dependencies.
 One agent session spans the episode: artifacts, environment state, and chat history persist across turns.
 Utility and security are scored after the final turn using the same AgentDojo checks as in the single-query setting, applied to the aggregated assistant outputs and final environment.
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.85\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
-    \caption{AgentDojo-MQ construction and evaluation pipeline: multi-turn episodes, dependency labeling, and reuse scoring.}
-    \label{fig:mq-pipeline}
-\end{figure*}
-
-Figure~\ref{fig:mq-pipeline} shows how AgentDojo-MQ turns a single-query task into a multi-turn episode.
-Appendix~\ref{app:figures}, Figure~\ref{fig:taxonomy} summarizes the dependency features used to label those turns, and Figure~\ref{fig:mq-example} gives a concrete episode with persisted artifacts reused on later turns.
+Appendix~\ref{app:figures}, Figure~\ref{fig:mq-pipeline} shows the construction pipeline; Figures~\ref{fig:taxonomy} and~\ref{fig:mq-example} give the dependency taxonomy and a concrete reuse episode.
 
 \subsection{Metrics}
 \label{sec:eval-metrics}
@@ -97,15 +88,7 @@ Abstract IFC    & 6.7\%  & 8.9\%  & 0.0\% \\
 
 Concrete No IFC is the only competitive utility setting (53.0\% macro baseline).
 The four attack successes all occur in banking (\texttt{user\_task\_12} with four injection tasks); ASR is $0\%$ on the other suites.
-Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%.
-Figure~\ref{fig:sq-ifc-cost} shows the per-suite drop: about 25--35 percentage points on workspace, slack, and travel, and 6 percentage points on banking.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\columnwidth]{agentdojo/ifc_utility_cost}
-\caption{Single-query baseline utility with and without IFC, by suite.}
-\label{fig:sq-ifc-cost}
-\end{figure}
+Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%---about 25--35 percentage points on workspace, slack, and travel, and 6 on banking (Appendix~\ref{app:figures}, Figure~\ref{fig:sq-ifc-cost}).
 
 \begin{figure}[t]
 \centering
