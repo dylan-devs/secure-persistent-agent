@@ -1,6 +1,13 @@
 \section{Evaluation}
 \label{sec:evaluation}
 
+\begin{figure*}
+    \centering
+    \includegraphics[width=\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
+    \caption{AgentDojo-MQ construction and evaluation pipeline: multi-turn episodes, dependency labeling, and reuse scoring.}
+    \label{fig:mq-pipeline}
+\end{figure*}
+
 We evaluate our agent on AgentDojo~\cite{agentdojo} and on AgentDojo-MQ, a multi-query extension that we build on the same suites.
 The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt injection, and (iii)~whether labeled persistent state is reused across turns when later turns depend on earlier results.
 

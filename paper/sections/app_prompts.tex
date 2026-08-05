@@ -6,7 +6,7 @@
 This appendix reproduces the developer (system) and user prompts used by SPA at evaluation time.
 Each listing is the full prompt template for that stage: optional blocks, few-shot examples, and runtime values appear as angle-bracket placeholders (e.g.\ \texttt{<FEWSHOT\_EXAMPLE>}, \texttt{<USER\_QUERY>}, \texttt{<TOOL\_CATALOG>}) rather than as expanded text.
 Optional sections such as environment context and prior-query records are omitted at runtime when empty; they are shown here so the template shape is complete.
-We omit third-party AgentDojo ReAct baseline prompts and development-only probe scripts.
+
 
 \lstset{
   language={},
@@ -41,8 +41,8 @@ Under concrete planning the catalog is the installed tool set; under abstract pl
 \label{app:prompt-qllm}
 
 Each \texttt{q-llm} step is executed by a model with no tools and no plan memory (Section~\ref{sec:architecture}).
-The step-local natural-language objective $\psi$ and inputs are authored by the planner and supplied as a JSON object \texttt{\{"prompt": $\psi$, "inputs": $\ldots$\}}; the instructions below are fixed.
-The Responses API additionally constrains the reply to the step's \texttt{output\_schema}.
+The step-local natural-language objective $\psi$ and inputs $[v_1,\dots,v_k]$ are authored by the planner and supplied as a JSON object \texttt{\{"prompt": $\psi$, "inputs": $[v_1,\dots,v_k]$}; the instructions below are fixed.
+The API additionally constrains the reply to the step's output schema $\sigma$.
 
 \label{lst:prompt-qllm}
 \lstinputlisting{prompts/qllm.txt}
@@ -71,7 +71,7 @@ The abstract-tool JSON is embedded in the developer message; the concrete candid
 \label{app:prompt-mq}
 
 AgentDojo-MQ converts each single-message AgentDojo task into a multi-turn episode.
-The instructions below ask a model to write one natural user utterance per turn from a deterministic turn brief; they are used only in benchmark construction, not by the agent at runtime.
+The instructions below ask a model to write one natural user utterance per turn from a deterministic \textit{turn brief}; they are used only in benchmark construction, not by the agent at runtime.
 
 \label{lst:prompt-mq}
 \lstinputlisting{prompts/mq_phrasing.txt}
