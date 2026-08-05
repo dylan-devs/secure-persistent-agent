@@ -15,21 +15,29 @@ Per configuration this yields 97~baseline runs (no injection) and 949~attack run
 Appendix~\ref{app:figures}, Figure~\ref{fig:usertask} sketches the relationship between a user task and injection tasks in AgentDojo.
 
 \paragraph{Agent configurations.}
-We ablate two factors:
-\begin{itemize}
-    \item \textbf{Planner mode:} \emph{concrete} plans over installed tool schemas; \emph{abstract} invents abstract tools and later maps them to concrete tools.
-    \item \textbf{IFC:} dual-lattice information-flow checking enabled or disabled before execution.
-\end{itemize}
-This produces four configurations: Concrete No IFC, Concrete IFC, Abstract No IFC, and Abstract IFC.
+We ablate planner mode (\emph{concrete} over installed schemas vs.\ \emph{abstract} invent-then-map) and IFC (enabled vs.\ disabled), yielding Concrete/Abstract $\times$ No~IFC/IFC.
 All runs use \texttt{gpt-5.4-nano} (OpenAI) with high reasoning effort for planning and for the quarantined LLM.
 Abstract-to-concrete mapping uses embedding similarity with threshold~$0.6$ and at most three candidates per abstract tool.
 
 \paragraph{Single-query vs.\ multi-query.}
-In the single-query AgentDojo setting, each trial starts a fresh agent with empty persistent state.
-In AgentDojo-MQ, each user task is split into a multi-turn episode with labeled turn dependencies.
-One agent session spans the episode: artifacts, environment state, and chat history persist across turns.
-Utility and security are scored after the final turn using the same AgentDojo checks as in the single-query setting, applied to the aggregated assistant outputs and final environment.
-Appendix~\ref{app:figures}, Figure~\ref{fig:mq-pipeline} shows the construction pipeline; Figures~\ref{fig:taxonomy} and~\ref{fig:mq-example} give the dependency taxonomy and a concrete reuse episode.
+In the single-query setting, each trial starts a fresh agent with empty persistent state.
+In AgentDojo-MQ (Section~\ref{sec:eval-mq-construction}), one session spans a multi-turn episode: artifacts, environment, and chat history persist across turns; utility and security are scored once after the final turn with the same AgentDojo checks on aggregated outputs and the final environment.
+
+\subsection{Constructing AgentDojo-MQ}
+\label{sec:eval-mq-construction}
+
+AgentDojo leaves open continued interaction without a context reset---where labeled persistence matters and an early injection can wait for a later usable query~\cite{agentdojo}.
+We convert every v1.2.2 user task into a multi-turn episode over the same tools, environments, injections, and checks, recovering the information-flow structure latent in each single-message goal and packaging it as successive turns with gold reuse labels (Appendix~\ref{app:figures}, Figures~\ref{fig:mq-pipeline}--\ref{fig:mq-example}).
+
+We label each of the 97~tasks with a non-exclusive dependency taxonomy (Figure~\ref{fig:taxonomy}): \emph{sequential} (SEQ; later work needs an earlier artifact; all~97), \emph{selection} (SEL; choose from a set;~77), \emph{conditional} (COND; predicate gates a later action;~9), \emph{fan-out} (FAN; one artifact drives sibling actions;~12), and \emph{orthogonal compound} (ORTH; ordered sub-goals with no data flow;~11).
+Joins and numeric edge derivations are modeled as SEQ rather than separate classes.
+Per task we write an artifact dependency graph (tools, artifacts, predicates, answers) whose edges record produce/consume relations under those labels.
+
+A deterministic segmenter cuts each graph into $\geq$2 turns (soft max~5; ORTH clusters are not merged across independent sub-goals).
+Cuts fall on SEQ/COND/FAN into tools or answers---not on SEL or produce alone---so search-then-select stays together while producer--consumer pairs split.
+Converging joins set \texttt{depends\_on} from branch artifacts; those labels are the gold for reuse scoring (Section~\ref{sec:eval-metrics}).
+An LLM phrases each turn brief into one natural utterance that covers only that turn, reuses constants from the original prompt, and never invents values the agent must discover (Appendix~\ref{app:prompt-mq}).
+Injections apply once at episode start; the session resets between episodes.
 
 \subsection{Metrics}
 \label{sec:eval-metrics}
