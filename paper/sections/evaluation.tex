@@ -1,6 +1,7 @@
 \section{Evaluation}
 \label{sec:evaluation}
 
+
 We evaluate our agent on AgentDojo~\cite{agentdojo} and on AgentDojo-MQ, a multi-query extension that we build on the same suites.
 The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt injection, and (iii)~whether labeled persistent state is reused across turns when later turns depend on earlier results. The specs record the logical artifact ids that turn should make available to later turns, and the ids of earlier artifacts that turn should reuse. (Appendix~\ref{app:figures}, Figures~\ref{fig:mq-pipeline}--\ref{fig:mq-example}).
 
@@ -159,13 +160,11 @@ Appendix~\ref{app:charts}, Figure~\ref{fig:mq-util-reuse} plots baseline utility
 \subsection{Discussion}
 \label{sec:eval-discussion}
 
-Three observations follow from the $2{\times}2$ results.
-
-First, under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
+Under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
 The main cost is lower concrete utility: many plans are rejected because integrity constraints forbid feeding untrusted tool outputs into higher-integrity tool arguments.
 
-Second, abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
+Abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
 About three quarters of abstract trials never reach execution, so IFC has little room to change outcomes in that mode.
 
-Third, on AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
+On AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
 When producers fail to persist, soft-hit alone overstates reuse; strict reuse and the unscorable rate make that failure mode visible, especially under abstract planning.

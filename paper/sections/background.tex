@@ -45,11 +45,14 @@ A system that tracks only trust can still route a private message to a destinati
 
 IFC can be realized in more than one way.
 A \emph{uniform dual-lattice} policy labels every value with a confidentiality--integrity pair drawn from the product of the two lattices, so that combining values raises secrecy and lowers trust, and checks one flow rule at every endpoint where the agent can act; each tool contributes only the lattice elements its policy declares.
+In an interleaved agent loop that discipline is often applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context~\cite{fides}.
+Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them (e.g., via \texttt{inspect}) rejoins their label into the context.
+That context label is the ReAct-style analogue of a program counter: once untrusted or confidential content is visible to the planner, later consequential actions inherit it.
 Alternatively, systems may attach richer metadata---for example CaMeL's capabilities that record provenance sources and allowed readers---and enforce \emph{per-tool} policies written as general programs~\cite{camel}.
 CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require \texttt{send\_money} arguments to come from a trusted user source).
 That expressiveness is strictly more general than comparing two labels, and it buys checks a lattice cannot state.
-Its cost is that policies are use-case-specific and written in unrestricted Python, so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
-Our design takes the dual-lattice route so secrecy and trust share one checkable discipline over the plan.
+Its cost is that policies are use-case-specific so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
+Our design takes the dual-lattice route so secrecy and trust share one checkable discipline over the plan, but raises labels statically over a fixed DSL program---including a program-counter label on condition and loop regions---rather than only from an interleaved transcript.
 
 \subsection{Plan-First Defenses and Abstract Tools}
 Plan-first defenses fix intended control flow before untrusted outputs can rewrite planning.

@@ -76,6 +76,3 @@ It returns a labeled plan or a violation (unlabeled retrieve, confidentiality, o
 Labels are not tracked at run time---sound because the interpreter cannot add flows beyond the verified plan---and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
 Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).
 
-\subsection{Scope of the Analysis}
-
-Three boundaries of the model are worth stating plainly. Labels are attached at endpoints rather than inferred from content: a tool's policy declares what its results are worth, and the analysis never inspects a value to decide whether it looks adversarial. Granularity is per-variable, so refining a projection or a collection element below the label of its container is not possible. And the model provides no declassification or endorsement: no operation lowers confidentiality or raises integrity, which makes the discipline simple to state but means a deployment must express any legitimate downgrade as a tool with an explicit output baseline. The next section states the end-to-end guarantees this discipline yields, and Section~\ref{sec:evaluation} measures what it costs.
