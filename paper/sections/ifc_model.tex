@@ -1,0 +1,81 @@
+\section{Information Flow Model}
+\label{sec:ifc}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
+    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
+    \label{fig:dsl-ifc}
+\end{figure*}
+
+\input{algorithms/alg_ifc_verification}
+
+We now define the flow discipline that a plan must satisfy to be executed. The model is a dual lattice in Denning's sense~\cite{denning-lattice}: one order for secrecy, one for trust, and a single rule applied at every endpoint where a plan can act.
+
+\subsection{Labels}
+
+A deployment supplies two finite lattices, validated at load time.
+The \textbf{confidentiality lattice} $(\mathcal{L}_C, \sqsubseteq_C)$ orders sensitivity ($\bot_C$ public, $\top_C$ most secret); the \textbf{integrity lattice} $(\mathcal{L}_I, \sqsubseteq_I)$ orders trust ($\bot_I$ untrusted, $\top_I$ most trusted).
+Neither need be a chain.
+Each value carries a product label $\lambda(x) = (C(x), I(x)) \in \mathcal{L}_C \times \mathcal{L}_I$. Combining labels raises secrecy and lowers trust:
+\[
+(c_1, i_1) \sqcup (c_2, i_2) \;=\; (c_1 \sqcup_C c_2,\; i_1 \sqcap_I i_2).
+\]
+
+\subsection{Flow Rule and Endpoint Policies}
+
+A flow from a source value $v_s$ to a destination $v_d$ is permitted exactly when
+\[
+C(v_s) \sqsubseteq_C C(v_d) \;\wedge\; I(v_d) \sqsubseteq_I I(v_s),
+\]
+that is, when the destination is at least as sensitive as the source and no more trustworthy than it. The first conjunct is the classical no-read-up/no-write-down constraint on secrecy~\cite{belllapadula}; the second is its dual on trust~\cite{biba}.
+
+Destinations are the endpoints at which a plan can act, and each carries a policy. Every tool $f$ has a policy
+\[
+\lambda_{\mathsf{in}}(f) = \bigl(C_{\mathsf{in}}(f), I_{\mathsf{in}}(f)\bigr),
+\qquad
+\lambda_{\mathsf{out}}(f) = \bigl(C_{\mathsf{out}}(f), I_{\mathsf{out}}(f)\bigr),
+\]
+in which $C_{\mathsf{in}}(f)$ is the highest confidentiality class $f$ is authorized to read, $I_{\mathsf{in}}(f)$ the lowest trust it will accept, and $\lambda_{\mathsf{out}}(f)$ a baseline for its results. The baseline lets a policy express what the arguments cannot: a tool whose inputs are innocuous may still return classified content, and a tool that reads the outside world returns untrusted content no matter how trusted its arguments were. The user-visible channel is treated as one further endpoint with a sink policy $\lambda_{\mathsf{disp}}$, and a tool named by a plan for which no policy exists is a configuration error, so an unknown tool fails closed rather than defaulting to permissive.
+
+Two labels seed the analysis. The \emph{query label} $\lambda_q$ is the label of the user's request, and hence of everything the planner itself writes into the plan: because the planner sees only trusted inputs, plan literals are query-derived rather than unlabeled. The store contributes $\Sigma_\lambda$, the labels under which past artifacts were persisted.
+
+\subsection{Label Propagation}
+
+Verification walks a plan in program order carrying a label environment $\lambda$, seeded from $\Sigma_\lambda$, and a program-counter label $\mathit{pc}$, seeded from $\lambda_q$. For a step $s$ whose value expressions refer to variables $x_1, \dots, x_n$, the \emph{effective input label} is
+\[
+\lambda_{\mathit{eff}}(s) \;=\; \mathit{pc} \;\sqcup\; \bigsqcup_{j=1}^{n} \lambda(x_j),
+\]
+which by the definition of $\sqcup$ is the join of the confidentiality $\sqcup_C$ classes and the meet of the integrity classes $\sqcap_I$ of everything the step depends on, together with the context in which it runs. Projections are not refined: $x[\pi]$ contributes $\lambda(x)$, so a field of a sensitive object is treated as sensitive. This is deliberately conservative and keeps labels independent of run-time shape.
+
+\paragraph{Explicit flows.}
+A \texttt{retrieve} of artifact $\alpha$ into $x$ sets $\lambda(x) \leftarrow \Sigma_\lambda(\alpha) \sqcup \mathit{pc}$, which is how a stored label is restored into the current query. A \texttt{tool} step is admitted only if its effective input label satisfies the tool's policy,
+\[
+C\bigl(\lambda_{\mathit{eff}}(s)\bigr) \sqsubseteq_C C_{\mathsf{in}}(f)
+\quad\wedge\quad
+I_{\mathsf{in}}(f) \sqsubseteq_I I\bigl(\lambda_{\mathit{eff}}(s)\bigr),
+\]
+and its result is then labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s) \sqcup \lambda_{\mathsf{out}}(f)$. Because the check is stated on the join of the arguments, it holds if and only if it holds for each argument separately, so a single untrusted argument is enough to reject a call to a tool that demands trusted inputs.
+
+A \texttt{q\mbox{-}llm} step is labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s)$ and is subject to no policy of its own. It needs none: the quarantined model has no external effects, and treating its output as exactly the join of its inputs means extraction never raises integrity and never lowers confidentiality. Summarizing an untrusted email yields an untrusted summary, so the model cannot be used to launder attacker-controlled content into a trusted argument.
+
+\paragraph{Implicit flows.}
+A step also depends on the decisions that caused it to run. For a conditional with guard $p$, the branches are analyzed under
+\[
+\mathit{pc}' \;=\; \mathit{pc} \sqcup \lambda(p),
+\]
+where $\lambda(p)$ is the effective label of the guard's operands; both branches are analyzed under the same $\mathit{pc}'$, since which branch runs is not known statically. For a loop over collection $v$, the body is analyzed under $\mathit{pc}' = \mathit{pc} \sqcup \lambda(v)$, and the iteration variable is given the label $\mathit{pc}'$ for the duration of the body, after which its binding is discarded along with the rest of the body's scope. Since every step inside a controlled region joins $\mathit{pc}'$ into its effective input label, an action scheduled only because an untrusted predicate held is itself untrusted, and is rejected if it targets a tool that requires trust.
+
+\paragraph{The display sink.}
+Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ under the same rule as a tool input, but a violation does not reject the plan: the offending item is replaced by a redaction marker and the rest of the message is delivered. Display is the one endpoint with no external effect, so redaction is strictly better than refusal---the user still receives everything they are entitled to see. Literal items are checked against $\mathit{pc}$ alone, which closes the implicit channel in which a plan reveals a high-confidentiality value by displaying a fixed string only in the branch where the guard held.
+
+\subsection{Plan Verification}
+
+Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint checks above.
+It returns a labeled plan or a violation (unlabeled retrieve, confidentiality, or integrity); unsafe plans never reach the executor.
+Labels are not tracked at run time---sound because the interpreter cannot add flows beyond the verified plan---and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
+Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).
+
+\subsection{Scope of the Analysis}
+
+Three boundaries of the model are worth stating plainly. Labels are attached at endpoints rather than inferred from content: a tool's policy declares what its results are worth, and the analysis never inspects a value to decide whether it looks adversarial. Granularity is per-variable, so refining a projection or a collection element below the label of its container is not possible. And the model provides no declassification or endorsement: no operation lowers confidentiality or raises integrity, which makes the discipline simple to state but means a deployment must express any legitimate downgrade as a tool with an explicit output baseline. The next section states the end-to-end guarantees this discipline yields, and Section~\ref{sec:evaluation} measures what it costs.

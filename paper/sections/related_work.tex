@@ -1,0 +1,16 @@
+\section{Related Work}
+\label{sec:related}
+
+We position against system-level agent defenses; Table~\ref{tab:intro-prior} and Section~\ref{sec:background} summarize the landscape.
+Orthogonal mechanisms that do not track dual-lattice flow on agent data---app isolation (IsolateGPT~\cite{isolategpt}), tool-argument policies without provenance (Progent~\cite{progent}), opaque handles with user fallback (PFI~\cite{promptflowintegrity}), and dual-run injection detection (MELON~\cite{melon})---are complementary but out of scope for our comparison.
+None of them carries labeled artifacts across user queries under a uniform IFC rule.
+
+Among ReAct-style designs, f-secure separates planner and executor, generates SEPF steps incrementally under an integrity lattice, and proves execution-trace non-compromise~\cite{f-secure}.
+It does not track confidentiality, verifies steps without a fixed whole-plan program, and does not evaluate labeled reuse across later queries.
+FIDES is closest on dual-lattice IFC: it tracks confidentiality and integrity through tool I/O, supports selective hiding/revealing with a quarantined LLM, and states integrity noninterference with weaker explicit secrecy~\cite{fides}.
+Unlike our single-shot plan-first pipeline, FIDES re-queries the planner after tool steps (so hidden values may still enter planning), does not raise a program-counter label for control dependence in both dimensions, and scopes hidden memory to a single task rather than cross-query labeled artifacts.
+
+Among plan-first designs, CaMeL uses a privileged planner and quarantined LLM, attaches capabilities to values, and enforces per-tool Python policies that can encode secrecy and trust~\cite{camel}.
+Those policies are heterogeneous rather than a uniform dual lattice; control dependence is optional (strict mode only); failed code may be re-prompted to the planner; and capabilities are not a label-preserving store across queries.
+ACE is closest architecturally: abstract tools, abstract-to-concrete mapping, static flow checks, and no LLM reading of tool results~\cite{ace}.
+It verifies a secrecy lattice without a coupled integrity lattice (so trust rests mainly on plan-first isolation), uses a restricted Python subset rather than a fixed DSL with explicit grammar, and leaves multi-query labeled persistence to future work---the gap our artifact store and dual-lattice verification close.

@@ -1,23 +1,23 @@
 \begin{algorithm}[t]
 \caption{SynthesizeTrace}
 \label{alg:synthesize_trace}
-\KwInput{labeled plan $P_{\mathit{lab}}$, outputs $\Omega$}
+\KwInput{labeled plan $P_{\lambda}$ with label environment $\lambda$, variable environment $\Omega$}
 \KwOutput{execution trace $T$}
 
 $T \leftarrow [\;]$\;
 
-\ForEach{step $s \in P_{\mathit{lab}}$ in program order}{
-    $entry \leftarrow \{$\;
+\ForEach{step $s \in P_{\lambda}$ in program order}{
+    $\mathit{entry} \leftarrow \{$\;
     \Indp
-    $\mathit{stepId}: s.id,$\;
+    $\mathit{stepId}: s.\mathit{id},$\;
     $\mathit{stepType}: s.\mathit{type},$\;
-    $\mathit{intent}: s.\mathit{intent},$\;
-    $\mathit{outputSemantics}: s.\mathit{outputSemantics},$\;
-    $\mathit{label}: \lambda(s.\mathit{output}),$\;
-    $\mathit{output}: \Omega[s.id]$\;
+    $\mathit{intent}: s_\iota,$\;
+    $\mathit{outputSemantics}: s_\varsigma,$\;
+    $\mathit{label}: \lambda(s_o),$\;
+    $\mathit{output}: \Omega[s_o]$\;
     \Indm
     $\}$\;
-    append $entry$ to $T$\;
+    append $\mathit{entry}$ to $T$\;
 }
 \Return $T$\;
 \end{algorithm}

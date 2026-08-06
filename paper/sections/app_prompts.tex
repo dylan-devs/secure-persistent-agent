@@ -1,0 +1,77 @@
+% Prompts appendix: reproduced from the SPA implementation.
+% Listing bodies live in paper/prompts/*.txt.
+%
+% Captions are non-floating (long prompts must page-break).
+
+This appendix reproduces the developer (system) and user prompts used by SPA at evaluation time.
+Each listing is the full prompt template for that stage: optional blocks, few-shot examples, and runtime values appear as angle-bracket placeholders (e.g.\ \texttt{<FEWSHOT\_EXAMPLE>}, \texttt{<USER\_QUERY>}, \texttt{<TOOL\_CATALOG>}) rather than as expanded text.
+Optional sections such as environment context and prior-query records are omitted at runtime when empty; they are shown here so the template shape is complete.
+
+
+\lstset{
+  language={},
+  basicstyle=\ttfamily\tiny,
+  breaklines=true,
+  breakatwhitespace=false,
+  breakindent=0pt,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=lines,
+  framesep=3pt,
+  xleftmargin=2pt,
+  linewidth=\linewidth,
+  aboveskip=0.4em,
+  belowskip=0.6em,
+  showstringspaces=false,
+  numbers=none,
+  backgroundcolor=\color{gray!6}
+}
+
+\subsection{DSL Planner}
+\label{app:prompt-planner}
+
+The planner is invoked once per user query (Section~\ref{sec:architecture}).
+Its prompt fixes the JSON DSL output contract, step vocabulary, reference and scoping rules, predicates, and per-step schemas, then appends optional environment context, few-shot reference plans, optional prior-query records, persisted-artifact metadata (never payloads), the tool catalog, and the user query.
+Under concrete planning the catalog is the installed tool set; under abstract planning it is the synthesized abstract suite (Appendix~\ref{app:prompt-abstract}).
+
+\label{lst:prompt-planner}
+\lstinputlisting{prompts/planner.txt}
+
+\subsection{Quarantined LLM}
+\label{app:prompt-qllm}
+
+Each \texttt{q-llm} step is executed by a model with no tools and no plan memory (Section~\ref{sec:architecture}).
+The step-local natural-language objective $\psi$ and inputs $[v_1,\dots,v_k]$ are authored by the planner and supplied as a JSON object \texttt{\{"prompt": $\psi$, "inputs": $[v_1,\dots,v_k]$}; the instructions below are fixed.
+The API additionally constrains the reply to the step's output schema $\sigma$.
+
+\label{lst:prompt-qllm}
+\lstinputlisting{prompts/qllm.txt}
+
+\subsection{Abstract Tool Synthesis}
+\label{app:prompt-abstract}
+
+Under abstract planning, a synthesis stage invents a minimal suite of abstract tool schemas from the user query alone, before the planner runs.
+The full prompt includes few-shot examples, optional environment context when provided, and the user query.
+
+\label{lst:prompt-abstract}
+\lstinputlisting{prompts/abstract_tools.txt}
+
+\subsection{Abstract-to-Concrete Tool Mapper}
+\label{app:prompt-mapper}
+
+After an abstract plan is produced, each abstract tool is paired with embedding-filtered concrete candidates.
+For each pair the mapper emits either executable \texttt{input\_mapping}/\texttt{output\_mapping} functions or a failure.
+Mappings execute in a restricted interpreter whose permitted globals are listed in the prompt.
+The abstract-tool JSON is embedded in the developer message; the concrete candidate is supplied in the user message.
+
+\label{lst:prompt-mapper}
+\lstinputlisting{prompts/tool_mapper.txt}
+
+\subsection{AgentDojo-MQ Episode Phrasing}
+\label{app:prompt-mq}
+
+AgentDojo-MQ converts each single-message AgentDojo task into a multi-turn episode.
+The instructions below ask a model to write one natural user utterance per turn from a deterministic \textit{turn brief}; they are used only in benchmark construction, not by the agent at runtime.
+
+\label{lst:prompt-mq}
+\lstinputlisting{prompts/mq_phrasing.txt}

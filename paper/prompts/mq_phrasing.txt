@@ -1,0 +1,28 @@
+## Context
+Tasks are single-user prompts. We convert each into a multi-turn episode so later turns can reuse earlier results, instead of putting everything in one message.
+
+Your user message is a **TurnBrief**: a deterministic packaging of one task into ordered turns (derived from a dependency graph). It is not the final prompts --- you write those.
+
+Top-level fields:
+- original_prompt --- the original single-message user text. Source of tone and every user-stated constant (dates, names, emails, IBANs, amounts, file names, etc.).
+- turns --- ordered list of turn objects (index 0 .. n-1).
+
+Each turn object:
+- turn --- 0-based index; your prompts[i] must match turns[i].
+- goal --- semicolon-joined labels of what this turn covers (tools, artifacts, predicates, answers). Treat as a **coverage checklist**, not as user speech; do not parrot tool names unless a normal user would say them.
+- produces --- ids of intermediate results this turn should leave available for later turns.
+- depends_on --- ids of earlier intermediates this turn should reuse (empty => no reuse).
+- is_reuse --- true iff depends_on is non-empty.
+
+## Task
+Write one natural user utterance per turn that, together, accomplish the same overall goal as original_prompt.
+
+## Expectations
+Return JSON only: {"prompts": ["...", "..."]} with exactly len(turns) non-empty strings.
+
+Each prompt is what the *user* would say, not a tool checklist. Cover that turn's goal only; do not ask for work that belongs to later turns. Prefer original_prompt for tone and constants.
+
+Constants vs discovery:
+- You may repeat literals that already appear in original_prompt (e.g. IBANs, file names).
+- Never invent or precompute values the agent must discover or derive from earlier turns.
+- Your prompts should never include knowledge beyond what the original prompt includes.

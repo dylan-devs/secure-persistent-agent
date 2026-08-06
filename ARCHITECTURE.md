@@ -25,9 +25,13 @@ secure-persistent-agent/
 ├── dsl/            # Low-level plan parsing, IFC verification, execution
 │   ├── ifc/                     # Security lattice, policy store, DualLattice verifier
 │   ├── plan/                    # parser.py, validator.py
+│   ├── registry.py              # InProcess / Docker / PolicyDispatch runners
 │   └── executor.py              # PlanExecutor (step-by-step interpreter)
-└── cli/            # agent-cli entry point, Rich UI, seed/dump helpers
-    └── config/                  # concrete_tools.json, ifc.json, tool_impls.py
+├── tool_runner/    # Minimal stdlib Docker entrypoint (no dsl/agent imports)
+├── cli/            # agent-cli entry point, Rich UI, seed/dump helpers
+│   └── config/                  # concrete_tools.json, ifc.json, tool_impls.py
+├── Dockerfile.tool-runner
+└── .dockerignore
 ```
 
 ---
@@ -390,6 +394,41 @@ The `query_label` is the initial program-counter label. The user's query starts 
 
 ---
 
+## Docker Tool Execution
+
+In-process and Docker are two backends for the **same** configured concrete tool set.
+IFC `tool_policies.<concrete_name>.execution.mode` selects the backend.
+
+```mermaid
+sequenceDiagram
+    participant CLI as agent-cli
+    participant Host as Host (Agent + DSL)
+    participant Docker as DockerRunner
+    participant C as Container (stdlib runner)
+
+    CLI->>Host: load schemas + tool_impls + IFC
+    Note over Host: build tool_import_registry<br/>tool -> module:function
+    Host->>Host: PolicyDispatchRunner (mode=docker)
+    Host->>Docker: resolve_docker_transport()
+    Note over Docker: mount impl .py -> /app/mounted_tools/<n>.py<br/>remap registry to mounted module
+    Docker->>C: docker run --rm --read-only --network none<br/>-e TOOL_RUNNER_REGISTRY_JSON<br/>-v host_impl:mounted:ro
+    C->>C: import mounted module; call tool(**inputs)
+    C-->>Docker: {"ok": true, "result": ...}
+    Docker-->>Host: result
+```
+
+| Layer | Responsibility |
+|-------|----------------|
+| Host CLI / `agent/loading.py` | Load `--concrete-tools-file` schemas and `--tool-impl-module` / `--tool-impl-file` callables; build `tool_import_registry` |
+| Host `PolicyDispatchRunner` | Per concrete tool: in-process callable vs Docker |
+| Host `resolve_docker_transport` | Import host module, mount its `__file__` into the container, remap registry |
+| Container `tool_runner/docker_tool_runner.py` | Stdlib-only JSON stdin/stdout runner; **no** `dsl` / agent imports |
+| Image `Dockerfile.tool-runner` | Only the runner script (+ empty `mounted_tools` dir) |
+
+Abstract mode: planner uses abstract schemas; mapper maps abstract→concrete; execution calls `registry.call(concrete_tool_name, ...)`. Docker policies must name the **concrete** tool.
+
+---
+
 ## Key Concepts Summary
 
 - **IFC over LLM plans**: Static security verification before any step executes — non-display violations block execution; display mismatches are redacted to `"[REDACTED]"`.
@@ -397,3 +436,4 @@ The `query_label` is the initial program-counter label. The user's query starts 
 - **Abstract/concrete tool split**: The planner can reason about ideal tool interfaces; the mapper bridges them to real implementations using LLM-generated, sandboxed Python code.
 - **Metadata-only recall**: Persistence is memory for future queries, but values stay hidden from the planner — only metadata (intent, schema) is exposed to help the LLM decide when to reuse vs recompute.
 - **Dual-lattice labels**: Confidentiality flows up (join = max secrecy wins), integrity flows down (meet = weakest source wins). This mirrors classic Bell-LaPadula + Biba security models.
+- **Configuration-driven Docker tools**: Same CLI tool config as in-process; IFC `execution.mode` switches backend; container stays minimal via runtime mounts.

@@ -2,24 +2,24 @@
 \caption{PlannerVisibleContext}
 \label{alg:planner_visible_context}
 \KwInput{persistent context $\Sigma$}
-\KwOutput{planner-visible abstract context $\Sigma_{\mathit{abs}}$, concrete value map $\Sigma_{\mathit{val}}$, persistent artifact label map $\Lambda_{\Sigma}$}
+\KwOutput{planner-visible metadata $\Sigma_{\alpha}$, stored values $\Sigma_{\omega}$, stored labels $\Sigma_{\lambda}$}
 
-$\Sigma_{\mathit{abs}} \leftarrow \emptyset$\;
-$\Sigma_{\mathit{val}} \leftarrow \emptyset$\;
-$\Lambda_{\Sigma} \leftarrow \emptyset$\;
+$\Sigma_{\alpha} \leftarrow \emptyset$\;
+$\Sigma_{\omega} \leftarrow \emptyset$\;
+$\Sigma_{\lambda} \leftarrow \emptyset$\;
 
-\ForEach{$ref \mapsto entry \in \Sigma.\mathit{store}$}{
-    $\mathit{absEntry} \leftarrow \{$\;
+\ForEach{$\mathit{ref} \mapsto \mathit{entry} \in \Sigma.\mathit{store}$}{
+    $\Sigma_{\alpha}[\mathit{ref}] \leftarrow \{$\;
     \Indp
-    $\mathit{abstractSchema}: entry.\mathit{abstractSchema},$\;
-    $\mathit{intent}: entry.\mathit{intent},$\;
-    $\mathit{outputSemantics}: entry.\mathit{outputSemantics}$\;
+    $\mathit{schema}: \mathit{entry}.\mathit{schema},$\;
+    $\mathit{intent}: \mathit{entry}.\mathit{intent},$\;
+    $\mathit{outputSemantics}: \mathit{entry}.\mathit{outputSemantics},$\;
+    $\mathit{sourceQuery}: \mathit{entry}.\mathit{sourceQuery}$\;
     \Indm
     $\}$\;
 
-    $\Sigma_{\mathit{abs}}[ref] \leftarrow \mathit{absEntry}$\;
-    $\Sigma_{\mathit{val}}[ref] \leftarrow entry.\mathit{value}$\;
-    $\Lambda_{\Sigma}[ref] \leftarrow entry.\mathit{label}$\;
+    $\Sigma_{\omega}[\mathit{ref}] \leftarrow \mathit{entry}.\mathit{value}$\;
+    $\Sigma_{\lambda}[\mathit{ref}] \leftarrow \mathit{entry}.\mathit{label}$\;
 }
-\Return $(\Sigma_{\mathit{abs}}, \Sigma_{\mathit{val}}, \Lambda_{\Sigma})$\;
+\Return $(\Sigma_{\alpha}, \Sigma_{\omega}, \Sigma_{\lambda})$\;
 \end{algorithm}

@@ -443,9 +443,57 @@ def test_runtime_docker_tool_execution_success(
     assert "--rm" in calls[0]["command"]
     assert "--read-only" in calls[0]["command"]
     assert calls[0]["command"][-1] == "example/tool-runner:latest"
+    env_flags = [
+        item
+        for item in calls[0]["command"]
+        if isinstance(item, str) and item.startswith("TOOL_RUNNER_REGISTRY_JSON=")
+    ]
+    assert len(env_flags) == 1
+    registry = json.loads(env_flags[0].removeprefix("TOOL_RUNNER_REGISTRY_JSON="))
+    assert registry == {"concat_text": "mounted_tool_0:concat_text"}
+    assert any("mounted_tool_0.py:ro" in item for item in calls[0]["command"])
     tool_trace = result.trace[-1]
     assert tool_trace["concrete_tool_name"] == "concat_text"
     assert tool_trace["result"] == {"text": "hello world"}
+
+
+def test_runtime_abstract_mapped_tool_executes_via_docker(
+    runtime: DSLRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Abstract plan step maps to concrete tool; docker policy keys on concrete name."""
+    config = make_config()
+    config["planning_mode"] = "abstract"
+    config["tool_mapping_registry"] = {"join_text": _abstract_mapping()}
+    config["tool_policies"]["concat_text"]["execution"] = {
+        "mode": "docker",
+        "image": "example/tool-runner:latest",
+    }
+    calls: list[dict] = []
+
+    def fake_run(command, *, input, text, capture_output, timeout, check):
+        calls.append({"command": command, "input": json.loads(input)})
+
+        class Completed:
+            returncode = 0
+            stdout = json.dumps({"ok": True, "result": {"text": "hello world"}})
+            stderr = ""
+
+        return Completed()
+
+    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
+
+    result = runtime.run(
+        config=config,
+        plan=_plan_single_tool_step(tool_name="join_text"),
+        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+    )
+
+    assert result.outputs["variables"]["joined"] == {"text": "hello world"}
+    assert calls[0]["input"]["tool_name"] == "concat_text"
+    tool_trace = result.trace[-1]
+    assert tool_trace["tool_name"] == "join_text"
+    assert tool_trace["concrete_tool_name"] == "concat_text"
 
 
 def test_runtime_docker_tool_execution_failure_preserves_tool_error_trace(
