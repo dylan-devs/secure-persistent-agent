@@ -2,9 +2,15 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY . /app
+# Minimal image: stdlib runner only. User tool implementations are mounted at
+# runtime under /app/mounted_tools (see DockerRunner volume mounts).
+COPY tool_runner/docker_tool_runner.py /app/docker_tool_runner.py
+
+RUN mkdir -p /app/mounted_tools \
+    && chmod 755 /app/mounted_tools
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/mounted_tools
 
-CMD ["python", "-m", "dsl.docker_tool_runner"]
+CMD ["python", "/app/docker_tool_runner.py"]

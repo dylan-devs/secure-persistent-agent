@@ -87,6 +87,7 @@ class Agent:
     model: SupportsGenerate
     concrete_tools: ToolSet
     tool_implementations: dict[str, Any]
+    tool_import_registry: dict[str, str] = field(default_factory=dict)
 
     persistence: InMemoryPersistence = field(default_factory=InMemoryPersistence)
     qllm_client: SupportsStructuredGenerate | None = None
@@ -122,6 +123,7 @@ class Agent:
         )
         self._executor = AgentExecutor(
             tools=self.tool_implementations,
+            tool_import_registry=self.tool_import_registry,
             persistence=self.persistence,
             qllm_client=self.qllm_client,
             concrete_tools=self.concrete_tools,

@@ -29,6 +29,7 @@ class AgentExecutor:
 
     tools: dict[str, ToolCallable]
     persistence: InMemoryPersistence
+    tool_import_registry: dict[str, str] = field(default_factory=dict)
     qllm_client: SupportsStructuredGenerate | None = None
     concrete_tools: ToolSet | None = None
     abstract_tools: ToolSet | None = None
@@ -60,6 +61,9 @@ class AgentExecutor:
         self.tool_execution_policies = copy.deepcopy(self.tool_execution_policies or {})
         self.planning_mode = str(self.planning_mode or "concrete").strip().lower()
         self.tool_mapping_registry = copy.deepcopy(self.tool_mapping_registry or {})
+        self.tool_import_registry = {
+            str(k): str(v) for k, v in dict(self.tool_import_registry or {}).items()
+        }
 
     # ------------------------------------------------------------------
     # IFC defaults (single-label permissive lattice)
@@ -99,7 +103,8 @@ class AgentExecutor:
         ``abstract_tools`` and ``tool_mapping_registry`` can be supplied per-call
         to override the instance defaults (used in abstract planning mode).
         Tool callables are passed separately via tool_registry_override so the
-        placeholder import paths in tool_registry are never actually resolved.
+        host can keep in-process callables while Docker uses real import paths
+        from tool_registry (or tool_import_registry).
         """
         effective_abstract_tools = abstract_tools if abstract_tools is not None else self.abstract_tools
         effective_mapping_registry = (
@@ -107,6 +112,9 @@ class AgentExecutor:
             if tool_mapping is not None
             else dict(self.tool_mapping_registry or {})
         )
+        import_registry = dict(self.tool_import_registry) if self.tool_import_registry else {
+            name: "agent.tools:placeholder" for name in self.tools
+        }
         return {
             "tool_policies": self._runtime_tool_policies_payload(),
             "lattice": self.ifc_lattice,
@@ -114,7 +122,7 @@ class AgentExecutor:
                 "confidentiality": self.ifc_display_policy.confidentiality,
                 "integrity": self.ifc_display_policy.integrity,
             },
-            "tool_registry": {name: "agent.tools:placeholder" for name in self.tools},
+            "tool_registry": import_registry,
             "concrete_tool_input_schemas": self.concrete_tools.to_input_schemas(),
             "concrete_tool_output_schemas": self.concrete_tools.to_output_schemas(),
             "abstract_tool_input_schemas": effective_abstract_tools.to_input_schemas(),

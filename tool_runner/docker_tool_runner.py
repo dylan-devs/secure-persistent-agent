@@ -1,3 +1,14 @@
+#!/usr/bin/env python3
+"""Minimal isolated Docker tool runner (stdlib only).
+
+JSON contract:
+  stdin:  {"tool_name": "...", "inputs": {...}}
+  stdout: {"ok": true, "result": ...} | {"ok": false, "error": "..."}
+
+Tool resolution uses TOOL_RUNNER_REGISTRY_JSON mapping tool_name -> "module:function".
+Host-mounted implementation files live under /app/mounted_tools (on PYTHONPATH).
+"""
+
 from __future__ import annotations
 
 import importlib
@@ -6,19 +17,18 @@ import os
 import sys
 from typing import Any, Callable
 
+MOUNTED_TOOLS_DIR = "/app/mounted_tools"
 
-def _default_registry() -> dict[str, str]:
-    # Default registry is intentionally small and demo-focused.
-    return {
-        "concat_text": "dsl.tests.tool_impls:concat_text",
-        "uppercase_text": "dsl.tests.tool_impls:uppercase_text",
-    }
+
+def _ensure_mounted_tools_path() -> None:
+    if os.path.isdir(MOUNTED_TOOLS_DIR) and MOUNTED_TOOLS_DIR not in sys.path:
+        sys.path.insert(0, MOUNTED_TOOLS_DIR)
 
 
 def _load_registry() -> dict[str, str]:
     raw = os.environ.get("TOOL_RUNNER_REGISTRY_JSON", "").strip()
     if not raw:
-        return _default_registry()
+        raise ValueError("TOOL_RUNNER_REGISTRY_JSON is required")
     parsed = json.loads(raw)
     if not isinstance(parsed, dict):
         raise ValueError("TOOL_RUNNER_REGISTRY_JSON must decode to an object")
@@ -37,6 +47,7 @@ def _resolve_callable(import_path: str) -> Callable[..., Any]:
 
 
 def main() -> int:
+    _ensure_mounted_tools_path()
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         if not isinstance(payload, dict):
@@ -50,7 +61,7 @@ def main() -> int:
         registry = _load_registry()
         import_path = registry.get(tool_name)
         if not import_path:
-            raise ValueError(f"tool not configured in runner image: {tool_name}")
+            raise ValueError(f"tool not configured in runner registry: {tool_name}")
         tool_fn = _resolve_callable(import_path)
         result = tool_fn(**inputs)
         sys.stdout.write(json.dumps({"ok": True, "result": result}))

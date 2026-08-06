@@ -137,6 +137,7 @@ class DSLRuntime:
                 runner=PolicyDispatchRunner(
                     tools=tool_registry_override,
                     policies=runtime_cfg.tool_execution_policies,
+                    docker_import_registry=runtime_cfg.tool_registry,
                 ),
             )
         else:
@@ -146,6 +147,7 @@ class DSLRuntime:
                 runner=PolicyDispatchRunner(
                     tools=imported_registry.tools,
                     policies=runtime_cfg.tool_execution_policies,
+                    docker_import_registry=runtime_cfg.tool_registry,
                 ),
             )
         executor = PlanExecutor(

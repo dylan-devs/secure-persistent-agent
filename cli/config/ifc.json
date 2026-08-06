@@ -24,7 +24,8 @@
       "output": {
         "confidentiality": "restricted",
         "integrity": "rough"
-      }
+      },
+      "execution": { "mode": "docker" }
     },
     "read_local_file": {
       "input": {

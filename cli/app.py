@@ -210,7 +210,7 @@ def main() -> int:
         temperature=args.temperature,
     )
     concrete_tools = load_concrete_tool_set(args.concrete_tools_file)
-    tool_implementations = load_tool_implementations(
+    tool_implementations, tool_import_registry = load_tool_implementations(
         concrete_tools=concrete_tools,
         module_name=args.tool_impl_module,
         module_file=args.tool_impl_file,
@@ -246,6 +246,7 @@ def main() -> int:
         model=model,
         concrete_tools=concrete_tools,
         tool_implementations=tool_implementations,
+        tool_import_registry=tool_import_registry,
         qllm_client=qllm_client,
         embedding_model=embedding_model,
         ifc_config_path=args.ifc_config_path,
