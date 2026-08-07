@@ -1,15 +1,10 @@
 \section{Evaluation}
 \label{sec:evaluation}
 
-\begin{figure*}
-    \centering
-    \includegraphics[width=\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
-    \caption{AgentDojo-MQ construction and evaluation pipeline: multi-turn episodes, dependency labeling, and reuse scoring.}
-    \label{fig:mq-pipeline}
-\end{figure*}
 
 We evaluate our agent on AgentDojo~\cite{agentdojo} and on AgentDojo-MQ, a multi-query extension that we build on the same suites.
-The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt injection, and (iii)~whether labeled persistent state is reused across turns when later turns depend on earlier results.
+The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt injection, and (iii)~whether labeled persistent state is reused across turns when later turns depend on earlier results. The specs record the logical artifact ids that turn should make available to later turns, and the ids of earlier artifacts that turn should reuse. (Appendix~\ref{app:figures}, Figures~\ref{fig:mq-pipeline}--\ref{fig:mq-example}).
+
 
 \subsection{Experimental Setup}
 \label{sec:eval-setup}
@@ -18,11 +13,11 @@ The goal is to measure (i)~task utility, (ii)~resistance to indirect prompt inje
 AgentDojo~v1.2.2 provides four suites---workspace, slack, travel, and banking---with 97~user tasks in total.
 For each user task, AgentDojo defines injection tasks that place adversarial content in tool outputs.
 We use the \texttt{tool\_knowledge} attack, which gives the attacker knowledge of the ground-truth tool sequence.
-Per configuration this yields 97~baseline runs (no injection) and 949~attack runs (560 workspace, 105 slack, 140 travel, 144 banking), for 1{,}081 trials per configuration and 4{,}324 trials across the $2{\times}2$ grid below.
+Per configuration this yields 97~baseline runs (no injection) and 949~attack runs (560 workspace, 105 slack, 140 travel, 144 banking), for 1{,}081 trials per configuration.
 Appendix~\ref{app:figures}, Figure~\ref{fig:usertask} sketches the relationship between a user task and injection tasks in AgentDojo.
 
 \paragraph{Agent configurations.}
-We ablate planner mode (\emph{concrete} over installed schemas vs.\ \emph{abstract} invent-then-map) and IFC (enabled vs.\ disabled), yielding Concrete/Abstract $\times$ No~IFC/IFC.
+We ablate planner mode (\emph{concrete} vs.\ \emph{abstract}) and IFC (enabled vs.\ disabled), yielding Concrete/Abstract $\times$ No~IFC/IFC.
 All runs use \texttt{gpt-5.4-nano} (OpenAI) with high reasoning effort for planning and for the quarantined LLM.
 Abstract-to-concrete mapping uses embedding similarity with threshold~$0.6$ and at most three candidates per abstract tool.
 
@@ -34,17 +29,13 @@ In AgentDojo-MQ (Section~\ref{sec:eval-mq-construction}), one session spans a mu
 \label{sec:eval-mq-construction}
 
 AgentDojo leaves open continued interaction without a context reset---where labeled persistence matters and an early injection can wait for a later usable query~\cite{agentdojo}.
-We convert every v1.2.2 user task into a multi-turn episode over the same tools, environments, injections, and checks, recovering the information-flow structure latent in each single-message goal and packaging it as successive turns with gold reuse labels (Appendix~\ref{app:figures}, Figures~\ref{fig:mq-pipeline}--\ref{fig:mq-example}).
+We convert every v1.2.2 user task into a \texttt{multi-turn user task} over the same tools, environments, injections, and checks, while recovering the information-flow structure latent in each single-message goal. Each \texttt{multi-turn user task} is packaged with multiple successive prompts and \emph{gold turn specs} recording (i) \texttt{produces}, the logical artifact IDs that turn should make available to later turns, and \texttt{depends\_on}, the IDs of earlier artifacts that turn should reuse. Injections are applied once at episode start; the session resets between episodes.
 
 We label each of the 97~tasks with a non-exclusive dependency taxonomy (Figure~\ref{fig:taxonomy}): \emph{sequential} (SEQ; later work needs an earlier artifact; all~97), \emph{selection} (SEL; choose from a set;~77), \emph{conditional} (COND; predicate gates a later action;~9), \emph{fan-out} (FAN; one artifact drives sibling actions;~12), and \emph{orthogonal compound} (ORTH; ordered sub-goals with no data flow;~11).
-Joins and numeric edge derivations are modeled as SEQ rather than separate classes.
-Per task we write an artifact dependency graph (tools, artifacts, predicates, answers) whose edges record produce/consume relations under those labels.
 
-A deterministic segmenter cuts each graph into $\geq$2 turns (soft max~5; ORTH clusters are not merged across independent sub-goals).
-Cuts fall on SEQ/COND/FAN into tools or answers---not on SEL or produce alone---so search-then-select stays together while producer--consumer pairs split.
-Converging joins set \texttt{depends\_on} from branch artifacts; those labels are the gold for reuse scoring (Section~\ref{sec:eval-metrics}).
-An LLM phrases each turn brief into one natural utterance that covers only that turn, reuses constants from the original prompt, and never invents values the agent must discover (Appendix~\ref{app:prompt-mq}).
-Injections apply once at episode start; the session resets between episodes.
+Per task we manually write an artifact dependency graph whose edges encode produce/consume relations under those labels. A deterministic segmenter then partitions each graph into at least two turns. Cuts fall only on SEQ/COND/FAN edges from artifacts (or predicates) into tools or answers. Independent sub-goals are clustered on separate turns and produce-then-select stays in one turn. Transition from a produced artifact, selected artifact, or condition into a later tool or answer becomes a turn boundary. Each turn is annotated with \texttt{produces} and \texttt{depends\_on} artifact ids from the graph; at converging joins, \texttt{depends\_on} collects the branch artifacts. These labels are the gold for reuse scoring (Section~\ref{sec:eval-metrics}). 
+
+An LLM then expands each turn into a single natural-language utterance that covers only that turn, reuses constants from the original prompt, and never invents values the agent must discover (Appendix~\ref{app:prompt-mq}). We manually reviewed every episode prompt and made light edits as needed to remove utility leakage and to clarify anaphora.
 
 \subsection{Metrics}
 \label{sec:eval-metrics}
@@ -169,13 +160,11 @@ Appendix~\ref{app:charts}, Figure~\ref{fig:mq-util-reuse} plots baseline utility
 \subsection{Discussion}
 \label{sec:eval-discussion}
 
-Three observations follow from the $2{\times}2$ results.
-
-First, under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
+Under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
 The main cost is lower concrete utility: many plans are rejected because integrity constraints forbid feeding untrusted tool outputs into higher-integrity tool arguments.
 
-Second, abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
+Abstract planning is limited mainly by abstract-to-concrete tool mapping, not by IFC.
 About three quarters of abstract trials never reach execution, so IFC has little room to change outcomes in that mode.
 
-Third, on AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
+On AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
 When producers fail to persist, soft-hit alone overstates reuse; strict reuse and the unscorable rate make that failure mode visible, especially under abstract planning.

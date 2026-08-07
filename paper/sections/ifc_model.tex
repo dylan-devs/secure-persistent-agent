@@ -10,7 +10,8 @@
 
 \input{algorithms/alg_ifc_verification}
 
-We now define the flow discipline that a plan must satisfy to be executed. The model is a dual lattice in Denning's sense~\cite{denning-lattice}: one order for secrecy, one for trust, and a single rule applied at every endpoint where a plan can act.
+We now formalize the information-flow discipline that a plan must satisfy before execution.
+Building on lattice-based IFC~\cite{denning-lattice}, the model assigns each value separate confidentiality and integrity labels and enforces a uniform flow rule at every boundary where the plan can produce an action.
 
 \subsection{Labels}
 
@@ -72,10 +73,7 @@ Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ u
 \subsection{Plan Verification}
 
 Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint checks above.
-It returns a labeled plan or a violation (unlabeled retrieve, confidentiality, or integrity); unsafe plans never reach the executor.
+It returns a labeled plan or a violation; unsafe plans never reach the executor.
 Labels are not tracked at run time---sound because the interpreter cannot add flows beyond the verified plan---and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
 Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).
 
-\subsection{Scope of the Analysis}
-
-Three boundaries of the model are worth stating plainly. Labels are attached at endpoints rather than inferred from content: a tool's policy declares what its results are worth, and the analysis never inspects a value to decide whether it looks adversarial. Granularity is per-variable, so refining a projection or a collection element below the label of its container is not possible. And the model provides no declassification or endorsement: no operation lowers confidentiality or raises integrity, which makes the discipline simple to state but means a deployment must express any legitimate downgrade as a tool with an explicit output baseline. The next section states the end-to-end guarantees this discipline yields, and Section~\ref{sec:evaluation} measures what it costs.

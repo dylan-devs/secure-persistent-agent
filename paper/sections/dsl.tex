@@ -19,33 +19,28 @@ Write $\mathsf{Var}$ for plan-local variables, $\mathsf{Ref}$ for artifact refer
 A plan is an ordered list of steps, and the language has the following grammar.
 
 \[
-\begin{array}{rcl}
-P &::=& [\, s_1, \dots, s_n \,] \\[0.7mm]
-
-s &::=& (\texttt{retrieve},\, \alpha,\, x)
-      \;\mid\; (\texttt{tool},\, f,\, o,\, x,\, \iota,\, \varsigma) \\[0.7mm]
-
-  &\mid& (\texttt{q\mbox{-}llm},\, [v_1,\dots,v_k],\, \psi,\, \sigma,\, x,\, \iota,\, \varsigma) \\[0.7mm]
-
-  &\mid& (\texttt{display},\, [v_1,\dots,v_k])
-      \;\mid\; (\texttt{condition},\, p,\, P_t,\, P_e) \\[0.7mm]
-
-  &\mid& (\texttt{loop},\, v,\, x,\, P_b) \\[0.7mm]
-
-v &::=& x \;\mid\; x[\pi] \;\mid\; \ell
-      \;\mid\; [\, v_1, \dots, v_k \,] \;\mid\; o \\[0.7mm]
-
-o &::=& \{\, k_1 \colon v_1, \dots, k_m \colon v_m \,\} \\[0.7mm]
-
-\pi &::=& [\, a_1, \dots, a_j \,] \\[0.7mm]
-
-p &::=& (\mathit{op},\, v_\ell,\, v_r) \;\mid\; (\texttt{exists},\, v)
-      \quad \mathit{op} \in \mathcal{O} \\[0.7mm]
-
-x &\in& \mathsf{Var}
+\begin{aligned}
+P &::= [\,s_1, \ldots, s_n\,] \\[-0.1em]
+s &::= (\texttt{retrieve},\, \alpha,\, x)
+   \mid (\texttt{tool},\, f,\, o,\, x,\, \iota,\, \varsigma) \\
+  &\mathrel{\phantom{::=}} \mid
+   (\texttt{q-llm},\, [v_1,\ldots,v_k],\, \psi,\, \sigma,\, x,\, \iota,\, \varsigma) \\
+  &\mathrel{\phantom{::=}} \mid
+   (\texttt{display},\, [v_1,\ldots,v_k])
+   \mid (\texttt{condition},\, p,\, P_t,\, P_e) \\
+  &\mathrel{\phantom{::=}} \mid
+   (\texttt{loop},\, v,\, x,\, P_b) \\[-0.1em]
+v &::= x \mid x[\pi] \mid \ell
+   \mid [\,v_1,\ldots,v_k\,] \mid o \\
+o &::= \{\,k_1 \colon v_1,\ldots,k_m \colon v_m\,\} \\
+\pi &::= [\,a_1,\ldots,a_j\,] \\
+p &::= (\mathit{op},\, v_\ell,\, v_r)
+   \mid (\texttt{exists},\, v),
+   \qquad \mathit{op} \in \mathcal{O} \\[-0.1em]
+x &\in \mathsf{Var}
 \qquad \alpha \in \mathsf{Ref}
 \qquad \ell \in \mathsf{Lit}
-\end{array}
+\end{aligned}
 \]
 
 Value expressions only name data---variables, projections, literals, or JSON built from these---never templates, arithmetic, or user-defined functions, so each step's dependence set is readable from its syntax.

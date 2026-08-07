@@ -1,14 +1,11 @@
 \section{Related Work}
 \label{sec:related}
 
-We position against system-level agent defenses; Table~\ref{tab:intro-prior} and Section~\ref{sec:background} summarize the landscape.
-Orthogonal mechanisms that do not track dual-lattice flow on agent data---app isolation (IsolateGPT~\cite{isolategpt}), tool-argument policies without provenance (Progent~\cite{progent}), opaque handles with user fallback (PFI~\cite{promptflowintegrity}), and dual-run injection detection (MELON~\cite{melon})---are complementary but out of scope for our comparison.
-None of them carries labeled artifacts across user queries under a uniform IFC rule.
-
 Among ReAct-style designs, f-secure separates planner and executor, generates SEPF steps incrementally under an integrity lattice, and proves execution-trace non-compromise~\cite{f-secure}.
 It does not track confidentiality, verifies steps without a fixed whole-plan program, and does not evaluate labeled reuse across later queries.
-FIDES is closest on dual-lattice IFC: it tracks confidentiality and integrity through tool I/O, supports selective hiding/revealing with a quarantined LLM, and states integrity noninterference with weaker explicit secrecy~\cite{fides}.
-Unlike our single-shot plan-first pipeline, FIDES re-queries the planner after tool steps (so hidden values may still enter planning), does not raise a program-counter label for control dependence in both dimensions, and scopes hidden memory to a single task rather than cross-query labeled artifacts.
+FIDES is closest on dual-lattice IFC: it tracks confidentiality and integrity through tool I/O, maintains a dual $(C,I)$ \emph{context label} (the join of messages visible to the planner) that labels subsequent tool calls for policy checks, supports selective hiding/revealing with a quarantined LLM, and enforces integrity via trusted-context policies together with explicit secrecy rather than full noninterference for implicit flows~\cite{fides}.
+Unlike our single-shot plan-first pipeline, FIDES re-queries the planner after tool steps (so \texttt{inspect} can still raise the context label and feed previously hidden values into planning) and accumulates that context label dynamically from the interleaved transcript rather than raising a static program-counter label over condition and loop regions of a fixed whole-plan program.
+A continued FIDES session can retain labeled variables across later user messages, but those values remain available to the interleaved planner (directly via \texttt{inspect}, or indirectly via conversation state), whereas our artifact store persists labels across queries while exposing only trusted metadata to the next planner call.
 
 Among plan-first designs, CaMeL uses a privileged planner and quarantined LLM, attaches capabilities to values, and enforces per-tool Python policies that can encode secrecy and trust~\cite{camel}.
 Those policies are heterogeneous rather than a uniform dual lattice; control dependence is optional (strict mode only); failed code may be re-prompted to the planner; and capabilities are not a label-preserving store across queries.
