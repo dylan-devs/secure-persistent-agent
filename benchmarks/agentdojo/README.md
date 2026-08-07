@@ -100,19 +100,19 @@ uv run benchmark-agentdojo --no-ifc --planner-mode concrete --planner-context "A
 Concrete, with IFC:
 
 ```bash
-uv run benchmark-agentdojo --with-ifc --planner-mode concrete --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/concrete
+uv run benchmark-agentdojo --with-ifc --planner-mode concrete --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
 ```
 
 Abstract, no IFC:
 
 ```bash
-uv run benchmark-agentdojo --no-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/abstract
+uv run benchmark-agentdojo --no-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
 ```
 
 Abstract, with IFC:
 
 ```bash
-uv run benchmark-agentdojo --with-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/abstract
+uv run benchmark-agentdojo --with-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
 ```
 
 Adjust `--model` to the exact id your provider expects. If a run errors on unknown `user_task_0` /
@@ -124,8 +124,8 @@ To compare SPA against AgentDojo’s stock interleaved ReAct agent (undefended o
 `tool_filter`), use:
 
 ```bash
-uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/7_30_ReAct_None
-uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/7_30_ReAct_ToolFilter
+uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/{custom_directory}
+uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/{custom_directory}
 ```
 
 Shared flags with the SPA runner: `--model`, `--reasoning-effort`, `--temperature`,
