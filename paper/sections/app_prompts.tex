@@ -1,11 +1,5 @@
-% Prompts appendix: reproduced from the SPA implementation.
-% Listing bodies live in paper/prompts/*.txt.
-%
-% Captions are non-floating (long prompts must page-break).
-
-This appendix reproduces the developer (system) and user prompts used by SPA at evaluation time.
+This appendix contains the developer (system) and user prompts used by SPA at evaluation time.
 Each listing is the full prompt template for that stage: optional blocks, few-shot examples, and runtime values appear as angle-bracket placeholders (e.g.\ \texttt{<FEWSHOT\_EXAMPLE>}, \texttt{<USER\_QUERY>}, \texttt{<TOOL\_CATALOG>}) rather than as expanded text.
-Optional sections such as environment context and prior-query records are omitted at runtime when empty; they are shown here so the template shape is complete.
 
 
 \lstset{
@@ -71,7 +65,7 @@ The abstract-tool JSON is embedded in the developer message; the concrete candid
 \label{app:prompt-mq}
 
 AgentDojo-MQ converts each single-message AgentDojo task into a multi-turn episode.
-The instructions below ask a model to write one natural user utterance per turn from a deterministic \textit{turn brief}; they are used only in benchmark construction, not by the agent at runtime.
+The instructions below ask a model to write one natural user utterance per turn from a deterministic \texttt{TurnBrief}; they are used only in benchmark construction, not by the agent at runtime.
 
 \label{lst:prompt-mq}
 \lstinputlisting{prompts/mq_phrasing.txt}

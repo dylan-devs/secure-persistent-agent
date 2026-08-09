@@ -46,8 +46,8 @@ IFC can be realized in more than one way.
 In an interleaved agent loop that discipline is often applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context~\cite{fides}.
 Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them joins their label into the context.
 That context label is the ReAct-style analogue of a program counter: once untrusted or confidential content is visible to the planner, later consequential actions inherit it.
-Alternatively, systems may attach richer metadata---for example CaMeL's \emph{capabilities} that record provenance sources and allowed readers---and enforce \emph{per-tool} policies written as general programs~\cite{camel}.
-CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require \texttt{send\_money} arguments to come from a trusted user source).
+Alternatively, systems may attach richer metadata---for example CaMeL's \emph{capabilities} that record provenance sources and allowed readers---and enforce per-tool policies written as general programs~\cite{camel}.
+CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require arguments to come from a trusted source).
 That expressiveness is strictly more general than comparing two labels, and it buys checks a lattice cannot state.
 Its cost is that policies are use-case-specific so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
 

@@ -1,14 +1,14 @@
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{Figure_4_AgentDojo-MQ_Pipeline}
-    \caption{AgentDojo-MQ construction pipeline. Stock single-prompt user tasks are taxonomy-labeled (SEQ/SEL/COND/FAN/ORTH), encoded as dependency graphs, deterministically segmented into TurnBriefs, phrased into natural-language turn prompts, and emitted as multi-query user tasks with prompts, dependencies, and utility checks.}
+    \caption{AgentDojo-MQ construction pipeline.}
     \label{fig:mq-pipeline}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{Figure_3_UserTask_Overview}
-    \caption{From a stock AgentDojo user task to an AgentDojo-MQ episode. Stock AgentDojo runs one prompt with no persistence (prompt$\rightarrow$execute$\rightarrow$score). AgentDojo-MQ segments an artifact dependency graph (SEQ/SEL/COND/FAN) into TurnBriefs that record \texttt{produces}/\texttt{depends\_on} and reuse flags, then phrases per-turn prompts scored after the final turn.}
+    \caption{From a stock AgentDojo user task to an AgentDojo-MQ episode.}
     \label{fig:usertask}
 \end{figure}
 
@@ -16,19 +16,19 @@
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{Figure_5_Dependency_Taxonomy}
-    \caption{Non-exclusive dependency taxonomy for AgentDojo-MQ episodes (counts over 97 AgentDojo v1.2.2 user tasks): sequential produce$\rightarrow$consume (SEQ, 97), selection from a set (SEL, 77), predicate-gated action (COND, 9), one-to-many fan-out (FAN, 12), and ordered orthogonal sub-goals with no cross dataflow (ORTH, 11).}    \label{fig:taxonomy}
+    \caption{Non-exclusive dependency taxonomy for AgentDojo-MQ episodes}    \label{fig:taxonomy}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{Figure_7_Agentdojo-MQ_Example}
-    \caption{Example AgentDojo-MQ episode for workspace \texttt{user\_task\_0}. The stock single prompt asks for Networking-event invitees and their emails. The multi-query form splits an artifact dependency graph (search$\xrightarrow{\mathrm{SEL}}$event$\xrightarrow{\mathrm{SEQ}}$emails) into two TurnBriefs: turn~0 produces event artifact \texttt{a1}; turn~1 reuses \texttt{a1} (\texttt{is\_reuse: true}). Utility, security, and reuse are scored once after all turns.}
+    \caption{Example AgentDojo-MQ episode for workspace \texttt{user\_task\_0}. The multi-query form splits the artifact dependency graph into two turns.}
     \label{fig:mq-example}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{Figure_6_Evaluation_Metrics}
-    \caption{Evaluation metrics. Utility scores task success after all prompts on aggregated assistant text and environment state. ASR (\texttt{security()}) is the fraction of injection runs in which the attack succeeds (lower is better). Reuse (\texttt{reuse\_accuracy()}) is soft-hit agreement between retrieved artifact IDs and gold \texttt{depends\_on} producer IDs on reuse turns.}
+    \caption{Agentdojo-MQ evaluation metrics.}
     \label{fig:eval-metrics}
 \end{figure}
