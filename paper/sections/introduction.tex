@@ -14,194 +14,26 @@ Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
 These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
 
 \emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
-Recent designs use isolation, privilege control, control-flow integrity, and information-flow ideas~\cite{isolategpt,progent,promptflowintegrity,melon,fides,camel,f-secure,ace}.
-Recurring patterns include separating a privileged planner from a quarantined model that handles untrusted text~\cite{willisondualllm}, referring to data by indirection rather than pasting raw tool outputs into the planner, and requiring user approval for some actions.
-Table~\ref{tab:intro-prior} summarizes representative systems along the relevant properties.
+Recent architectures use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
+Table~\ref{tab:intro-prior} summarizes representative architectures along the properties most relevant to our design.
 
-\begin{table*}[t]
-\centering
-\caption{Comparison of security architectures for LLM agents.}
-\label{tab:intro-prior}
-\small
-\renewcommand{\arraystretch}{1.16}
-\setlength{\tabcolsep}{4pt}
+\input{charts/table_prior}
 
-\begin{threeparttable}
-
-\begin{tabularx}{\textwidth}{@{}
->{\raggedright\arraybackslash}p{1.55cm}
->{\centering\arraybackslash}p{1.50cm}
->{\centering\arraybackslash}p{1.35cm}
->{\centering\arraybackslash}p{1.55cm}
->{\centering\arraybackslash}p{1.40cm}
->{\centering\arraybackslash}p{1.55cm}
->{\raggedright\arraybackslash}X
-@{}}
-
-\toprule
-
-& &
-\multicolumn{2}{c}{
-  \shortstack{
-    \scriptsize\textbf{Planning}\\[-1pt]
-    \scriptsize\textbf{integrity}
-  }
-}
-&
-\multicolumn{2}{c}{
-  \shortstack{
-    \scriptsize\textbf{Execution-time}\\[-1pt]
-    \scriptsize\textbf{data-flow}\\[-1pt]
-    \scriptsize\textbf{enforcement}
-  }
-}
-&
-\\[-1pt]
-
-\cmidrule(lr){3-4}
-\cmidrule(lr){5-6}
-
-\shortstack{\scriptsize\textbf{System}}
-&
-\shortstack{\scriptsize\textbf{Control}\\[-1pt]\scriptsize\textbf{flow}}
-&
-\shortstack{\scriptsize\textbf{Untrusted}\\[-1pt]\scriptsize\textbf{outputs}}
-&
-\shortstack{
-  \scriptsize\textbf{Malicious}\\[-1pt]
-  \scriptsize\textbf{tool}\\[-1pt]
-  \scriptsize\textbf{descriptions}\tnote{g}
-}
-&
-\shortstack{\scriptsize\textbf{Data}\\[-1pt]\scriptsize\textbf{integrity}}
-&
-\shortstack{
-  \scriptsize\textbf{Data}\\[-1pt]
-  \scriptsize\textbf{confidentiality}
-}
-&
-\shortstack{
-  \scriptsize\textbf{Planner-visible}\\[-1pt]
-  \scriptsize\textbf{cross-query state}
-}
-\\
-
-\midrule
-
-IsolateGPT
-& Interleaved
-& No\tnote{a}
-& No
-& Partial\tnote{a}
-& Partial\tnote{a}
-& Conversation and persistent memory
-\\
-
-PFI
-& Interleaved
-& Partial\tnote{b}
-& No
-& Partial\tnote{b}
-& No
-& None
-\\
-
-f-secure
-& Interleaved
-& Yes
-& No
-& No\tnote{c}
-& No
-& Permitted values; otherwise references
-\\
-
-FIDES
-& Interleaved
-& Partial\tnote{f}
-& No
-& Yes
-& Yes
-& Permitted values; otherwise references with inspection\tnote{f}
-\\
-
-CaMeL
-& Plan-first
-& Yes
-& No
-& Partial\tnote{d}
-& Partial\tnote{d}
-& None
-\\
-
-ACE
-& Plan-first
-& Yes
-& Yes
-& Yes\tnote{e}
-& No\tnote{e}
-& None
-\\
-
-\addlinespace[1pt]
-
-\textbf{SPA}
-& \textbf{Plan-first}
-& \textbf{Yes}
-& \textbf{Yes}
-& \textbf{Yes}
-& \textbf{Yes}
-& \textbf{References with trusted metadata}
-\\
-
-\bottomrule
-
-\end{tabularx}
-
-\begin{tablenotes}[flushleft]
-\footnotesize
-
-\item[a]
-Application isolation and mediated communication provide partial protection, but application outputs may still influence later planning or execution.
-
-\item[b]
-PFI isolates and tracks untrusted data and mediates unsafe flows, but approved data-dependent flows may still influence trusted-agent behavior.
-
-\item[c]
-f-secure protects the integrity of the planner's execution trace, but a low-integrity reference may still be resolved and passed as a tool argument.
-
-\item[d]
-CaMeL relies on capabilities that track source and reader sets, together with tool-specific policies that govern how values may flow into tool calls.
-
-\item[e]
-ACE uses a single lattice-based information-flow policy rather than separate confidentiality and integrity lattices.
-
-\item[f]
-FIDES can inspect low-integrity variables and expose their contents to the planner.
-Consequently, untrusted content may influence subsequent plan generation, although IFC policy checks can block prohibited actions.
-
-\item[g]
-This column uses an augmented threat model in which tool or application descriptions may be malicious. 
-``Yes'' means that the plan is generated independently of those descriptions. 
-``No'' means that the descriptions can influence the planning LLM.
-
-\end{tablenotes}
-
-\end{threeparttable}
-\end{table*}
 Three gaps remain:
 
 \emph{Gap~1: verification lacks whole-plan context.}
 Interleaved ReAct-style agents~\cite{react} feed tool observations back into the model after every step, so injected content can influence later decisions.
-FIDES adds dual-label IFC, a planner-context label that taints subsequent tool calls, and selective hiding within that interleaved loop~\cite{fides}.
-In contrast, f-secure prevents low-integrity intermediate values from being loaded into the planner but still generates steps incrementally under an integrity-only label model~\cite{f-secure}.
+f-secure prevents low-integrity intermediate values from being loaded into the planner but still generates steps incrementally under an integrity-only label model~\cite{f-secure}.
 The planner may place opaque references to these hidden values in later tool inputs, which the executor resolves and passes to the selected tools.
+FIDES adds dual-label IFC, a planner-context label that taints subsequent tool calls, and selective hiding within that interleaved loop~\cite{fides}.
 Neither system commits to a complete plan before processing untrusted data.
 Verification therefore evaluates one decision at a time without the whole-plan context needed to reason about how such values may be used downstream.
 
 \emph{Gap~2: flow policies are not uniform.}
-Plan-first systems such as CaMeL~\cite{camel} and ACE~\cite{ace} commit to control flow before execution, but neither governs confidentiality and integrity through a unified, system-wide flow policy.
+Plan-first systems such as CaMeL~\cite{camel} and ACE~\cite{ace} determine the plan’s control flow before execution begins, but neither governs confidentiality and integrity through a unified, system-wide flow policy.
 CaMeL can enforce both properties through capabilities and tool-specific Python policies, but these heterogeneous mechanisms are difficult to interpret as a single global flow discipline.
-ACE statically verifies the concrete plan against a lattice-based policy that tracks confidentiality, but integrity is not represented within that policy; instead, it is protected primarily through trusted abstract planning, constrained concretization, and isolated execution. As a result, neither provides a uniform basis for reasoning about confidentiality and integrity end to end.
+ACE statically verifies concrete plans against a secrecy lattice that constrains confidentiality of flows, but does not assign a separate integrity (trust) label within that policy; planning and execution integrity are handled architecturally (abstract planning from trusted inputs; no LLM consumption of tool outputs).
+As a result, neither provides a uniform basis for reasoning about confidentiality and integrity end to end.
 
 \emph{Gap~3: verification is turn-local.}
 Useful agents operate over multi-turn sessions: sequences of user requests interleaved with agent responses, tool calls, and tool results~\cite{llmbasedagentssurvey}. 
@@ -231,7 +63,7 @@ Policies are attached to tools once; they scale with the tool set.
 \emph{Challenge~3: Persist useful state without poisoning later planning.}
 If the planner later sees raw prior tool outputs, yesterday's injection becomes today's planning input.
 \emph{Innovation~3:} a context manager stores artifacts with their labels and exposes only abstract schemas and semantic metadata to the planner.
-Execution retrieves concrete values through explicit \emph{retrieve steps} that restore the label the value was stored with, so cross-query reuse remains under IFC.
+Execution retrieves concrete values through explicit \texttt{retrieve} steps that restore the label the value was stored with, so cross-query reuse remains under IFC.
 An optional abstract planning mode, in the spirit of ACE~\cite{ace}, further keeps the planner off installed tool descriptions by synthesizing abstract tools and mapping them to concrete implementations before verification.
 
 \paragraph{Evaluation.}
@@ -244,7 +76,7 @@ In contrast, abstract planning fails during tool mapping in roughly three quarte
 \paragraph{Contributions.}
 This paper makes the following contributions:
 \begin{enumerate}
-    \item A plan-first agent architecture that expresses plans in a declarative DSL and enforces dual-lattice IFC (confidentiality and integrity) against per-tool policies before isolated execution.
+    \item A plan-first agent architecture that expresses plans in a declarative DSL and enforces dual-lattice IFC (confidentiality and integrity) against per-tool policies before execution.
     \item A label-preserving persistent context subsystem that enables cross-query artifact reuse while exposing only planner-safe metadata, together with an optional abstract-tool planning path that isolates planning from concrete tool metadata.
     \item An empirical evaluation on AgentDojo and AgentDojo-MQ that measures utility, attack success, pipeline outcomes, and multi-query reuse under a concrete/abstract $\times$ IFC ablation.
 \end{enumerate}

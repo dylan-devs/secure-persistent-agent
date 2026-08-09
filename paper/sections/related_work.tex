@@ -2,12 +2,17 @@
 \label{sec:related}
 
 Among ReAct-style designs, f-secure separates planner and executor, generates SEPF steps incrementally under an integrity lattice, and proves execution-trace non-compromise~\cite{f-secure}.
-Its integrity guarantee prevents untrusted execution results from returning to the planner and influencing later steps, but does not impose a general argument-level integrity check on every tool invocation: the executor may still process untrusted data while carrying out a generated step.
+Its integrity guarantee prevents untrusted execution results from returning to the planner and influencing later steps, but does not impose a argument-level integrity check on every tool invocation: the executor may still process untrusted data while carrying out a generated step.
+PFI extends the trusted/untrusted split with data IDs, least-privilege tool tokens, and guardrails that require user approval before untrusted content affects privileged operations~\cite{promptflowintegrity}; planning remains interleaved, and approved data-dependent flows can still enter the trusted agent's context.
 FIDES tracks confidentiality and integrity through tool I/O, maintains a dual $(C,I)$ \emph{context label}---the join of messages visible to the planner---that constrains later tool calls, supports selective hiding and revealing with a quarantined LLM, and enforces integrity and explicit secrecy~\cite{fides}.
 Unlike our single-shot, plan-first pipeline, FIDES re-queries the planner after tool steps and dynamically accumulates its context label from the interleaved transcript; \texttt{inspect} can therefore raise that label and make previously hidden values available to planning.
-FIDES can also retain labeled variables across later user messages, but those values remain available to the interleaved planner through \texttt{inspect} or conversation state, whereas our artifact store persists policy-labeled artifacts while exposing only trusted metadata to the next planner call.
+FIDES can also retain labeled variables across later user messages, but those values remain available to the interleaved planner through \texttt{inspect} or conversation state.
 
 Among plan-first designs, CaMeL uses a privileged planner and a quarantined LLM, attaches capabilities to values, and enforces per-tool Python policies that can encode secrecy and trust~\cite{camel}.
 Control-dependence tracking is optional; failed code may be re-prompted to the planner; and does not define a cross-query memory model that preserves values together with their associated security capabilities.
 ACE is closest architecturally: abstract tools, abstract-to-concrete mapping, static flow checks, and no LLM reading of tool results~\cite{ace}.
-It verifies a secrecy lattice without a coupled integrity lattice (so trust rests mainly on plan-first isolation), uses a restricted Python subset rather than a fixed DSL with explicit grammar, and leaves multi-query labeled persistence to future work---the gap our artifact store and dual-lattice verification close.
+It verifies a secrecy lattice without a coupled integrity lattice, uses a restricted Python subset rather than a fixed DSL with explicit grammar, and leaves multi-query labeled persistence to future work.
+
+Complementary defenses operate without restructuring the agent architecture.
+ProGent enforces least-privilege policies deterministically at the tool-call interface~\cite{progent}; it complements architectural defenses.
+MELON detects indirect prompt injection by comparing original and masked re-executions~\cite{melon}; it reduces attack success empirically.

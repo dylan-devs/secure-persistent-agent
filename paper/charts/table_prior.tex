@@ -1,0 +1,173 @@
+\begin{table*}[t]
+  \centering
+  \caption{Comparison of security architectures for LLM agents.}
+  \label{tab:intro-prior}
+  \small
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{4pt}
+  
+  \begin{threeparttable}
+  
+  \begin{tabularx}{\textwidth}{@{}
+  >{\raggedright\arraybackslash}p{1.55cm}
+  >{\centering\arraybackslash}p{1.50cm}
+  >{\centering\arraybackslash}p{1.35cm}
+  >{\centering\arraybackslash}p{1.55cm}
+  >{\centering\arraybackslash}p{1.40cm}
+  >{\centering\arraybackslash}p{1.55cm}
+  >{\raggedright\arraybackslash}X
+  @{}}
+  
+  \toprule
+  
+  & &
+  \multicolumn{2}{c}{
+    \shortstack{
+      \scriptsize\textbf{Planning}\\[-1pt]
+      \scriptsize\textbf{integrity}
+    }
+  }
+  &
+  \multicolumn{2}{c}{
+    \shortstack{
+      \scriptsize\textbf{Execution-time}\\[-1pt]
+      \scriptsize\textbf{data-flow}\\[-1pt]
+      \scriptsize\textbf{enforcement}
+    }
+  }
+  &
+  \\[-1pt]
+  
+  \cmidrule(lr){3-4}
+  \cmidrule(lr){5-6}
+  
+  \shortstack{\scriptsize\textbf{System}}
+  &
+  \shortstack{\scriptsize\textbf{Control}\\[-1pt]\scriptsize\textbf{flow}}
+  &
+  \shortstack{\scriptsize\textbf{Untrusted}\\[-1pt]\scriptsize\textbf{outputs}}
+  &
+  \shortstack{
+    \scriptsize\textbf{Malicious}\\[-1pt]
+    \scriptsize\textbf{tool}\\[-1pt]
+    \scriptsize\textbf{descriptions}\tnote{$\dagger$}
+  }
+  &
+  \shortstack{\scriptsize\textbf{Data}\\[-1pt]\scriptsize\textbf{integrity}}
+  &
+  \shortstack{
+    \scriptsize\textbf{Data}\\[-1pt]
+    \scriptsize\textbf{confidentiality}
+  }
+  &
+  \shortstack{
+    \scriptsize\textbf{Planner-visible}\\[-1pt]
+    \scriptsize\textbf{cross-query state}
+  }
+  \\
+  
+  \midrule
+  
+  IsolateGPT
+  & Interleaved
+  & No
+  & No
+  & No\tnote{a}
+  & Partial\tnote{b}
+  & Hub and spoke transcripts
+  \\
+  
+  PFI
+  & Interleaved
+  & Yes\tnote{c}
+  & No
+  & Yes\tnote{c}
+  & No
+  & Trusted agent transcript
+  \\
+  
+  f-secure
+  & Interleaved
+  & Yes
+  & No
+  & No\tnote{d}
+  & No
+  & Permitted values; otherwise references
+  \\
+  
+  FIDES
+  & Interleaved
+  & Partial\tnote{e}
+  & No
+  & Yes
+  & Yes
+  & Permitted values; otherwise references with inspection
+  \\
+  
+  CaMeL
+  & Plan-first
+  & Yes
+  & No
+  & Yes\tnote{f}
+  & Yes\tnote{f}
+  & None
+  \\
+  
+  ACE
+  & Plan-first
+  & Yes
+  & Yes
+  & No\tnote{g}
+  & Yes\tnote{g}
+  & None
+  \\
+  
+  \addlinespace[1pt]
+  
+  \textbf{SPA}
+  & \textbf{Plan-first}
+  & \textbf{Yes}
+  & \textbf{Yes}
+  & \textbf{Yes}
+  & \textbf{Yes}
+  & \textbf{References with trusted metadata}
+  \\
+  
+  \bottomrule
+  
+  \end{tabularx}
+  
+  \begin{tablenotes}[flushleft]
+  \footnotesize
+  
+  \item[$\dagger$]
+  This column uses an augmented threat model in which tool or application descriptions may be malicious. 
+  ``Yes'' means that the plan is generated independently of those descriptions. 
+  ``No'' means that the descriptions can influence the planning LLM.
+  
+  \item[a]
+  Process isolation limits direct cross-app writes, but IsolateGPT does not label trust or block untrusted content from driving later tool use; intra-spoke attacks are out of scope.
+  
+  \item[b]
+  Cross-spoke and hub→spoke transfers are user-mediated; there is no secrecy lattice, and data already inside a spoke is not further constrained.
+  
+  \item[c]
+  PFI isolates and tracks untrusted data and mediates unsafe flows; with user approval, untrusted content may enter the trusted planner or privileged tool arguments.
+  
+  \item[d]
+  f-secure protects the integrity of the planner's execution trace, but a low-integrity reference may still be resolved and passed as a tool argument.
+  
+  \item[e]
+  FIDES can inspect low-integrity variables and expose their contents to the planner.
+  Consequently, untrusted content may influence subsequent plan generation, although IFC policy checks can block prohibited actions.
+  
+  \item[f]
+  CaMeL relies on capabilities that track source and reader sets, together with tool-specific policies that govern how values may flow into tool calls.
+  
+  \item[g]
+  ACE’s lattice IFC tracks secrecy/sensitivity (confidentiality). It does not maintain a separate integrity (trust) lattice for tool-argument flows; planning/execution integrity is enforced by plan-first architecture rather than dual-lattice IFC.
+  
+  \end{tablenotes}
+  
+  \end{threeparttable}
+  \end{table*}
