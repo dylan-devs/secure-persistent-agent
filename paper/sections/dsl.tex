@@ -1,8 +1,7 @@
 \section{Domain-Specific Planning Language}
 \label{sec:dsl}
-Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
 
-Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top.
+Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top. Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
 
 \subsection{Design Goals}
 
@@ -16,7 +15,7 @@ Write $\mathsf{Var}$ for plan-local variables, $\mathsf{Ref}$ for artifact refer
 \[
 \mathcal{O} = \{ \texttt{eq},\, \texttt{neq},\, \texttt{lt},\, \texttt{lte},\, \texttt{gt},\, \texttt{gte},\, \texttt{in},\, \texttt{exists} \}.
 \]
-A plan is an ordered list of steps, and the language has the following grammar.
+A plan is an ordered list of steps, and the language has the following grammar:
 
 \[
 \begin{aligned}
@@ -51,22 +50,22 @@ Guards use the fixed operators in $\mathcal{O}$ (\texttt{exists} unary, the rest
 
 The language has six step forms.
 
-\paragraph{Retrieve.}
+\paragraph{Retrieve}
 $(\texttt{retrieve}, \alpha, x)$ loads the persisted artifact named by $\alpha$ into the fresh variable $x$. Retrieval is whole-value; projection happens later, at the point of use.
 
-\paragraph{Tool.}
+\paragraph{Tool}
 $(\texttt{tool}, f, o, x, \iota, \varsigma)$ invokes tool $f$ with the argument object $o$, binding its result to $x$. Tool steps are the only construct with external effects.
 
-\paragraph{Quarantined LLM.}
+\paragraph{Quarantined LLM}
 $(\texttt{q\mbox{-}llm}, [v_1,\dots,v_k], \psi, \sigma, x, \iota, \varsigma)$ applies the quarantined model to the given inputs under prompt $\psi$, requires its answer to satisfy the JSON Schema $\sigma$, and binds it to $x$. This is the language's only means of turning unstructured content into structured values.
 
-\paragraph{Display.}
+\paragraph{Display}
 $(\texttt{display}, [v_1,\dots,v_k])$ evaluates its items left to right and renders them as one user-visible message, interleaving literals and computed values. It is the sole output channel to the user.
 
-\paragraph{Condition.}
+\paragraph{Condition}
 $(\texttt{condition}, p, P_t, P_e)$ evaluates guard $p$ and executes exactly one of its two branch sub-plans.
 
-\paragraph{Loop.}
+\paragraph{Loop}
 $(\texttt{loop}, v, x, P_b)$ evaluates $v$ to a list, binds each element in turn to the iteration variable $x$, and executes the body once per element.
 
 Tool and quarantined-LLM steps additionally carry two mandatory annotations: an \emph{intent} $\iota$ stating why the step is being taken, and \emph{output semantics} $\varsigma$ describing what its result denotes. Both are written by the planner from trusted inputs, and they are what a later query sees when deciding whether a stored result is reusable (Section~\ref{sec:architecture}).

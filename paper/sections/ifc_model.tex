@@ -4,7 +4,7 @@
 \begin{figure*}[t]
     \centering
     \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
-    \caption{DSL plan structure with dual-lattice IFC labels on values and tool steps.}
+    \caption{DSL plan with static dual-lattice IFC. Left: a board-email plan using \texttt{retrieve}, \texttt{tool}, \texttt{q-llm}, \texttt{condition}, \texttt{loop}, and \texttt{display}. Right: confidentiality/integrity lattices, IFC state, tool policies, and a verification trace. Untrusted \texttt{web\_search} output taints the \texttt{q-llm} summary and propagates through the condition and loop, causing verification to deny \texttt{send\_email} and redact the \texttt{display} output.}
     \label{fig:dsl-ifc}
 \end{figure*}
 
@@ -31,13 +31,13 @@ C(v_s) \sqsubseteq_C C(v_d) \;\wedge\; I(v_d) \sqsubseteq_I I(v_s),
 \]
 that is, when the destination is at least as sensitive as the source and no more trustworthy than it. The first conjunct is the classical no-read-up/no-write-down constraint on secrecy~\cite{belllapadula}; the second is its dual on trust~\cite{biba}.
 
-Destinations are the endpoints at which a plan can act, and each carries a policy. Every tool $f$ has a policy
+Destinations are the endpoints at which a plan can act, and each carries a policy. Every tool $f$ has a policy:
 \[
 \lambda_{\mathsf{in}}(f) = \bigl(C_{\mathsf{in}}(f), I_{\mathsf{in}}(f)\bigr),
 \qquad
 \lambda_{\mathsf{out}}(f) = \bigl(C_{\mathsf{out}}(f), I_{\mathsf{out}}(f)\bigr),
 \]
-in which $C_{\mathsf{in}}(f)$ is the highest confidentiality class $f$ is authorized to read, $I_{\mathsf{in}}(f)$ the lowest trust it will accept, and $\lambda_{\mathsf{out}}(f)$ a baseline for its results. The baseline lets a policy express what the arguments cannot: a tool whose inputs are innocuous may still return classified content, and a tool that reads the outside world returns untrusted content no matter how trusted its arguments were. The user-visible channel is treated as one further endpoint with a sink policy $\lambda_{\mathsf{disp}}$, and a tool named by a plan for which no policy exists is a configuration error, so an unknown tool fails closed rather than defaulting to permissive.
+in which $C_{\mathsf{in}}(f)$ is the highest confidentiality class $f$ is authorized to read, $I_{\mathsf{in}}(f)$ the lowest trust it will accept, and $\lambda_{\mathsf{out}}(f)$ a baseline for its results. The baseline lets a policy express what the arguments cannot: a tool whose inputs are innocuous may still return classified content, and a tool that reads the outside world returns untrusted content no matter how trusted its arguments were. The user-visible channel is treated as one further endpoint with a sink policy $\lambda_{\mathsf{disp}}$
 
 Two labels seed the analysis. The \emph{query label} $\lambda_q$ is the label of the user's request, and hence of everything the planner itself writes into the plan: because the planner sees only trusted inputs, plan literals are query-derived rather than unlabeled. The store contributes $\Sigma_\lambda$, the labels under which past artifacts were persisted.
 
@@ -50,30 +50,40 @@ Verification walks a plan in program order carrying a label environment $\lambda
 which by the definition of $\sqcup$ is the join of the confidentiality $\sqcup_C$ classes and the meet of the integrity classes $\sqcap_I$ of everything the step depends on, together with the context in which it runs. Projections are not refined: $x[\pi]$ contributes $\lambda(x)$, so a field of a sensitive object is treated as sensitive. This is deliberately conservative and keeps labels independent of run-time shape.
 
 \paragraph{Explicit flows.}
-A \texttt{retrieve} of artifact $\alpha$ into $x$ sets $\lambda(x) \leftarrow \Sigma_\lambda(\alpha) \sqcup \mathit{pc}$, which is how a stored label is restored into the current query. A \texttt{tool} step is admitted only if its effective input label satisfies the tool's policy,
+A \texttt{retrieve} step assigns the stored label of artifact $\alpha$,
+joined with the $pc$, to a local variable $x$:
+\[
+\lambda(x) \leftarrow \Sigma_\lambda(\alpha) \sqcup \mathit{pc}.
+\]
+A \texttt{tool} step is admitted only if its effective input label satisfies the tool's policy,
 \[
 C\bigl(\lambda_{\mathit{eff}}(s)\bigr) \sqsubseteq_C C_{\mathsf{in}}(f)
 \quad\wedge\quad
 I_{\mathsf{in}}(f) \sqsubseteq_I I\bigl(\lambda_{\mathit{eff}}(s)\bigr),
 \]
-and its result is then labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s) \sqcup \lambda_{\mathsf{out}}(f)$. Because the check is stated on the join of the arguments, it holds if and only if it holds for each argument separately, so a single untrusted argument is enough to reject a call to a tool that demands trusted inputs.
+and its result is then labeled,
+\[
+\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s) \sqcup \lambda_{\mathsf{out}}(f),
+\]
+because the check is applied to the join of the argument labels, it succeeds if and only if every argument satisfies the tool’s policy individually. Thus, a single argument that is insufficiently trusted or too confidential for the tool is enough to reject the call.
 
-A \texttt{q\mbox{-}llm} step is labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s)$ and is subject to no policy of its own. It needs none: the quarantined model has no external effects, and treating its output as exactly the join of its inputs means extraction never raises integrity and never lowers confidentiality. Summarizing an untrusted email yields an untrusted summary, so the model cannot be used to launder attacker-controlled content into a trusted argument.
+
+A \texttt{q\mbox{-}llm} step is labeled $\lambda(x) \leftarrow \lambda_{\mathit{eff}}(s)$ and is subject to no policy of its own. It needs none: the quarantined model has no external effects, and treating its output as exactly the join of its inputs means processing never raises integrity and never lowers confidentiality. Summarizing an untrusted email yields an untrusted summary, so the model cannot be used to launder attacker-controlled content into a trusted argument.
 
 \paragraph{Implicit flows.}
 A step also depends on the decisions that caused it to run. For a conditional with guard $p$, the branches are analyzed under
 \[
 \mathit{pc}' \;=\; \mathit{pc} \sqcup \lambda(p),
 \]
-where $\lambda(p)$ is the effective label of the guard's operands; both branches are analyzed under the same $\mathit{pc}'$, since which branch runs is not known statically. For a loop over collection $v$, the body is analyzed under $\mathit{pc}' = \mathit{pc} \sqcup \lambda(v)$, and the iteration variable is given the label $\mathit{pc}'$ for the duration of the body, after which its binding is discarded along with the rest of the body's scope. Since every step inside a controlled region joins $\mathit{pc}'$ into its effective input label, an action scheduled only because an untrusted predicate held is itself untrusted, and is rejected if it targets a tool that requires trust.
+where $\lambda(p)$ is the effective label of the guard's operands; both branches are analyzed under the same $\mathit{pc}'$, since which branch runs is not known statically. For a loop over collection $v$, the body is analyzed under $\mathit{pc}' = \mathit{pc} \sqcup \lambda(v)$, and the iteration variable is given the label $\mathit{pc}'$ for the duration of the body, after which its binding is discarded along with the rest of the body's scope. Since every step inside a controlled region joins $\mathit{pc}'$ into its effective input label, an action scheduled because of a confidential or untrusted predicate inherits those restrictions and is rejected if its label violates the target tool’s policy.
 
 \paragraph{The display sink.}
-Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ under the same rule as a tool input, but a violation does not reject the plan: the offending item is replaced by a redaction marker and the rest of the message is delivered. Display is the one endpoint with no external effect, so redaction is strictly better than refusal---the user still receives everything they are entitled to see. Literal items are checked against $\mathit{pc}$ alone, which closes the implicit channel in which a plan reveals a high-confidentiality value by displaying a fixed string only in the branch where the guard held.
+Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ under the same rule as a tool input, but a violation does not reject the plan: the offending item is replaced by a redaction marker and the rest of the message is delivered. Display is the one endpoint with no external effect, so redaction is strictly better than refusal---the user still receives everything they are entitled to see.
 
 \subsection{Plan Verification}
 
-Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint checks above.
+Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint policies above.
 It returns a labeled plan or a violation; unsafe plans never reach the executor.
-Labels are not tracked at run time---sound because the interpreter cannot add flows beyond the verified plan---and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
+Labels are not tracked at run time and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
 Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).
 

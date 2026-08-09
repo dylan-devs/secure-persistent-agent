@@ -1,11 +1,10 @@
 \section{Background}
 \label{sec:background}
 
-\label{sec:architecture}
 \begin{figure*}[t]
     \centering
     \includegraphics[width=\textwidth]{Figure_0_Architecture_Overview}
-    \caption{System architecture overview: trusted planning, DSL validation, optional abstract-to-concrete mapping, dual-lattice IFC verification, isolated execution, and persistent context.}
+    \caption{System architecture. Configuration supplies tool schemas, dual-lattice IFC policy, and tool deployments. The per-query pipeline plans in a grammar-constrained DSL, optionally maps abstract tools to concrete deployments, statically verifies DSL well-formedness and dual-lattice IFC, then executes the verified plan. Persisted storage separates planner-visible metadata from sealed artifact values, labels, and abstract-to-concrete mappings.}
     \label{fig:architecture}
 \end{figure*}
 
@@ -20,12 +19,12 @@ In an \emph{interleaved} (ReAct-style) loop, the model alternates reasoning, too
 Flexibility is high, but so is exposure: untrusted tool output enters the planning context immediately.
 In a \emph{plan-first} design, the agent first builds a multi-step plan from trusted inputs and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
 The pattern was proposed to avoid re-sending a growing transcript on every step rather than to resist attacks~\cite{rewoo}, but the separation it imposes also reduces the chance that retrieved content rewrites control flow at runtime.
-It does not remove all risk: untrusted values can still appear as tool \emph{arguments} and change external side effects even when the step sequence is fixed.
+It does not remove all risk: untrusted and confidential values can still appear as tool \emph{arguments}, allowing the former to undermine the original plan and the latter to leak information to unauthorized destinations, even when the step sequence is fixed.
 
 \subsection{Prompt Injection Attacks}
-Prompt injection embeds adversarial instructions in LLM inputs so the model departs from the intended task~\cite{formalizingbencpromptinjection,notwhatyousignedupfor}.
+Prompt injection embeds adversarial instructions in LLM inputs so that the model departs from its intended task~\cite{formalizingbencpromptinjection,notwhatyousignedupfor}.
 The root issue is that instructions and data share the same natural-language channel.
-\emph{Direct} injection targets a channel the attacker controls; \emph{indirect} injection hides instructions in content the agent later reads---emails, webpages, files, or tool outputs~\cite{notwhatyousignedupfor,injecagent}.
+\emph{Direct} injection places malicious instructions in input submitted directly to the model, typically through the user-facing prompt; \emph{indirect} injection embeds them in content that the agent later reads---such as emails, webpages, files, or tool outputs~\cite{notwhatyousignedupfor,injecagent}.
 Agents are especially exposed because ingesting external content is part of normal operation.
 
 Attacks affect both \emph{control flow} (which tools run, in what order) and \emph{data flow} (which values those tools receive)~\cite{camel}.
@@ -38,27 +37,25 @@ Information-flow control (IFC) regulates how data may propagate through a system
 Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
 Two classical instantiations read that order in opposite directions.
 \textbf{Confidentiality} lattices treat the order as secrecy: Bell--LaPadula's no-read-up / no-write-down rule forbids sensitive data from flowing to less secret sinks~\cite{belllapadula}.
-\textbf{Integrity} lattices treat the order as trust: Biba's dual rule (no-read-down / no-write-up) forbids less trusted data from influencing higher-integrity actions~\cite{biba}.
+\textbf{Integrity} lattices treat the order as trust: Biba's no-read-down / no-write-up rule forbids less trusted data from influencing higher-integrity actions~\cite{biba}.
 For agents both matter, and neither implies the other.
 A system that tracks only secrecy can still let an untrusted webpage value drive a high-impact tool call; no secret leaves, but the action is subverted.
 A system that tracks only trust can still route a private message to a destination the user never authorized.
 
 IFC can be realized in more than one way.
-A \emph{uniform dual-lattice} policy labels every value with a confidentiality--integrity pair drawn from the product of the two lattices, so that combining values raises secrecy and lowers trust, and checks one flow rule at every endpoint where the agent can act; each tool contributes only the lattice elements its policy declares.
 In an interleaved agent loop that discipline is often applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context~\cite{fides}.
-Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them (e.g., via \texttt{inspect}) rejoins their label into the context.
+Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them via \emph{inspect} rejoins their label into the context.
 That context label is the ReAct-style analogue of a program counter: once untrusted or confidential content is visible to the planner, later consequential actions inherit it.
-Alternatively, systems may attach richer metadata---for example CaMeL's capabilities that record provenance sources and allowed readers---and enforce \emph{per-tool} policies written as general programs~\cite{camel}.
+Alternatively, systems may attach richer metadata---for example CaMeL's \emph{capabilities} that record provenance sources and allowed readers---and enforce \emph{per-tool} policies written as general programs~\cite{camel}.
 CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require \texttt{send\_money} arguments to come from a trusted user source).
 That expressiveness is strictly more general than comparing two labels, and it buys checks a lattice cannot state.
 Its cost is that policies are use-case-specific so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
-Our design takes the dual-lattice route so secrecy and trust share one checkable discipline over the plan, but raises labels statically over a fixed DSL program---including a program-counter label on condition and loop regions---rather than only from an interleaved transcript.
 
 \subsection{Plan-First Defenses and Abstract Tools}
 Plan-first defenses fix intended control flow before untrusted outputs can rewrite planning.
 CaMeL compiles the trusted user query with a Privileged LLM into executable code, parses untrusted tool text with a Quarantined LLM, and mediates tool calls through capabilities and per-tool policies~\cite{camel}.
 The Privileged LLM sees the code it wrote and never the contents of the variables that code produces, so a tool result cannot redirect the program.
-ACE instead has the planner invent trusted \emph{abstract} tool schemas from the query alone, map them to concrete installed tools, then verify and execute the concrete plan in isolation~\cite{ace}.
-Abstract planning keeps malicious tool descriptions out of the planner context; ACE also checks a secrecy lattice over the concrete plan, while multi-query labeled persistence is left open.
-Abstract planning has a cost that appears even with no attacker present: a plan fails outright when no installed tool can be bound to an abstract one, and ACE reports the same effect as lost utility when the query alone carries too little trusted context to describe the capability it needs~\cite{ace}.
-Our system combines plan-first structure with dual-lattice IFC and adds a label-preserving artifact store for cross-query reuse, optionally using abstract tools when isolation from installed schemas is required.
+Before planning, ACE synthesizes \emph{abstract tools} from the query alone: task-specific capability interfaces that specify the inputs and outputs a plan needs without exposing installed tool schemas~\cite{ace}.
+A separate binding step maps each abstract tool to a compatible installed \emph{concrete tool}; ACE then verifies and executes the resulting concrete plan.
+Because the planner never receives installed-tool descriptions, malicious descriptions cannot directly shape its plan.
+Abstract planning imposes a cost even without an attacker: execution fails when no installed tool can implement an abstract tool, and when the query lacks enough context to specify the needed capability~\cite{ace}.

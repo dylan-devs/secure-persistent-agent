@@ -49,7 +49,7 @@
 
 \begin{abstract}
 
-LLM agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
+Large language model (LLM) agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
 A single malicious email, webpage, or tool can therefore rewrite the plan, leak a private message to an unauthorized sink, or steer a consequential call such as a transfer.
 Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave the gap open.
 Our plan-first agent runs its planner once per query over trusted inputs, emitting a declarative plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
@@ -92,10 +92,12 @@ Across multi-query episodes, later turns retrieve a stored labeled artifact on $
 \section{Additional Algorithms}
 \label{app:algorithms}
 \input{sections/app_algorithms}
+\newpage
 
 \section{Additional Figures}
 \label{app:figures}
 \input{sections/app_figures}
+\newpage
 
 \section{Additional Charts}
 \label{app:charts}

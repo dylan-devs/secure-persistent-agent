@@ -1,4 +1,5 @@
 \section{Introduction}
+\label{sec:intro}
 
 Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf.~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
 That reach is what makes them useful---an assistant that summarizes today's inbox and later books travel from details it already extracted---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
@@ -69,7 +70,7 @@ Table~\ref{tab:intro-prior} summarizes representative systems along the relevant
 \shortstack{
   \scriptsize\textbf{Malicious}\\[-1pt]
   \scriptsize\textbf{tool}\\[-1pt]
-  \scriptsize\textbf{descriptions}
+  \scriptsize\textbf{descriptions}\tnote{g}
 }
 &
 \shortstack{\scriptsize\textbf{Data}\\[-1pt]\scriptsize\textbf{integrity}}
@@ -90,7 +91,7 @@ Table~\ref{tab:intro-prior} summarizes representative systems along the relevant
 IsolateGPT
 & Interleaved
 & No\tnote{a}
-& No\tnote{g}
+& No
 & Partial\tnote{a}
 & Partial\tnote{a}
 & Conversation and persistent memory
@@ -99,7 +100,7 @@ IsolateGPT
 PFI
 & Interleaved
 & Partial\tnote{b}
-& No\tnote{g}
+& No
 & Partial\tnote{b}
 & No
 & None
@@ -108,7 +109,7 @@ PFI
 f-secure
 & Interleaved
 & Yes
-& No\tnote{g}
+& No
 & No\tnote{c}
 & No
 & Permitted values; otherwise references
@@ -117,7 +118,7 @@ f-secure
 FIDES
 & Interleaved
 & Partial\tnote{f}
-& No\tnote{g}
+& No
 & Yes
 & Yes
 & Permitted values; otherwise references with inspection\tnote{f}
@@ -126,7 +127,7 @@ FIDES
 CaMeL
 & Plan-first
 & Yes
-& No\tnote{g}
+& No
 & Partial\tnote{d}
 & Partial\tnote{d}
 & None
@@ -169,7 +170,7 @@ PFI isolates and tracks untrusted data and mediates unsafe flows, but approved d
 f-secure protects the integrity of the planner's execution trace, but a low-integrity reference may still be resolved and passed as a tool argument.
 
 \item[d]
-CaMeL relies on capabilities and tool-specific policies.
+CaMeL relies on capabilities that track source and reader sets, together with tool-specific policies that govern how values may flow into tool calls.
 
 \item[e]
 ACE uses a single lattice-based information-flow policy rather than separate confidentiality and integrity lattices.

@@ -15,7 +15,7 @@
     \uElseIf{$s.\mathit{type} = \texttt{tool}$}{
         $x \leftarrow \ResolveInputs(s_i, \Omega)$\;
         $(f, m) \leftarrow T_\mu[s_f]$\;
-        $\omega \leftarrow \RunToolIsolated(f, \ApplyInputMapping(m, x), \mathcal{E}[f])$\;
+        $\omega \leftarrow \RunTool(f, \ApplyInputMapping(m, x), \mathcal{E}[f])$\;
         $\Omega[s_o] \leftarrow \ApplyOutputMapping(m, \omega)$\;
     }
     \uElseIf{$s.\mathit{type} = \texttt{display}$}{
