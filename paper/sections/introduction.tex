@@ -1,7 +1,7 @@
 \section{Introduction}
 \label{sec:intro}
 
-Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf.~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
+Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
 That reach is what makes them useful---an assistant that summarizes today's inbox and later books travel from details it already extracted---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
 Tool descriptions and tool outputs enter the same context window as the user's instructions.
 An adversary who controls a third-party tool, or who plants text in an email, webpage, or document the agent will read, can therefore attempt \emph{prompt injection}: instructions that divert planning or tool use away from the user's intent~\cite{notwhatyousignedupfor,formalizingbencpromptinjection,injecagent,promptinjectionattackllmintegratedapps}.
@@ -31,7 +31,7 @@ Verification therefore evaluates one decision at a time without the whole-plan c
 
 \emph{Gap~2: flow policies are not uniform.}
 Plan-first systems such as CaMeL~\cite{camel} and ACE~\cite{ace} determine the plan’s control flow before execution begins, but neither governs confidentiality and integrity through a unified, system-wide flow policy.
-CaMeL can enforce both properties through capabilities and tool-specific Python policies, but these heterogeneous mechanisms are difficult to interpret as a single global flow discipline.
+CaMeL can enforce both properties, but does so through value-specific capabilities encoding provenance and allowed readers together with tool-specific Python policies that interpret those capabilities at each call.
 ACE statically verifies concrete plans against a secrecy lattice that constrains confidentiality of flows, but does not assign a separate integrity (trust) label within that policy; planning and execution integrity are handled architecturally (abstract planning from trusted inputs; no LLM consumption of tool outputs).
 As a result, neither provides a uniform basis for reasoning about confidentiality and integrity end to end.
 

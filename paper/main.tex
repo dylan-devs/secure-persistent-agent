@@ -1,8 +1,9 @@
 \pdfminorversion=7
-\documentclass[conference]{IEEEtran}
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix}
+% Suggested by microtype when usenix.sty enables spacing adjustments
+\microtypecontext{spacing=nonfrench}
 
-\usepackage[T1]{fontenc}
-\usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
 \input{algorithms/macros}
@@ -13,7 +14,6 @@
 \usepackage{tabularx}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{xcolor}
 \usepackage{xurl}
 \usepackage{listings}
 \usepackage{textcomp}
@@ -22,26 +22,20 @@
 
 \newcommand{\wang}[1]{{\color{blue} #1}}
 
-% correct bad hyphenation here
-\hyphenation{op-tical net-works semi-conduc-tor}
 
 \begin{document}
 
-\title{SPA: Secure Plans for Persistent LLM Agents}
 
-\author{\IEEEauthorblockN{Anonymous Author(s)}
-\IEEEauthorblockA{Submission \#XXX}}
+%don't want date printed
+\date{}
 
-\IEEEoverridecommandlockouts
-\makeatletter\def\@IEEEpubidpullup{6.5\baselineskip}\makeatother
-\IEEEpubid{\parbox{\columnwidth}{
-        Network and Distributed System Security (NDSS) Symposium 2027\\
-        22--26 March 2027, Seoul, Republic of Korea\\
-        ISBN [TBD]\\
-        https://dx.doi.org/10.14722/ndss.2027.[paper-id]\\
-        www.ndss-symposium.org
-}
-\hspace{\columnsep}\makebox[\columnwidth]{}}
+% make title bold and 14 pt font (Latex default is non-bold, 16 pt)
+\title{\Large \bf SPA: Secure Plans for Persistent LLM Agents}
+
+% Anonymous submission (no author names or affiliations)
+\author{
+{\rm Anonymous Author(s)}
+} % end author
 
 \maketitle
 
@@ -56,12 +50,18 @@
 \input{sections/related_work}
 \input{sections/limitations_future_work}
 \input{sections/conclusion}
+
+\clearpage
+\appendix
 \input{sections/ethics}
 
-\bibliographystyle{IEEEtran}
+\input{sections/open_science}
+
+\bibliographystyle{plainurl}
 \bibliography{references}
 
-\appendices
+
+\clearpage
 \onecolumn
 
 \section{Additional Algorithms}
