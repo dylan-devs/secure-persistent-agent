@@ -1,0 +1,82 @@
+\section{Introduction}
+\label{sec:intro}
+
+Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
+That reach is what makes them useful---an assistant that summarizes today's inbox and later books travel from details it already extracted---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
+Tool descriptions and tool outputs enter the same context window as the user's instructions.
+An adversary who controls a third-party tool, or who plants text in an email, webpage, or document the agent will read, can therefore attempt \emph{prompt injection}: instructions that divert planning or tool use away from the user's intent~\cite{notwhatyousignedupfor,formalizingbencpromptinjection,injecagent,promptinjectionattackllmintegratedapps}.
+The damage is not only a wrong answer.
+The agent may disclose confidential content to an unauthorized sink, or let an untrusted value steer a high-impact action such as sending mail or initiating a transfer.
+
+\paragraph{Existing defenses and their limits.}
+Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
+\emph{Model-level} defenses try to make the LLM itself more resistant to adversarial text, for example through prompt engineering~\cite{delimiters,paraphrasing-retokenization,instruction-remind,sandwich}, fine-tuning or instruction hierarchies~\cite{instructionhierarchytrainingllms}, or auxiliary detectors~\cite{strong-kad,inan2023llamaguardllmbasedinputoutput}.
+These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
+
+\emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
+Recent architectures use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
+Table~\ref{tab:intro-prior} summarizes representative architectures along the properties most relevant to our design.
+
+\input{charts/table_prior}
+
+Three gaps remain:
+
+\emph{Gap~1: verification lacks whole-plan context.}
+Interleaved ReAct-style agents~\cite{react} feed tool observations back into the model after every step, so injected content can influence later decisions.
+f-secure prevents low-integrity intermediate values from being loaded into the planner but still generates steps incrementally under an integrity-only label model~\cite{f-secure}.
+The planner may place opaque references to these hidden values in later tool inputs, which the executor resolves and passes to the selected tools.
+FIDES adds dual-label IFC, a planner-context label that taints subsequent tool calls, and selective hiding within that interleaved loop~\cite{fides}.
+Neither system commits to a complete plan before processing untrusted data.
+Verification therefore evaluates one decision at a time without the whole-plan context needed to reason about how such values may be used downstream.
+
+\emph{Gap~2: flow policies are not uniform.}
+Plan-first systems such as CaMeL~\cite{camel} and ACE~\cite{ace} determine the plan’s control flow before execution begins, but neither governs confidentiality and integrity through a unified, system-wide flow policy.
+CaMeL can enforce both properties, but does so through value-specific capabilities encoding provenance and allowed readers together with tool-specific Python policies that interpret those capabilities at each call.
+ACE statically verifies concrete plans against a secrecy lattice that constrains confidentiality of flows, but does not assign a separate integrity (trust) label within that policy; planning and execution integrity are handled architecturally (abstract planning from trusted inputs; no LLM consumption of tool outputs).
+As a result, neither provides a uniform basis for reasoning about confidentiality and integrity end to end.
+
+\emph{Gap~3: verification is turn-local.}
+Useful agents operate over multi-turn sessions: sequences of user requests interleaved with agent responses, tool calls, and tool results~\cite{llmbasedagentssurvey}. 
+Within such a session, a later turn may reuse an address found earlier or draft a reply from a summary produced in a previous turn. 
+Reusing these artifacts safely requires their security labels to persist across turns while their raw, potentially untrusted payloads remain hidden from subsequent planner invocations. 
+ReAct-style defenses may propagate labeled state through a continuously interleaved context, but prior plan-first defenses generally treat each user turn as a separate planning and verification unit and lack a planner-safe, label-preserving mechanism for cross-turn artifact reuse. 
+This limitation also constitutes an evaluation gap: AgentDojo identifies multiple tasks performed without resetting the agent’s context as a setting its benchmark does not cover and warns that an injection could remain dormant until a later user request makes it actionable~\cite{agentdojo}.
+
+\paragraph{Our approach.}
+We present a \emph{plan-first} agent architecture for adversarial multi-tool settings that closes the three gaps with three matching ideas: a declarative domain-specific language (DSL) that fixes the full plan before any tool runs (Gap~1); dual-lattice information-flow control (IFC) that, with one rule for every tool, lets confidential data move only to permitted sinks and forbids untrusted data from driving higher-integrity actions~\cite{language-based-ifc,denning-lattice,belllapadula,biba} (Gap~2); and a persistent artifact store that later queries reuse under the same labels without exposing raw payloads to the planner (Gap~3).
+The system answers each user query by (1)~planning over trusted inputs only, (2)~rejecting unsafe plans statically, (3)~executing accepted plans under a deterministic interpreter, and (4)~storing labeled results so a later query can retrieve them without feeding raw tool text back into the planner.
+
+\paragraph{Challenges and innovations.}
+Realizing that design raises three challenges.
+
+\emph{Challenge~1: Make plans checkable.}
+Free-form tool calling and arbitrary code are hard to analyze before execution.
+\emph{Innovation~1:} the planner must emit a declarative DSL plan over a fixed step grammar.
+That restriction makes data and control dependencies inspectable up front, so the verifier can reject an unsafe plan before the first tool call.
+
+\emph{Challenge~2: Enforce both confidentiality and integrity on tool use.}
+Preventing leaks is not enough: an attacker-controlled string that never leaves the system can still become the destination of a transfer or the body of a send~\cite{biba,belllapadula,camel}.
+\emph{Innovation~2:} every intermediate value carries a label pair $(C,I)$.
+Before execution, dual-lattice IFC verifies each tool step against developer-specified per-tool policies---who may receive confidential inputs, and how trustworthy inputs must be---and propagates labels through data \emph{and} control dependence, so a step scheduled only because an untrusted predicate held is itself untrusted.
+Policies are attached to tools once; they scale with the tool set.
+
+\emph{Challenge~3: Persist useful state without poisoning later planning.}
+If the planner later sees raw prior tool outputs, yesterday's injection becomes today's planning input.
+\emph{Innovation~3:} a context manager stores artifacts with their labels and exposes only abstract schemas and semantic metadata to the planner.
+Execution retrieves concrete values through explicit \texttt{retrieve} steps that restore the label the value was stored with, so cross-query reuse remains under IFC.
+An optional abstract planning mode, in the spirit of ACE~\cite{ace}, further keeps the planner off installed tool descriptions by synthesizing abstract tools and mapping them to concrete implementations before verification.
+
+\paragraph{Evaluation.}
+We evaluate concrete and abstract planning, with and without IFC, using \texttt{gpt-5.4-nano} on all four AgentDojo~v1.2.2 suites under the \texttt{tool\_knowledge} attack~\cite{agentdojo}.
+We also evaluate AgentDojo-MQ, our multi-query extension for measuring labeled artifact reuse across turns.
+IFC limits targeted attack success to $0.0\%$ on AgentDojo and $0.2\%$ on AgentDojo-MQ, but reduces concrete-mode utility from $53.0\%$ to $29.0\%$ and from $62.5\%$ to $35.3\%$, respectively, primarily because integrity checks reject plans that pass untrusted outputs to higher-integrity tools.
+On AgentDojo-MQ, $95.4\%$ of reuse opportunities with an available producer artifact retrieve that artifact without IFC, compared with $89.9\%$ with IFC; counting failed producer turns as misses lowers these rates to $80.1\%$ and $73.4\%$.
+In contrast, abstract planning fails during tool mapping in roughly three quarters of trials, limiting its utility to $6.7\%$--$14.1\%$ largely before IFC is applied.
+
+\paragraph{Contributions.}
+This paper makes the following contributions:
+\begin{enumerate}
+    \item A plan-first agent architecture that expresses plans in a declarative DSL and enforces dual-lattice IFC (confidentiality and integrity) against per-tool policies before execution.
+    \item A label-preserving persistent context subsystem that enables cross-query artifact reuse while exposing only planner-safe metadata, together with an optional abstract-tool planning path that isolates planning from concrete tool metadata.
+    \item An empirical evaluation on AgentDojo and AgentDojo-MQ that measures utility, attack success, pipeline outcomes, and multi-query reuse under a concrete/abstract $\times$ IFC ablation.
+\end{enumerate}

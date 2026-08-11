@@ -1,0 +1,93 @@
+\pdfminorversion=7
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix}
+% Suggested by microtype when usenix.sty enables spacing adjustments
+\microtypecontext{spacing=nonfrench}
+
+\usepackage{amsmath,amssymb}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\input{algorithms/macros}
+\usepackage{float}
+
+\usepackage{threeparttable}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage{textcomp}
+% Allow large figure*/table* floats to place near their call sites in twocolumn
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.7}
+\setcounter{dbltopnumber}{3}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\lstset{upquote=true}
+\graphicspath{{./figures/}{./charts/}}
+
+\newcommand{\wang}[1]{{\color{blue} #1}}
+
+
+\begin{document}
+
+
+%don't want date printed
+\date{}
+
+% make title bold and 14 pt font (Latex default is non-bold, 16 pt)
+\title{\Large \bf SPA: Secure Plans for Persistent LLM Agents}
+
+% Anonymous submission (no author names or affiliations)
+\author{
+{\rm Anonymous Author(s)}
+} % end author
+
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/background}
+\input{sections/threat_model}
+\input{sections/system_architecture}
+\input{sections/dsl}
+\input{sections/ifc_model}
+\input{sections/evaluation}
+\input{sections/related_work}
+\input{sections/limitations_future_work}
+\input{sections/conclusion}
+
+\clearpage
+\appendix
+\input{sections/ethics}
+
+\input{sections/open_science}
+
+\bibliographystyle{plainurl}
+\bibliography{references}
+
+
+\clearpage
+\onecolumn
+
+\section{Additional Algorithms}
+\label{app:algorithms}
+\input{sections/app_algorithms}
+\newpage
+
+\section{Additional Figures}
+\label{app:figures}
+\input{sections/app_figures}
+\newpage
+
+\section{Additional Charts}
+\label{app:charts}
+\input{sections/app_charts}
+\newpage
+
+\section{Prompts}
+\label{app:prompts}
+\input{sections/app_prompts}
+
+\end{document}

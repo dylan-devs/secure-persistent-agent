@@ -1,0 +1,25 @@
+\begin{algorithm}[t]
+\caption{PlannerVisibleContext}
+\label{alg:planner_visible_context}
+\KwInput{persistent context $\Sigma$}
+\KwOutput{planner-visible metadata $\Sigma_{\alpha}$, stored values $\Sigma_{\omega}$, stored labels $\Sigma_{\lambda}$}
+
+$\Sigma_{\alpha} \leftarrow \emptyset$\;
+$\Sigma_{\omega} \leftarrow \emptyset$\;
+$\Sigma_{\lambda} \leftarrow \emptyset$\;
+
+\ForEach{$\mathit{ref} \mapsto \mathit{entry} \in \Sigma.\mathit{store}$}{
+    $\Sigma_{\alpha}[\mathit{ref}] \leftarrow \{$\;
+    \Indp
+    $\mathit{schema}: \mathit{entry}.\mathit{schema},$\;
+    $\mathit{intent}: \mathit{entry}.\mathit{intent},$\;
+    $\mathit{outputSemantics}: \mathit{entry}.\mathit{outputSemantics},$\;
+    $\mathit{sourceQuery}: \mathit{entry}.\mathit{sourceQuery}$\;
+    \Indm
+    $\}$\;
+
+    $\Sigma_{\omega}[\mathit{ref}] \leftarrow \mathit{entry}.\mathit{value}$\;
+    $\Sigma_{\lambda}[\mathit{ref}] \leftarrow \mathit{entry}.\mathit{label}$\;
+}
+\Return $(\Sigma_{\alpha}, \Sigma_{\omega}, \Sigma_{\lambda})$\;
+\end{algorithm}
