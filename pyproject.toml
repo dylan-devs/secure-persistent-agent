@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spa"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "agentdojo>=0.1.0",
+    "anthropic>=0.94.1",
+    "jsonschema",
+    "matplotlib>=3.11.0",
+    "openai>=2.31.0",
+    "pytest>=9.0.3",
+    "python-dotenv>=1.2.2",
+    "rich>=13.7.0",
+]
+
+[project.scripts]
+agent-cli = "cli.app:main"
+benchmark-agentdojo = "benchmarks.agentdojo.run:main"
+benchmark-agentdojo-react = "benchmarks.agentdojo.run_react:main"
+benchmark-agentdojo-mq = "benchmarks.agentdojo_mq.run:main"
+build-tool-runner-image = "scripts.build_tool_runner_image:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent", "benchmarks", "cli", "dsl", "scripts"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+markers = [
+    "live: marks tests that require live external model calls",
+]
+
+[dependency-groups]
+dev = [
+    "graphviz>=0.21",
+]

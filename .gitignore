@@ -1,0 +1,38 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment Variables
+.env
+
+# Cursor
+.cursor
+
+# Dump files
+agent_runtime_dump.json
+
+# Benchmark outputs
+benchmarks/agentdojo/results/
+benchmarks/agentdojo_mq/results/
+
+# Test outputs
+test_results/
+
+# Graphs
+benchmarks/agentdojo_mq/graphs/banking/
+benchmarks/agentdojo_mq/graphs/slack/
+benchmarks/agentdojo_mq/graphs/travel/
+benchmarks/agentdojo_mq/graphs/workspace/
+
+# TurnBriefs
+benchmarks/agentdojo_mq/pipeline/briefs
+
+# TurnBriefs -> Prompts
+benchmarks/agentdojo_mq/pipeline/generated

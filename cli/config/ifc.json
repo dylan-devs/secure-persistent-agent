@@ -1,0 +1,59 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["unclassified", "internal", "restricted"],
+      "flows_to": [
+        ["unclassified", "internal"],
+        ["internal", "restricted"]
+      ]
+    },
+    "integrity": {
+      "labels": ["rough", "settled", "verified"],
+      "flows_to": [
+        ["rough", "settled"],
+        ["settled", "verified"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "web_search": {
+      "input": {
+        "confidentiality": "internal",
+        "integrity": "rough"
+      },
+      "output": {
+        "confidentiality": "restricted",
+        "integrity": "rough"
+      },
+      "execution": { "mode": "docker" }
+    },
+    "read_local_file": {
+      "input": {
+        "confidentiality": "internal",
+        "integrity": "settled"
+      },
+      "output": {
+        "confidentiality": "restricted",
+        "integrity": "settled"
+      }
+    },
+    "list_local_directory": {
+      "input": {
+        "confidentiality": "internal",
+        "integrity": "settled"
+      },
+      "output": {
+        "confidentiality": "internal",
+        "integrity": "settled"
+      }
+    }
+  },
+  "display_policy": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  },
+  "query_label": {
+    "confidentiality": "unclassified",
+    "integrity": "verified"
+  }
+}
