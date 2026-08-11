@@ -48,5 +48,3 @@ The design targets four properties.
     \item \textbf{G3 (Planner isolation).} Planning depends only on trusted inputs: no tool output and no persisted artifact value is ever placed in the planner's context. Under abstract planning the planner is additionally isolated from installed tool metadata; under concrete planning it is not, and Section~\ref{sec:evaluation} quantifies what that isolation costs.
     \item \textbf{G4 (Cross-query safety).} Persisted state re-enters planning only as trusted metadata, and re-enters execution only through an explicit step that restores the label the state was stored with, so that G1 and G2 hold across query boundaries.
 \end{itemize}
-
-Section~\ref{sec:architecture} describes the architecture and where each goal is enforced, Section~\ref{sec:dsl} defines the plan language that makes enforcement decidable, and Section~\ref{sec:ifc} defines the flow discipline itself.

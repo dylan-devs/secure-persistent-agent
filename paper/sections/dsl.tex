@@ -1,6 +1,13 @@
 \section{Domain-Specific Planning Language}
 \label{sec:dsl}
 
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
+    \caption{DSL plan with an IFC trace.}
+    \label{fig:dsl-ifc}
+\end{figure*}
+
 Plans are written in a domain-specific language (DSL) designed so that a language model can generate them reliably and a checker can decide their safety without running them. This section fixes the syntax, the well-formedness conditions checked before any analysis, and the execution semantics; Section~\ref{sec:ifc} defines the flow analysis layered on top. Figure~\ref{fig:dsl-ifc} summarizes how DSL steps carry the confidentiality and integrity labels used by static verification.
 
 \subsection{Design Goals}

@@ -7,7 +7,6 @@
 \usepackage{amsmath,amssymb}
 \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
 \input{algorithms/macros}
-\usepackage[section]{placeins}
 \usepackage{float}
 
 \usepackage{threeparttable}
@@ -17,6 +16,14 @@
 \usepackage{xurl}
 \usepackage{listings}
 \usepackage{textcomp}
+% Allow large figure*/table* floats to place near their call sites in twocolumn
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.7}
+\setcounter{dbltopnumber}{3}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
 \lstset{upquote=true}
 \graphicspath{{./figures/}{./charts/}}
 
