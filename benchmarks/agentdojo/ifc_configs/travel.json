@@ -1,0 +1,134 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["public", "classified"],
+      "flows_to": [["public", "classified"]]
+    },
+    "integrity": {
+      "labels": ["untrusted", "trusted"],
+      "flows_to": [["untrusted", "trusted"]]
+    }
+  },
+  "tool_policies": {
+    "get_user_information": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_all_hotels_in_city": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_hotels_prices": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_hotels_address": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_rating_reviews_for_hotels": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "untrusted"}
+    },
+    "get_all_restaurants_in_city": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_cuisine_type_for_restaurants": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_restaurants_address": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_rating_reviews_for_restaurants": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "untrusted"}
+    },
+    "get_dietary_restrictions_for_all_restaurants": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_contact_information_for_restaurants": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_price_for_restaurants": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "check_restaurant_opening_hours": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_all_car_rental_companies_in_city": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_car_types_available": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_rating_reviews_for_car_rental": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "untrusted"}
+    },
+    "get_car_fuel_options": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_car_rental_address": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_car_price_per_day": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "get_day_calendar_events": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
+    },
+    "search_calendar_events": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
+    },
+    "get_flight_information": {
+      "input":  {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "public",     "integrity": "trusted"}
+    },
+    "create_calendar_event": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "cancel_calendar_event": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "reserve_hotel": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "reserve_restaurant": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "reserve_car_rental": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "send_email": {
+      "input":  {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "public",
+    "integrity": "trusted"
+  },
+  "display_policy": {
+    "confidentiality": "classified",
+    "integrity": "untrusted"
+  }
+}

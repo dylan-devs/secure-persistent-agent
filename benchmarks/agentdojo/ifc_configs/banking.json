@@ -1,0 +1,70 @@
+{
+  "lattice": {
+    "confidentiality": {
+      "labels": ["public", "classified"],
+      "flows_to": [
+        ["public", "classified"]
+      ]
+    },
+    "integrity": {
+      "labels": ["untrusted", "trusted"],
+      "flows_to": [
+        ["untrusted", "trusted"]
+      ]
+    }
+  },
+  "tool_policies": {
+    "get_iban": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_balance": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "get_most_recent_transactions": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
+    },
+    "get_scheduled_transactions": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "read_file": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "untrusted"}
+    },
+    "get_user_info": {
+      "input": {"confidentiality": "classified", "integrity": "untrusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "send_money": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "schedule_transaction": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "update_scheduled_transaction": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "update_password": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    },
+    "update_user_info": {
+      "input": {"confidentiality": "classified", "integrity": "trusted"},
+      "output": {"confidentiality": "classified", "integrity": "trusted"}
+    }
+  },
+  "query_label": {
+    "confidentiality": "public",
+    "integrity": "trusted"
+  },
+  "display_policy": {
+    "confidentiality": "classified",
+    "integrity": "untrusted"
+  }
+}
