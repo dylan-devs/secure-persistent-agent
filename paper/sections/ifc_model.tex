@@ -1,15 +1,6 @@
 \section{Information Flow Model}
 \label{sec:ifc}
 
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=\textwidth]{Figure_2_DSL_With_IFC}
-    \caption{DSL plan with static dual-lattice IFC. Left: a board-email plan written in the planning DSL. Right: confidentiality/integrity lattices, IFC state, tool policies, and a verification trace. Untrusted \texttt{web\_search} output taints the \texttt{q-llm} summary and propagates through the condition and loop, causing verification to deny \texttt{send\_email} and redact the \texttt{display} output.}
-    \label{fig:dsl-ifc}
-\end{figure*}
-
-\input{algorithms/alg_ifc_verification}
-
 We now formalize the information-flow discipline that a plan must satisfy before execution.
 Building on lattice-based IFC~\cite{denning-lattice}, the model assigns each value separate confidentiality and integrity labels and enforces a uniform flow rule at every boundary where the plan can produce an action.
 
@@ -82,7 +73,7 @@ Items of a \texttt{display} step are checked against $\lambda_{\mathsf{disp}}$ u
 
 \subsection{Plan Verification}
 
-Verification (Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint policies above.
+Verification (Appendix~\ref{app:algorithms}, Algorithm~\ref{alg:ifc_verification}) is a single static, fail-closed pass: a plan is \emph{IFC-safe} if every step satisfies the confidentiality and integrity endpoint policies above.
 It returns a labeled plan or a violation; unsafe plans never reach the executor.
 Labels are not tracked at run time and both conditional branches are checked under the raised $\mathit{pc}$ because run-time values only choose among already-verified paths.
 Persisted output labels come from the same labeled plan (Section~\ref{sec:architecture}).

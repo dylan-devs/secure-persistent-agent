@@ -1,13 +1,6 @@
 \section{Background}
 \label{sec:background}
 
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=\textwidth]{Figure_0_Architecture_Overview}
-    \caption{System architecture. Configuration supplies tool schemas, dual-lattice IFC policy, and tool deployments. The per-query pipeline plans in a grammar-constrained DSL, optionally maps abstract tools to concrete deployments, statically verifies DSL well-formedness and dual-lattice IFC, then executes the verified plan. Persisted storage separates planner-visible metadata from sealed artifact values, labels, and abstract-to-concrete mappings.}
-    \label{fig:architecture}
-\end{figure*}
-
 This section reviews the concepts used in the rest of the paper: how LLM agents execute, how prompt injection attacks them, how information-flow control states secrecy and trust, and how recent plan-first defenses apply those ideas.
 
 \subsection{LLM Agents}

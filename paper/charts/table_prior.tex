@@ -50,7 +50,7 @@
 \shortstack{
   \scriptsize\textbf{Malicious}\\[-1pt]
   \scriptsize\textbf{tool}\\[-1pt]
-  \scriptsize\textbf{descriptions}\tnote{$\dagger$}
+  \scriptsize\textbf{descriptions}
 }
 &
 \shortstack{\scriptsize\textbf{Data}\\[-1pt]\scriptsize\textbf{integrity}}
@@ -73,15 +73,15 @@ IsolateGPT
 & No
 & No
 & No\tnote{a}
-& Partial\tnote{b}
+& Partial\tnote{a}
 & Hub and spoke transcripts
 \\
 
 PFI
 & Interleaved
-& Yes\tnote{c}
+& Yes\tnote{b}
 & No
-& Yes\tnote{c}
+& Yes\tnote{b}
 & No
 & Trusted agent transcript
 \\
@@ -90,14 +90,14 @@ f-secure
 & Interleaved
 & Yes
 & No
-& No\tnote{d}
+& No\tnote{c}
 & No
 & Permitted values; otherwise references
 \\
 
 FIDES
 & Interleaved
-& Partial\tnote{e}
+& Partial\tnote{d}
 & No
 & Yes
 & Yes
@@ -108,8 +108,8 @@ CaMeL
 & Plan-first
 & Yes
 & No
-& Yes\tnote{f}
-& Yes\tnote{f}
+& Yes\tnote{e}
+& Yes\tnote{e}
 & None
 \\
 
@@ -117,8 +117,8 @@ ACE
 & Plan-first
 & Yes
 & Yes
-& No\tnote{g}
-& Yes\tnote{g}
+& No\tnote{f}
+& Yes\tnote{f}
 & None
 \\
 
@@ -140,34 +140,24 @@ ACE
 \begin{tablenotes}[flushleft]
 \footnotesize
 
-\item[$\dagger$]
-This column uses an augmented threat model in which tool or application descriptions may be malicious. 
-``Yes'' means that the plan is generated independently of those descriptions. 
-``No'' means that the descriptions can influence the planning LLM.
-
 \item[a]
-Process isolation prevents spokes from accessing each other’s memory, but IsolateGPT does not assign trust labels or constrain which values may enter later tool arguments.
-Compromises confined to a single app’s isolated environment are not mediated by its cross-spoke controls. 
-
+Cross-spoke and hub-to-spoke transfers are user-mediated. Compromises confined to a single app’s isolated environment are not mediated by its cross-spoke controls. 
 
 \item[b]
-Cross-spoke and hub-to-spoke transfers are user-mediated; there is no secrecy lattice, and data already inside a spoke is not further constrained.
+PFI isolates and tracks untrusted data and mediates unsafe flows; with user approval, untrusted content may enter the trusted planner or privileged tools.
 
 \item[c]
-PFI isolates and tracks untrusted data and mediates unsafe flows; with user approval, untrusted content may enter the trusted planner or privileged tool arguments.
+f-secure protects the integrity of the planner, but a low-integrity reference may still be resolved and passed as a tool argument during execution.
 
 \item[d]
-f-secure protects the integrity of the planner's execution trace, but a low-integrity reference may still be resolved and passed as a tool argument.
+FIDES can inspect low-integrity variables and expose their contents to the planner.
+Consequently, untrusted content may influence subsequent plan generation.
 
 \item[e]
-FIDES can inspect low-integrity variables and expose their contents to the planner.
-Consequently, untrusted content may influence subsequent plan generation, although IFC policy checks can block prohibited actions.
-
-\item[f]
 CaMeL relies on capabilities that track source and reader sets, together with tool-specific policies that govern how values may flow into tool calls.
 
-\item[g]
-ACE’s lattice IFC tracks secrecy/sensitivity (confidentiality). It does not maintain a separate integrity (trust) lattice for tool-argument flows; planning/execution integrity is enforced by plan-first architecture rather than dual-lattice IFC.
+\item[f]
+ACE’s lattice IFC tracks secrecy/sensitivity (confidentiality). It does not maintain a separate integrity (trust) lattice for tool-argument flows.
 
 \end{tablenotes}
 
