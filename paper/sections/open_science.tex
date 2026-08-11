@@ -1,7 +1,23 @@
 \section*{Open Science}
 \label{app:open-science}
-% Placeholder: fill in before submission (required by USENIX Security 2027).
-% List all artifacts needed to evaluate the contribution and how the review
-% committee can access each one (anonymous links with no tracking), or state
-% explicitly why artifacts cannot be provided. See the Call for Papers.
-To be completed.
+
+We release the artifacts needed to evaluate the contributions of this paper.
+An anonymized archive is available at:
+\texttt{URL\_PLACEHOLDER}
+
+\paragraph{Contents.}
+The archive includes:
+\begin{itemize}
+  \item \textbf{SPA implementation:} plan-first agent, DSL parser/validator/executor,
+        dual-lattice IFC analysis, label-preserving artifact store, abstract/concrete
+        planning modes, and CLI (\texttt{agent/}, \texttt{dsl/}, \texttt{cli/}).
+  \item \textbf{Single-query AgentDojo integration:} pipeline adapter, suite IFC
+        policies, and runners used for Section~\ref{sec:eval-sq}
+        (\texttt{benchmarks/agentdojo/}).
+  \item \textbf{AgentDojo-MQ:} multi-query task specs, artifact-dependency graphs,
+        segmentation/phrasing pipeline, session-scoped adapter, reuse scoring, and
+        runners used for Sections~\ref{sec:eval-mq-construction}--\ref{sec:eval-mq}
+        (\texttt{benchmarks/agentdojo\_mq/}).
+  \item \textbf{Documentation and tests:} setup instructions, architecture notes,
+        unit tests, and scripts to reproduce the reported result summaries.
+\end{itemize}
