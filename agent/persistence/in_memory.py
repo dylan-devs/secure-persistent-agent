@@ -1,11 +1,21 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
 from dsl.types import SecurityLabel
 
 from .models import PersistedArtifact, QueryRecord
+
+
+def _json_ready_value(value: Any) -> Any:
+    """Return ``value`` if JSON-serializable, otherwise a ``default=str`` round-trip."""
+    try:
+        json.dumps(value)
+        return value
+    except (TypeError, ValueError):
+        return json.loads(json.dumps(value, default=str))
 
 
 @dataclass
@@ -106,8 +116,12 @@ class InMemoryPersistence:
             }
         return payload
 
-    def artifacts_for_planner(self) -> list[dict[str, Any]]:
-        """Stable-order summaries for planner prompts (metadata only, no values)."""
+    def artifacts_for_planner(self, *, include_values: bool = False) -> list[dict[str, Any]]:
+        """Stable-order summaries for planner prompts.
+
+        Default is metadata only (no values). When ``include_values`` is true, each
+        row also includes a JSON-safe ``value`` from the stored artifact.
+        """
         rows: list[dict[str, Any]] = []
         for artifact_id, artifact in sorted(self._artifacts.items()):
             meta = artifact.metadata
@@ -123,5 +137,7 @@ class InMemoryPersistence:
             source_query_id = str(meta.get("source_query_id", "")).strip()
             if source_query_id:
                 row["source_query_id"] = source_query_id
+            if include_values:
+                row["value"] = _json_ready_value(artifact.value)
             rows.append(row)
         return rows

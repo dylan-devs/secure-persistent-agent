@@ -145,6 +145,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="In abstract mode: optional text for abstract-to-concrete pairwise mapping prompts.",
     )
+    parser.add_argument(
+        "--planner-sees-artifact-values",
+        action="store_true",
+        help="Include stored artifact values in planner memory (undefended cross-query memory).",
+    )
     return parser
 
 
@@ -251,6 +256,7 @@ def main() -> int:
         embedding_model=embedding_model,
         ifc_config_path=args.ifc_config_path,
         mode=args.mode,
+        planner_sees_artifact_values=args.planner_sees_artifact_values,
         on_progress=None if args.no_step_progress else _on_progress,
     )
     seed_persistence(agent, args.seed_artifacts_file)

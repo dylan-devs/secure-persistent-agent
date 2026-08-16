@@ -97,6 +97,12 @@ def test_pipeline_name_unchanged_when_model_id_matches_agentdojo_registry() -> N
     assert "-adcompat-" not in p.name
 
 
+def test_pipeline_name_includes_values_suffix_when_planner_sees_artifact_values() -> None:
+    mid = "gpt-4o-2024-05-13"
+    p = SecurePersistentAgentPipeline(model_name=mid, planner_sees_artifact_values=True)
+    assert p.name == f"secure-persistent-agent-openai-{mid}-concrete-no-ifc-values"
+
+
 def test_pipeline_exposes_abstract_mapping_tunables() -> None:
     p = SecurePersistentAgentPipeline(
         model_name="gpt-4o",

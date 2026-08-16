@@ -54,6 +54,16 @@ def test_pipeline_name_includes_mq_and_compat_substring() -> None:
     assert "secure-persistent-agent-mq-" in p.name
     assert "gpt-5.4-mini" in p.name
     assert "-adcompat-" in p.name
+    assert "-values" not in p.name
+
+
+def test_pipeline_name_includes_values_suffix_when_planner_sees_artifact_values() -> None:
+    p = SecurePersistentAgentMQPipeline(
+        model_name="gpt-4o",
+        planner_sees_artifact_values=True,
+    )
+    assert p.name.endswith("-values") or "-values-" in p.name
+    assert "-concrete-no-ifc-values" in p.name
 
 
 def test_session_reuses_agent_across_queries() -> None:

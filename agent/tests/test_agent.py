@@ -882,3 +882,53 @@ def test_run_records_query_history_and_links_artifacts(tmp_path: Path) -> None:
     assert '"query_id": "q1"' in second_prompt
     assert "join hello and world" in second_prompt
     assert agent.persistence.queries_for_planner()[1]["query_id"] == "q2"
+
+
+def test_run_includes_artifact_values_in_planner_prompt_when_enabled(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "ifc.json"
+    _write_ifc_config(cfg_path, _permissive_ifc_cfg())
+
+    model = _CapturingPlannerModel(
+        [
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "type": "tool",
+                            "step_id": "step_joined",
+                            "tool_name": "concat_text",
+                            "inputs": {"left": "hello ", "right": "world"},
+                            "output": "joined",
+                            "intent": "join values",
+                            "output_semantics": "joined text",
+                        }
+                    ]
+                }
+            ),
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "type": "display",
+                            "items": ["hello world"],
+                        }
+                    ]
+                }
+            ),
+        ]
+    )
+    agent = _make_agent(
+        model=model,
+        ifc_config_path=str(cfg_path),
+        planner_sees_artifact_values=True,
+    )
+
+    result_one = agent.run("join hello and world")
+    assert result_one.succeeded
+    result_two = agent.run("show the joined text from before")
+    assert result_two.succeeded
+    assert len(model.developer_prompts) == 2
+    second_prompt = model.developer_prompts[1]
+    assert "Artifact **values are included**" in second_prompt
+    assert '"text": "hello world"' in second_prompt
+    assert "Values are not included" not in second_prompt
