@@ -31,7 +31,7 @@ These are not three separate research problems.
 They are three surfaces of one: the same untrusted datum can rewrite the next plan if it re-enters the model, become an argument to a consequential tool even if the plan is frozen, or sit in memory until a later query makes it useful.
 Solving planning isolation without checking data flow just moves the attack to tool arguments.
 Solving both without defended memory reopens the planner on the next query.
-The research problem is therefore: \emph{how can a tool-using LLM agent prevent unauthorized influence and unauthorized disclosure across planning, tool execution, and persistent memory?}
+The research problem is therefore: \emph{how can an LLM agent prevent unauthorized influence and information disclosure across planning, tool execution, and persistent memory?}
 
 \paragraph{Plans as programs.}
 A natural response is to make the agent plan before it acts.
@@ -68,7 +68,7 @@ Neither provides a uniform basis for reasoning about confidentiality and integri
 \emph{Gap~3: verification is turn-local.}
 Useful agents operate over multi-turn sessions~\cite{llmbasedagentssurvey}: a later query may reuse an address found earlier or pay an invoice extracted on a previous turn.
 Reusing those artifacts safely requires their security labels to persist while their raw payloads remain hidden from later planners.
-Prior plan-first defenses generally treat each user turn as a separate planning and verification unit and have no planner-safe, label-preserving memory (Table~\ref{tab:intro-prior}: ``None'').
+Prior plan-first defenses generally treat each user turn as a separate planning and verification unit and provide no planner-safe, security-preserving view of persistent memory.
 AgentDojo itself identifies multiple tasks performed without resetting the agent's context as uncovered, and warns that an injection could remain dormant until a later request makes it actionable~\cite{agentdojo}.
 
 \paragraph{Challenges.}
@@ -110,7 +110,8 @@ The system answers each user query by (1)~planning over trusted inputs only, inc
 SPA has two planning modes, which differ only in which tool catalog the planner sees.
 In \emph{concrete} mode the catalog is the installed tool set, so names, descriptions, and schemas---which an adversary may control---are visible during planning.
 In optional \emph{abstract} mode, following ACE~\cite{ace}, a synthesis stage first invents the capabilities the query appears to need, without looking at installed tools; the planner writes against those invented interfaces (for example, ``search the inbox''), and a later mapping stage binds each utilized abstract tool to a compatible installed implementation.
-If no installed tool can implement an abstract tool---including when none are installed, or none are compatible---mapping fails and the query is rejected; the planner is never shown the real catalog as a fallback.
+If no installed tool can implement an abstract tool, mapping fails and the query is rejected; the planner is never shown the real catalog as a fallback.
+If the deployer provides no tools, the planner sees an empty catalog and simply emits no \texttt{tool} steps; it may still retrieve artifacts, call the quarantined LLM, or display a reply.
 
 \paragraph{Evaluation.}
 We evaluate concrete and abstract planning, with and without IFC, using \texttt{gpt-5.4-nano} on all four AgentDojo~v1.2.2 suites under the \texttt{tool\_knowledge} attack~\cite{agentdojo}.
