@@ -1,14 +1,13 @@
 \begin{abstract}
 
-Large language model (LLM) agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
-A single malicious email, webpage, or tool can therefore rewrite the plan, leak a private message to an unauthorized sink, or steer a consequential call such as a transfer.
-Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave the gap open.
-Our plan-first agent runs its planner once per query over trusted inputs, emitting a declarative plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
-A dual-lattice information-flow control (IFC) analysis then labels each derived value with a confidentiality--integrity pair, propagates labels through data and control dependence, and statically rejects plans violating per-tool policies.
-A label-preserving artifact store carries results forward: a later query retrieves an artifact under its stored label, and the planner sees only schemas and semantic metadata, never a payload.
-An optional abstract planning mode also keeps installed tool descriptions out of the planner, at further cost in utility.
-We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension of the same suites.
-Under \texttt{tool\_knowledge}, dual-lattice IFC holds attack success at $0.0\%$ single-query and $0.2\%$ multi-query, cutting concrete baseline utility from $53.0\%$ to $29.0\%$ on AgentDojo and from $62.5\%$ to $35.3\%$ on AgentDojo-MQ.
-Across multi-query episodes, later turns retrieve a stored labeled artifact on $95.4\%$ of scorable reuse opportunities without IFC and $89.9\%$ with IFC, without exposing payloads to the planner.
-
+LLM agents read inboxes, browse the web, and call payment APIs, and every tool reply joins the model's context.
+A malicious email, webpage, or tool can rewrite planning, leak private data, steer a transfer, or wait in memory for a later query.
+This work addresses the problem of preventing unauthorized influence and information disclosure across planning, tool execution, and persistent memory.
+SPA is a plan-first agent: the planner runs once per query over trusted inputs and emits an executable DSL plan before any tool runs.
+Dual-lattice IFC then rejects plans that leak secrets or let untrusted values drive higher-integrity actions.
+A label-preserving store lets later queries retrieve artifacts under stored labels; the planner sees only schemas and semantic metadata, never payloads.
+Optional abstract planning withholds the installed catalog and fails closed if no real tool matches.
+We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension: IFC holds attack success near zero, and later turns reuse labeled artifacts without exposing payloads to the planner.
+    
 \end{abstract}
+    
