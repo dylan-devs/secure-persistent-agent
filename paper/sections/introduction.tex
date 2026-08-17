@@ -1,6 +1,12 @@
 \section{Introduction}
 \label{sec:intro}
 
+\wang{Use one sentence to clearly define the research problem.}
+
+\wang{My understanding: 1. Can we force the agent to construct and verify the complete plan before executing any tools? 2. Can confidentiality and integrity be enforced across every tool call and every data/control dependency in an agent plan? 3. How can an agent safely reuse information across queries without allowing previously retrieved malicious content to poison future planning?}
+
+\wang{Are these problems different? If different, give one running example for each problem. In addition, what are common or connections in these problems? Why did you put them in one basket (paper)?}
+
 Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
 That reach is what makes them useful---an assistant that summarizes today's inbox and later books travel from details it already extracted---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
 Tool descriptions and tool outputs enter the same context window as the user's instructions.
@@ -58,7 +64,7 @@ That restriction makes data and control dependencies inspectable up front, so th
 Preventing leaks is not enough: an attacker-controlled string that never leaves the system can still become the destination of a transfer or the body of a send~\cite{biba,belllapadula,camel}.
 \emph{Innovation~2:} every intermediate value carries a label pair $(C,I)$.
 Before execution, dual-lattice IFC verifies each tool step against developer-specified per-tool policies---who may receive confidential inputs, and how trustworthy inputs must be---and propagates labels through data \emph{and} control dependence, so a step scheduled only because an untrusted predicate held is itself untrusted.
-Policies are attached to tools once; they scale with the tool set.
+Policies are attached to tools once, scaling with the tool set.
 
 \emph{Challenge~3: Persist useful state without poisoning later planning.}
 If the planner later sees raw prior tool outputs, yesterday's injection becomes today's planning input.
