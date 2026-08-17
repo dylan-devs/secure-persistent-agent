@@ -1,9 +1,10 @@
 \begin{abstract}
 
 Large language model (LLM) agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
-A single malicious email, webpage, or tool can therefore rewrite the plan, leak a private message to an unauthorized sink, or steer a consequential call such as a transfer.
-Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave the gap open.
-Our plan-first agent runs its planner once per query over trusted inputs, emitting a declarative plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
+A single malicious email, webpage, or tool can therefore rewrite the next planning decision, leak a private message to an unauthorized sink, steer a consequential call such as a transfer, or sit in memory until a later query makes it useful.
+The research problem is to prevent unauthorized influence and unauthorized disclosure across planning, tool execution, and persistent memory.
+Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave that problem open.
+Our plan-first agent runs its planner once per query over trusted inputs, emitting an executable plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
 A dual-lattice information-flow control (IFC) analysis then labels each derived value with a confidentiality--integrity pair, propagates labels through data and control dependence, and statically rejects plans violating per-tool policies.
 A label-preserving artifact store carries results forward: a later query retrieves an artifact under its stored label, and the planner sees only schemas and semantic metadata, never a payload.
 An optional abstract planning mode also keeps installed tool descriptions out of the planner, at further cost in utility.
