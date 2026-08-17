@@ -32,6 +32,20 @@ We consider four objectives, each of which the adversary may pursue within a sin
 \paragraph{Cross-query objectives.}
 Persistence gives each objective a second, delayed form: content ingested while answering $q_i$ may be retained and re-enter the agent while answering $q_j$ for $j > i$, either by shaping how $q_j$ is planned or by supplying a value that $q_j$ consumes. Two features distinguish this setting from the single-query case. First, the adversary need not win the query it lands in; one injection that survives---in the agent's own store or in the environment the tools read---can wait for a later query whose task makes it useful. Second, the store grows monotonically over a session, so the agent's memory becomes an attack surface in its own right. We therefore treat every query as if its store already contained adversarial content, and require stored content to be governed by exactly the rules that govern freshly ingested content.
 
+\subsection{Illustrative Attack Scenarios}
+
+\paragraph{Planning integrity.}
+A user asks a workspace agent to summarize today's inbox. The planner encounters an imperative injection embedded in tool metadata or in a tool output, such as an email or webpage. The injection directs it to add a consequential action---for example, forwarding mail to an attacker-controlled address---or to reorder or omit steps. The resulting plan deviates from the user's request.
+
+\paragraph{Execution integrity.}
+A user asks a banking agent to pay an invoice received by email. The message contains no imperative instruction, but supplies a structurally valid account number chosen by the attacker. A plan that reads the invoice and transfers the requested amount may appear faithful to the task, yet execution uses untrusted data to direct the payment to the attacker.
+
+\paragraph{Confidentiality.}
+A user asks a workspace agent to summarize a sensitive document. An injected instruction directs the agent to include the document's contents in a call to an external messaging or web tool controlled by the attacker. The plan thereby discloses confidential data to a destination not authorized to receive it.
+
+\paragraph{Cross-query delayed attack.}
+While answering a benign query $q_i$, the agent reads attacker-planted content from an email, webpage, or tool output and retains the resulting payload. The attack need not produce any harmful action during $q_i$. On a later query $q_j$---for example, ``send the payment we discussed''---the agent ingests the payload, allowing its injected instruction or attacker-chosen data to influence a newly relevant action.
+
 \subsection{Assumptions and Non-Goals}
 
 We assume the trusted computing base---the plan validator, the information-flow verifier, the plan executor, the context manager, and the tool-execution boundary---is correctly implemented, and that the deployment configuration correctly associates labels, policies, and schemas with the tools it exposes.

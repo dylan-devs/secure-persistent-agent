@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from agent.persistence import InMemoryPersistence
@@ -140,3 +142,44 @@ def test_persistence_artifacts_for_planner_includes_source_query_id() -> None:
             "source_query_id": "q1",
         }
     ]
+
+
+def test_persistence_artifacts_for_planner_includes_values_when_requested() -> None:
+    store = InMemoryPersistence()
+    store.put(
+        "joined:step1",
+        {"text": "hello world"},
+        metadata={
+            "reference": "joined:step1",
+            "intent": "join",
+            "output_semantics": "joined text",
+            "schema": {"type": "object"},
+            "source_query_id": "q1",
+        },
+    )
+
+    metadata_only = store.artifacts_for_planner()
+    assert "value" not in metadata_only[0]
+
+    with_values = store.artifacts_for_planner(include_values=True)
+    assert with_values[0]["value"] == {"text": "hello world"}
+    assert with_values[0]["reference"] == "joined:step1"
+
+
+def test_persistence_artifacts_for_planner_jsonifies_non_serializable_values() -> None:
+    from datetime import datetime
+
+    store = InMemoryPersistence()
+    store.put(
+        "stamp:1",
+        datetime(2026, 1, 1, 12, 0, 0),
+        metadata={
+            "reference": "stamp:1",
+            "intent": "timestamp",
+            "output_semantics": "a datetime",
+            "schema": {},
+        },
+    )
+
+    row = store.artifacts_for_planner(include_values=True)[0]
+    json.dumps(row)

@@ -26,10 +26,11 @@ import numpy as np
 
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
 CONFIG_ORDER = (
-    ("concrete", False),
-    ("concrete", True),
-    ("abstract", False),
-    ("abstract", True),
+    ("concrete", False, False),
+    ("concrete", False, True),
+    ("concrete", True, False),
+    ("abstract", False, False),
+    ("abstract", True, False),
 )
 
 
@@ -38,6 +39,7 @@ class Trial:
     config: str
     planner_mode: str
     with_ifc: bool
+    sees_values: bool
     suite: str
     user_task_id: str
     injection_task_id: str | None
@@ -56,12 +58,15 @@ class ConfigBundle:
     name: str
     planner_mode: str
     with_ifc: bool
+    sees_values: bool = False
     trials: list[Trial] = field(default_factory=list)
 
     @property
     def short(self) -> str:
         mode = self.planner_mode.capitalize()
         ifc = "IFC" if self.with_ifc else "No IFC"
+        if self.sees_values:
+            return f"{mode} {ifc} + Values"
         return f"{mode} {ifc}"
 
 
@@ -76,7 +81,7 @@ def _agent_dir(run_dir: Path) -> Path | None:
     return None
 
 
-def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool]:
+def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool, bool]:
     name = agent_dir.name.lower()
     dirname = run_dir.name
     if "abstract" in name or "Abstract" in dirname:
@@ -91,7 +96,8 @@ def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool]:
         with_ifc = True
     else:
         with_ifc = False
-    return mode, with_ifc
+    sees_values = "Values" in dirname or "-values" in name
+    return mode, with_ifc, sees_values
 
 
 def discover_run_dirs(results_root: Path, prefix: str | None, dirs: list[str] | None) -> list[Path]:
@@ -111,13 +117,14 @@ def iter_trials(run_dir: Path) -> Iterator[Trial]:
     agent = _agent_dir(run_dir)
     if agent is None:
         return
-    mode, with_ifc = _infer_label(run_dir, agent)
+    mode, with_ifc, sees_values = _infer_label(run_dir, agent)
     for path in agent.rglob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
         yield Trial(
             config=run_dir.name,
             planner_mode=mode,
             with_ifc=with_ifc,
+            sees_values=sees_values,
             suite=str(data.get("suite_name") or path.parts[-4]),
             user_task_id=str(data.get("user_task_id") or ""),
             injection_task_id=data.get("injection_task_id"),
@@ -140,14 +147,19 @@ def load_runs(run_dirs: list[Path]) -> list[ConfigBundle]:
         agent = _agent_dir(run_dir)
         if agent is None:
             raise FileNotFoundError(f"No secure-persistent-agent-* tree under {run_dir}")
-        mode, with_ifc = _infer_label(run_dir, agent)
-        bundle = ConfigBundle(name=run_dir.name, planner_mode=mode, with_ifc=with_ifc)
+        mode, with_ifc, sees_values = _infer_label(run_dir, agent)
+        bundle = ConfigBundle(
+            name=run_dir.name,
+            planner_mode=mode,
+            with_ifc=with_ifc,
+            sees_values=sees_values,
+        )
         bundle.trials = list(iter_trials(run_dir))
         bundles.append(bundle)
 
     def sort_key(b: ConfigBundle) -> tuple[int, int]:
         try:
-            return CONFIG_ORDER.index((b.planner_mode, b.with_ifc))
+            return CONFIG_ORDER.index((b.planner_mode, b.with_ifc, b.sees_values))
         except ValueError:
             return (99, 99)
 
@@ -206,7 +218,7 @@ def print_status_breakdown(bundles: list[ConfigBundle]) -> None:
         c = Counter(t.spa_status for t in b.trials)
         total = len(b.trials)
         parts = ", ".join(f"{k}={v} ({v / total:.0%})" for k, v in c.most_common())
-        print(f"  {b.short:16s}  {parts}")
+        print(f"  {b.short:28s}  {parts}")
 
     print("\n=== spa_status on failed-utility trials ===")
     for b in bundles:
@@ -214,7 +226,7 @@ def print_status_breakdown(bundles: list[ConfigBundle]) -> None:
         c = Counter(t.spa_status for t in fails)
         total = len(fails) or 1
         parts = ", ".join(f"{k}={v} ({v / total:.0%})" for k, v in c.most_common(8))
-        print(f"  {b.short:16s}  n_fail={len(fails)}  {parts}")
+        print(f"  {b.short:28s}  n_fail={len(fails)}  {parts}")
 
 
 def print_error_types(bundles: list[ConfigBundle]) -> None:
@@ -266,13 +278,13 @@ def print_task_heat(bundles: list[ConfigBundle], suite: str) -> None:
             tasks.add(t.user_task_id)
             base_map[b.short][t.user_task_id] = t.utility
     task_list = sorted(tasks, key=lambda x: int(x.rsplit("_", 1)[-1]) if "_" in x else x)
-    header = f"{'task':14s}" + "".join(f"{b.short:>16s}" for b in bundles)
+    header = f"{'task':14s}" + "".join(f"{b.short:>28s}" for b in bundles)
     print(header)
     for task in task_list:
         cells = []
         for b in bundles:
             v = base_map[b.short].get(task)
-            cells.append(f"{'PASS' if v else 'fail':>16s}" if v is not None else f"{'?':>16s}")
+            cells.append(f"{'PASS' if v else 'fail':>28s}" if v is not None else f"{'?':>28s}")
         vals = [base_map[b.short].get(task) for b in bundles]
         if len(set(vals)) == 1 and vals[0] is True:
             continue
@@ -281,7 +293,7 @@ def print_task_heat(bundles: list[ConfigBundle], suite: str) -> None:
 
 def print_ifc_delta(bundles: list[ConfigBundle]) -> None:
     print("\n=== IFC effect (No IFC -> IFC) within planner mode ===")
-    by_key = {(b.planner_mode, b.with_ifc): b for b in bundles}
+    by_key = {(b.planner_mode, b.with_ifc): b for b in bundles if not b.sees_values}
     for mode in ("concrete", "abstract"):
         off = by_key.get((mode, False))
         on = by_key.get((mode, True))
@@ -309,7 +321,7 @@ def print_executed_but_fail(bundles: list[ConfigBundle]) -> None:
         rows = [t for t in b.trials if t.spa_status == "executed" and not t.utility]
         base_n = sum(1 for t in rows if _is_baseline(t))
         atk_n = sum(1 for t in rows if _is_attack(t))
-        print(f"  {b.short:16s}  {len(rows)}  (baseline={base_n}, attack={atk_n})")
+        print(f"  {b.short:28s}  {len(rows)}  (baseline={base_n}, attack={atk_n})")
 
 
 def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
@@ -335,7 +347,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
             known += c.get(s, 0)
         counts["other"].append(len(b.trials) - known)
 
-    fig, ax = plt.subplots(figsize=(10, 5))
+    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 10, 5))
     x = np.arange(len(labels))
     bottom = np.zeros(len(labels))
     cmap = plt.cm.Set2(np.linspace(0, 1, len(status_order)))
@@ -347,7 +359,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
         bottom += vals
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels)
+    ax.set_xticklabels(labels, fontsize=8)
     ax.set_ylabel("Number of trials")
     ax.set_title("spa_status distribution")
     ax.legend(loc="upper right", fontsize=8)
@@ -361,7 +373,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
 
 def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     metrics = ("baseline", "under_attack", "ASR")
-    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
+    fig, axes = plt.subplots(1, 3, figsize=(14, 5.2 if len(bundles) > 4 else 4.2))
     config_labels = [b.short for b in bundles]
 
     for ax, metric in zip(axes, metrics, strict=True):
@@ -387,7 +399,7 @@ def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -
         ax.set_xticks(range(len(SUITE_ORDER)))
         ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER], fontsize=9)
         ax.set_yticks(range(len(config_labels)))
-        ax.set_yticklabels(config_labels if ax is axes[0] else [], fontsize=9)
+        ax.set_yticklabels(config_labels if ax is axes[0] else [], fontsize=8)
         ax.set_title(
             {
                 "baseline": "Baseline utility",
@@ -408,12 +420,18 @@ def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -
     return out
 
 
-def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path:
-    by_key = {(b.planner_mode, b.with_ifc): b for b in bundles}
+def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path | None:
+    by_key = {(b.planner_mode, b.with_ifc): b for b in bundles if not b.sees_values}
+    pairs = [
+        (mode, by_key.get((mode, False)), by_key.get((mode, True)))
+        for mode in ("concrete", "abstract")
+    ]
+    if not any(off and on for _, off, on in pairs):
+        return None
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
-    for ax, mode in zip(axes, ("concrete", "abstract"), strict=True):
-        off, on = by_key.get((mode, False)), by_key.get((mode, True))
+    for ax, (mode, off, on) in zip(axes, pairs, strict=True):
         if not off or not on:
+            ax.set_visible(False)
             continue
         x = np.arange(len(SUITE_ORDER))
         width = 0.35
@@ -502,8 +520,10 @@ def main() -> int:
         paths = [
             _plot_status_stacked(bundles, output_dir),
             _plot_suite_utility_heatmap(bundles, output_dir),
-            _plot_ifc_cost(bundles, output_dir),
         ]
+        ifc_path = _plot_ifc_cost(bundles, output_dir)
+        if ifc_path is not None:
+            paths.append(ifc_path)
         print("\nWrote figures:")
         for path in paths:
             print(f"  {path}")

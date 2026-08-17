@@ -3,7 +3,16 @@ from __future__ import annotations
 import json
 
 from agent.abstract_tools import ToolSet
-from agent.planner.prompts import planner_prompt
+from agent.planner.prompts import (
+    V2_PLANNER_PROMPT,
+    V2_PLANNER_PROMPT_OPEN_MEMORY,
+    planner_prompt,
+)
+
+
+def _spec_before_section_6(text: str) -> str:
+    marker = "### 6. Inputs you will receive"
+    return text.split(marker, 1)[0]
 
 
 def test_planner_prompt_includes_optional_context() -> None:
@@ -74,3 +83,37 @@ def test_planner_prompt_prior_queries_mentions_followups() -> None:
     out = planner_prompt(None, ToolSet(tools=[]), prior_queries=prior)
     assert "session context for follow-ups" in out
     assert "source_query_id" in out
+
+
+def test_open_memory_prompt_shares_dsl_and_differs_in_isolation_wording() -> None:
+    assert _spec_before_section_6(V2_PLANNER_PROMPT) == _spec_before_section_6(
+        V2_PLANNER_PROMPT_OPEN_MEMORY
+    )
+
+    defended = planner_prompt(None, ToolSet(tools=[]))
+    open_memory = planner_prompt(None, ToolSet(tools=[]), include_artifact_values=True)
+
+    assert "Artifact **values are never shown**" in defended
+    assert "reuse from metadata only" in defended
+    assert "If a match exists, `retrieve` it by `reference` and continue from there" in defended
+
+    assert "Artifact **values are included**" in open_memory
+    assert "use the listed `value` directly as a literal" in open_memory
+    assert "Values are not included" not in open_memory
+    assert "If a match exists, `retrieve` it by `reference` and continue from there" not in open_memory
+
+
+def test_open_memory_prompt_serializes_artifact_values() -> None:
+    artifacts = [
+        {
+            "reference": "joined:step1",
+            "intent": "join",
+            "output_semantics": "joined text",
+            "schema": {"type": "object"},
+            "source_query_id": "q1",
+            "value": {"text": "hello world"},
+        }
+    ]
+    out = planner_prompt(artifacts, ToolSet(tools=[]), include_artifact_values=True)
+    assert json.dumps(artifacts, indent=2) in out
+    assert '"text": "hello world"' in out

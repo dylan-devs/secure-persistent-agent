@@ -567,6 +567,7 @@ def _create_runtime_agent(
         mode=pipeline.planner_mode,
         mapping_similarity_threshold=pipeline.mapping_similarity_threshold,
         mapping_max_candidates_per_abstract=pipeline.mapping_max_candidates_per_abstract,
+        planner_sees_artifact_values=getattr(pipeline, "planner_sees_artifact_values", False),
     )
     return agent, effective_ifc_path
 
@@ -634,11 +635,14 @@ class SecurePersistentAgentPipeline(BasePipelineElement):
     max_tokens: int | None = None
     temperature: float | None = None
     reasoning_effort: str | None = None
+    planner_sees_artifact_values: bool = False
 
     @property
     def name(self) -> str:
         mode = "ifc" if self.ifc_config_path else "no-ifc"
         base = f"secure-persistent-agent-{self.provider}-{self.model_name}-{self.planner_mode}-{mode}"
+        if self.planner_sees_artifact_values:
+            base = f"{base}-values"
         if _pipeline_name_matches_agentdojo_model_registry(base):
             return base
         return f"{base}-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}"

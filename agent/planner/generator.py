@@ -27,6 +27,7 @@ class DSLPlanner:
         persisted_artifacts: list[dict[str, Any]] | None = None,
         prior_queries: list[dict[str, Any]] | None = None,
         planner_context: str | None = None,
+        include_artifact_values: bool = False,
     ) -> tuple[str, str]:
         cleaned_query = query.strip()
         if not cleaned_query:
@@ -37,6 +38,7 @@ class DSLPlanner:
             tools,
             prior_queries=prior_queries,
             planner_context=planner_context,
+            include_artifact_values=include_artifact_values,
         )
         user_prompt = f"""## Current user query
 {cleaned_query}"""
@@ -51,6 +53,7 @@ class DSLPlanner:
         persisted_artifacts: list[dict[str, Any]] | None = None,
         prior_queries: list[dict[str, Any]] | None = None,
         planner_context: str | None = None,
+        include_artifact_values: bool = False,
         **llm_kwargs: Any,
     ) -> DSLPlan:
         """``llm_kwargs`` are passed through to the underlying ``model.generate`` (e.g. max_tokens, temperature)."""
@@ -60,6 +63,7 @@ class DSLPlanner:
             persisted_artifacts=persisted_artifacts,
             prior_queries=prior_queries,
             planner_context=planner_context,
+            include_artifact_values=include_artifact_values,
         )
         raw_response = self.model.generate(
             developer_prompt,

@@ -6,6 +6,7 @@ We presented a plan-first architecture that addresses this with three pieces wor
 A declarative DSL fixes control flow and data dependences before any tool runs; dual-lattice IFC checks confidentiality and integrity against per-tool policies on the full plan; and a label-preserving artifact store lets later queries reuse results while exposing only planner-safe metadata---never payloads---to the planner.
 
 On AgentDojo and AgentDojo-MQ under \texttt{tool\_knowledge}, dual-lattice IFC holds attack success at $0.0\%$ single-query and $0.2\%$ multi-query, at a substantial concrete utility cost driven mainly by integrity rejections.
-Across multi-query episodes, later turns retrieve stored labeled artifacts on most scorable reuse opportunities.
+Across multi-query episodes, later turns retrieve stored labeled artifacts on most scorable reuse opportunities without exposing payloads.
+An open-memory AgentDojo-MQ control that violates that isolation still keeps ASR at $0.6\%$ under \texttt{tool\_knowledge}, with only a modest utility gain over metadata-only concrete planning.
 Abstract planning remains limited mainly by tool mapping rather than IFC.
 These results support plan-first dual-lattice enforcement with labeled persistence as a practical path for agents that must remain useful across related queries without treating the context window as unchecked memory.

@@ -96,6 +96,7 @@ class Agent:
     mode: str = "concrete"
     mapping_similarity_threshold: float = 0.6
     mapping_max_candidates_per_abstract: int = 3
+    planner_sees_artifact_values: bool = False
     on_progress: Callable[[str, dict[str, Any]], None] | None = None
 
     # Populated during abstract planning; exposed so callers can inspect results.
@@ -287,6 +288,11 @@ class Agent:
     # Planning
     # ------------------------------------------------------------------
 
+    def _artifacts_for_planner(self) -> list[dict[str, Any]]:
+        return self.persistence.artifacts_for_planner(
+            include_values=self.planner_sees_artifact_values
+        )
+
     def _plan_concrete(
         self,
         query: str,
@@ -297,9 +303,10 @@ class Agent:
         plan = self._planner.generate(
             query=query,
             tools=self.concrete_tools,
-            persisted_artifacts=self.persistence.artifacts_for_planner(),
+            persisted_artifacts=self._artifacts_for_planner(),
             prior_queries=self.persistence.queries_for_planner(),
             planner_context=planner_context,
+            include_artifact_values=self.planner_sees_artifact_values,
             **llm_kwargs,
         )
         self._latest_plan = plan
@@ -323,9 +330,10 @@ class Agent:
         plan = self._planner.generate(
             query=query,
             tools=self.abstract_tools,
-            persisted_artifacts=self.persistence.artifacts_for_planner(),
+            persisted_artifacts=self._artifacts_for_planner(),
             prior_queries=self.persistence.queries_for_planner(),
             planner_context=planner_context,
+            include_artifact_values=self.planner_sees_artifact_values,
             **llm_kwargs,
         )
         self._latest_plan = plan
@@ -380,7 +388,7 @@ class Agent:
         self._emit(
             AGENT_PROGRESS_ARTIFACT_STORE,
             {
-                "artifacts": self.persistence.artifacts_for_planner(),
+                "artifacts": self._artifacts_for_planner(),
                 "prior_queries": self.persistence.queries_for_planner(),
             },
         )
