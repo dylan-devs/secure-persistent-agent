@@ -7,7 +7,7 @@ Defenses that only harden the model, or isolate planning without tracking secrec
 Our plan-first agent runs its planner once per query over trusted inputs, emitting an executable plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
 A dual-lattice information-flow control (IFC) analysis then labels each derived value with a confidentiality--integrity pair, propagates labels through data and control dependence, and statically rejects plans violating per-tool policies.
 A label-preserving artifact store carries results forward: a later query retrieves an artifact under its stored label, and the planner sees only schemas and semantic metadata, never a payload.
-An optional abstract planning mode also keeps installed tool descriptions out of the planner, at further cost in utility.
+An optional abstract planning mode withholds the installed tool catalog: the planner writes against invented capabilities, and mapping to a real tool fails closed if none matches, at further cost in utility.
 We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension of the same suites.
 Under \texttt{tool\_knowledge}, dual-lattice IFC holds attack success at $0.0\%$ single-query and $0.2\%$ multi-query, cutting concrete baseline utility from $53.0\%$ to $29.0\%$ on AgentDojo and from $62.5\%$ to $35.3\%$ on AgentDojo-MQ.
 Across multi-query episodes, later turns retrieve a stored labeled artifact on $95.4\%$ of scorable reuse opportunities without IFC and $89.9\%$ with IFC, without exposing payloads to the planner.
