@@ -33,7 +33,7 @@ Solving planning isolation without checking data flow just moves the attack to t
 Solving both without defended memory reopens the planner on the next query.
 The research problem is therefore: \emph{how can a tool-using LLM agent prevent unauthorized influence and unauthorized disclosure across planning, tool execution, and persistent memory?}
 
-\paragraph{Plan-first, in the executable sense.}
+\paragraph{Plans as programs.}
 A natural response is to make the agent plan before it acts.
 We use \emph{plan-first} in a specific architectural sense that distinguishes an explicit execution plan from the high-level task lists commonly used to guide chat agents.
 A plan here is a program: an ordered list of typed steps that a deterministic interpreter runs exactly, with no authority to add, remove, or reorder steps after tools return.
