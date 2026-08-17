@@ -74,9 +74,10 @@ An optional abstract planning mode, in the spirit of ACE~\cite{ace}, further kee
 
 \paragraph{Evaluation.}
 We evaluate concrete and abstract planning, with and without IFC, using \texttt{gpt-5.4-nano} on all four AgentDojo~v1.2.2 suites under the \texttt{tool\_knowledge} attack~\cite{agentdojo}.
-We also evaluate AgentDojo-MQ, our multi-query extension for measuring labeled artifact reuse across turns.
+We also evaluate AgentDojo-MQ, our multi-query extension for measuring labeled artifact reuse across turns, including an open-memory control (concrete, no IFC, planner sees artifact values).
 IFC limits targeted attack success to $0.0\%$ on AgentDojo and $0.2\%$ on AgentDojo-MQ, but reduces concrete-mode utility from $53.0\%$ to $29.0\%$ and from $62.5\%$ to $35.3\%$, respectively, primarily because integrity checks reject plans that pass untrusted outputs to higher-integrity tools.
-On AgentDojo-MQ, $95.4\%$ of reuse opportunities with an available producer artifact retrieve that artifact without IFC, compared with $89.9\%$ with IFC; counting failed producer turns as misses lowers these rates to $80.1\%$ and $73.4\%$.
+On AgentDojo-MQ, $95.4\%$ of reuse opportunities with an available producer artifact retrieve that artifact without IFC, compared with $89.9\%$ with IFC; counting failed producer turns as misses lowers these rates to $80.1\%$ and $73.4\%$, without exposing payloads.
+The open-memory control reaches $65.9\%$ baseline utility and $0.6\%$ ASR; its retrieve-hit is $92.9\%$.
 In contrast, abstract planning fails during tool mapping in roughly three quarters of trials, limiting its utility to $6.7\%$--$14.1\%$ largely before IFC is applied.
 
 \paragraph{Contributions.}
@@ -84,5 +85,5 @@ This paper makes the following contributions:
 \begin{enumerate}
     \item A plan-first agent architecture that expresses plans in a declarative DSL and enforces dual-lattice IFC (confidentiality and integrity) against per-tool policies before execution.
     \item A label-preserving persistent context subsystem that enables cross-query artifact reuse while exposing only planner-safe metadata, together with an optional abstract-tool planning path that isolates planning from concrete tool metadata.
-    \item An empirical evaluation on AgentDojo and AgentDojo-MQ that measures utility, attack success, pipeline outcomes, and multi-query reuse under a concrete/abstract $\times$ IFC ablation.
+    \item An empirical evaluation on AgentDojo and AgentDojo-MQ that measures utility, attack success, pipeline outcomes, and multi-query reuse under a concrete/abstract $\times$ IFC ablation, plus an AgentDojo-MQ open-memory control.
 \end{enumerate}

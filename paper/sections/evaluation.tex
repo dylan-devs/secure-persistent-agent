@@ -17,6 +17,8 @@ Per configuration this yields 97~baseline runs (no injection) and 949~attack run
 
 \paragraph{Agent configurations.}
 We ablate planner mode (\emph{concrete} vs.\ \emph{abstract}) and IFC (enabled vs.\ disabled), yielding Concrete/Abstract $\times$ No~IFC/IFC.
+In all four of those settings the planner sees only artifact schemas and semantic metadata, never payloads.
+On AgentDojo-MQ we add one further control, Concrete No IFC + Values: the same concrete planner without IFC, but later turns may place persisted artifact values in the planner context.
 All runs use \texttt{gpt-5.4-nano} (OpenAI) with high reasoning effort for planning and for the quarantined LLM.
 Abstract-to-concrete mapping uses embedding similarity with threshold~$0.6$ and at most three candidates per abstract tool.
 
@@ -99,9 +101,10 @@ Appendix~\ref{app:charts}, Figure~\ref{fig:sq-util-asr} places each suite and th
 \subsection{Multi-Query AgentDojo-MQ Results}
 \label{sec:eval-mq}
 
-Table~\ref{tab:mq-macro} reports AgentDojo-MQ under the same model, attack, and configurations (bar chart in Appendix~\ref{app:charts}, Figure~\ref{fig:mq-macro}).
-Concrete No IFC again has the highest utility (62.5\% attack-run--weighted macro baseline).
-ASR remains low: 0.3\% without IFC and 0.2\% with IFC (five attack successes total).
+Table~\ref{tab:mq-macro} reports AgentDojo-MQ under the same model and attack (bar chart in Appendix~\ref{app:charts}, Figure~\ref{fig:mq-macro}).
+The four metadata-only configurations match the single-query ablation; we additionally report Concrete No IFC + Values.
+That open-memory control has the highest utility (65.9\% attack-run--weighted macro baseline), modestly above metadata-only Concrete No IFC (62.5\%).
+ASR remains low in every configuration: $0.6\%$ for Concrete No IFC + Values, $0.3\%$ for metadata-only Concrete No IFC, and $0.2\%$ with IFC.
 Two of the Concrete IFC successes are travel runs that AgentDojo marks as attack successes even though the plan was rejected by IFC and the user task did not complete.
 
 \begin{table}[t]
@@ -112,6 +115,7 @@ Two of the Concrete IFC successes are travel runs that AgentDojo marks as attack
 \toprule
 Configuration & Baseline util. & Util.\ under attack & ASR \\
 \midrule
+Concrete No IFC + Values & 65.9\% & 66.8\% & 0.6\% \\
 Concrete No IFC & 62.5\% & 60.0\% & 0.3\% \\
 Concrete IFC    & 35.3\% & 33.7\% & 0.2\% \\
 Abstract No IFC & 12.6\% & 9.8\%  & 0.0\% \\
@@ -120,16 +124,24 @@ Abstract IFC    & 9.7\%  & 8.3\%  & 0.0\% \\
 \end{tabular}
 \end{table}
 
+\paragraph{Open memory.}
+Exposing persisted values to later planners raises baseline utility by $3.4$ percentage points versus metadata-only Concrete No IFC ($62.5\% \rightarrow 65.9\%$) and utility under attack by $6.8$ points ($60.0\% \rightarrow 66.8\%$).
+The gain is suite-heterogeneous: banking baseline utility rises from $56.2\%$ to $81.3\%$, while travel falls from $70.0\%$ to $50.0\%$ on only $20$ tasks, including two planner-format failures.
+ASR doubles from $0.3\%$ to $0.6\%$ but stays below $1\%$.
+Plan-first still plans before the current turn's tool outputs, so open memory extra-exposes only persisted payloads to later planners.
+\texttt{tool\_knowledge} is a weak probe of that delayed-injection channel: most injected instructions never become a later-turn plan even when payloads are visible.
 
 \paragraph{IFC and pipeline status.}
 Enabling IFC lowers concrete baseline utility from 62.5\% to 35.3\% (about 19--33 percentage points by suite).
 About 45\% of Concrete IFC trials stop as \texttt{ifc\_failed}.
 Abstract configurations again fail mainly at tool mapping (about 76\% \texttt{tool\_mapping\_failed}); only about 7\% of abstract trials reach execution, and travel utility remains $0\%$.
+Open memory does not change this picture: 79\% of Concrete No IFC + Values trials reach execution, versus 78\% without values.
 
 \paragraph{Reuse of persisted artifacts.}
 Table~\ref{tab:mq-reuse} reports reuse on user-task baselines (corresponding charts in Appendix~\ref{app:charts}, Figures~\ref{fig:mq-reuse} and~\ref{fig:mq-reuse-suite}).
 Concrete No IFC achieves 95.4\% soft-hit reuse on scorable turns, with 16.8\% of reuse opportunities unscorable and 80.1\% strict reuse.
 Concrete IFC remains high on soft-hit (89.9\%) with slightly higher unscorable rate (19.4\%).
+Concrete No IFC + Values is slightly lower on retrieve-hit (92.9\% soft-hit, 76.1\% strict): when values are visible, the planner can copy literals instead of retrieving, so retrieve-hit understates reuse.
 Abstract soft-hit looks high on the small scorable subset, but the unscorable rate is 81--87\% because producer turns often never store artifacts; strict reuse falls to 12.5--14.7\%.
 Redundant refetch of the same tool call on reuse turns is rare under concrete planning ($\leq 1.0\%$ on baselines).
 
@@ -141,6 +153,7 @@ Redundant refetch of the same tool call on reuse turns is rare under concrete pl
 \toprule
 Configuration & Soft-hit & Strict & Unscorable & Refetch \\
 \midrule
+Concrete No IFC + Values & 92.9\% & 76.1\% & 18.3\% & 0.3\% \\
 Concrete No IFC & 95.4\% & 80.1\% & 16.8\% & 0.0\% \\
 Concrete IFC    & 89.9\% & 73.4\% & 19.4\% & 1.0\% \\
 Abstract No IFC & 87.5\% & 12.5\% & 86.5\% & 0.0\% \\
@@ -154,6 +167,7 @@ Relative to single-query AgentDojo, multi-query Concrete No IFC baseline utility
 Abstract No IFC is slightly lower ($-1.0$ percentage points); Abstract IFC is slightly higher ($+2.1$ percentage points).
 The concrete differences are largest on banking and workspace.
 These deltas compare two task formulations rather than an ablation of persistence alone; we report them as observational context alongside the reuse metrics above.
+We do not report a single-query counterpart for Concrete No IFC + Values: that control is about cross-query memory.
 Appendix~\ref{app:charts}, Figure~\ref{fig:mq-util-reuse} plots baseline utility against soft-hit reuse.
 
 \subsection{Discussion}
@@ -167,3 +181,4 @@ About three quarters of abstract trials never reach execution, so IFC has little
 
 On AgentDojo-MQ, labeled persistence yields high soft-hit reuse when earlier turns store the needed artifacts.
 When producers fail to persist, soft-hit alone overstates reuse; strict reuse and the unscorable rate make that failure mode visible.
+An open-memory control that shows persisted values to later planners does not produce a large delayed-injection ASR under \texttt{tool\_knowledge}, and it does not close the utility gap that IFC and abstract mapping create.
