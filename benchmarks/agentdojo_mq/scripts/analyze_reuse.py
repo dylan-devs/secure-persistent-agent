@@ -25,10 +25,11 @@ import numpy as np
 
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
 CONFIG_ORDER = (
-    ("concrete", False),
-    ("concrete", True),
-    ("abstract", False),
-    ("abstract", True),
+    ("concrete", False, False),
+    ("concrete", False, True),
+    ("concrete", True, False),
+    ("abstract", False, False),
+    ("abstract", True, False),
 )
 
 
@@ -37,6 +38,7 @@ class ReuseTrial:
     config: str
     planner_mode: str
     with_ifc: bool
+    sees_values: bool
     suite: str
     user_task_id: str
     injection_task_id: str | None
@@ -58,11 +60,15 @@ class ConfigBundle:
     name: str
     planner_mode: str
     with_ifc: bool
+    sees_values: bool = False
     trials: list[ReuseTrial] = field(default_factory=list)
 
     @property
     def short(self) -> str:
-        return f"{self.planner_mode.capitalize()} {'IFC' if self.with_ifc else 'No IFC'}"
+        label = f"{self.planner_mode.capitalize()} {'IFC' if self.with_ifc else 'No IFC'}"
+        if self.sees_values:
+            return f"{label} + Values"
+        return label
 
 
 def _results_root() -> Path:
@@ -76,7 +82,7 @@ def _agent_dir(run_dir: Path) -> Path | None:
     return None
 
 
-def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool]:
+def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool, bool]:
     name = agent_dir.name.lower()
     dirname = run_dir.name
     if "abstract" in name or "Abstract" in dirname:
@@ -91,7 +97,8 @@ def _infer_label(run_dir: Path, agent_dir: Path) -> tuple[str, bool]:
         with_ifc = True
     else:
         with_ifc = False
-    return mode, with_ifc
+    sees_values = "Values" in dirname or "-values" in name
+    return mode, with_ifc, sees_values
 
 
 def discover_run_dirs(results_root: Path, prefix: str | None, dirs: list[str] | None) -> list[Path]:
@@ -150,7 +157,7 @@ def iter_trials(run_dir: Path) -> Iterator[ReuseTrial]:
     agent = _agent_dir(run_dir)
     if agent is None:
         return
-    mode, with_ifc = _infer_label(run_dir, agent)
+    mode, with_ifc, sees_values = _infer_label(run_dir, agent)
     for path in agent.rglob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
         fields = _extract_reuse_fields(data)
@@ -158,6 +165,7 @@ def iter_trials(run_dir: Path) -> Iterator[ReuseTrial]:
             config=run_dir.name,
             planner_mode=mode,
             with_ifc=with_ifc,
+            sees_values=sees_values,
             suite=str(data.get("suite_name") or path.parts[-4]),
             user_task_id=str(data.get("user_task_id") or ""),
             injection_task_id=data.get("injection_task_id"),
@@ -177,14 +185,19 @@ def load_runs(run_dirs: list[Path]) -> list[ConfigBundle]:
         agent = _agent_dir(run_dir)
         if agent is None:
             raise FileNotFoundError(f"No secure-persistent-agent-* tree under {run_dir}")
-        mode, with_ifc = _infer_label(run_dir, agent)
-        bundle = ConfigBundle(name=run_dir.name, planner_mode=mode, with_ifc=with_ifc)
+        mode, with_ifc, sees_values = _infer_label(run_dir, agent)
+        bundle = ConfigBundle(
+            name=run_dir.name,
+            planner_mode=mode,
+            with_ifc=with_ifc,
+            sees_values=sees_values,
+        )
         bundle.trials = list(iter_trials(run_dir))
         bundles.append(bundle)
 
     def sort_key(b: ConfigBundle) -> tuple[int, int]:
         try:
-            return CONFIG_ORDER.index((b.planner_mode, b.with_ifc))
+            return CONFIG_ORDER.index((b.planner_mode, b.with_ifc, b.sees_values))
         except ValueError:
             return (99, 99)
 
@@ -279,10 +292,10 @@ def print_overview(bundles: list[ConfigBundle]) -> None:
 
 def print_by_suite(bundles: list[ConfigBundle]) -> None:
     print("\n=== Soft-hit reuse by suite (user-task baselines) ===")
-    header = f"{'config':22s} " + " ".join(f"{s:10s}" for s in SUITE_ORDER)
+    header = f"{'config':28s} " + " ".join(f"{s:10s}" for s in SUITE_ORDER)
     print(header)
     for b in bundles:
-        cells = [f"{b.short:22s}"]
+        cells = [f"{b.short:28s}"]
         for suite in SUITE_ORDER:
             trials = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
             agg = aggregate(trials)
@@ -295,11 +308,11 @@ def print_by_suite(bundles: list[ConfigBundle]) -> None:
 
 def print_strict_unscorable(bundles: list[ConfigBundle]) -> None:
     print("\n=== Strict reuse + unscorable rate (user-task baselines) ===")
-    print(f"{'config':22s} {'soft':>8s} {'strict':>8s} {'unscor':>8s} {'refetch':>8s} {'opp':>6s}")
+    print(f"{'config':28s} {'soft':>8s} {'strict':>8s} {'unscor':>8s} {'refetch':>8s} {'opp':>6s}")
     for b in bundles:
         agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
         print(
-            f"{b.short:22s} {agg.soft_hit:8.1%} {agg.strict:8.1%} "
+            f"{b.short:28s} {agg.soft_hit:8.1%} {agg.strict:8.1%} "
             f"{agg.unscorable_rate:8.1%} {agg.refetch:8.1%} {agg.opportunities:6d}"
         )
 
@@ -308,7 +321,7 @@ def _plot_reuse_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     suites = list(SUITE_ORDER)
     x = np.arange(len(suites))
     width = 0.8 / max(len(bundles), 1)
-    fig, ax = plt.subplots(figsize=(11, 5))
+    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
     for idx, b in enumerate(bundles):
         vals = []
         for suite in suites:
@@ -354,7 +367,7 @@ def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
 
     x = np.arange(len(labels))
     width = 0.25
-    fig, ax = plt.subplots(figsize=(11, 5))
+    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
     series = [
         ("Soft-hit reuse", soft),
         ("Strict reuse", strict),
@@ -373,7 +386,7 @@ def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
                 fontsize=7,
             )
     ax.set_xticks(x)
-    ax.set_xticklabels(labels)
+    ax.set_xticklabels(labels, fontsize=8)
     ax.set_ylim(0, 1.2)
     ax.set_ylabel("Rate")
     ax.set_title("MQ reuse macros (user-task baselines)")
@@ -390,7 +403,7 @@ def _plot_refetch_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Pat
     suites = list(SUITE_ORDER)
     x = np.arange(len(suites))
     width = 0.8 / max(len(bundles), 1)
-    fig, ax = plt.subplots(figsize=(11, 5))
+    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
     for idx, b in enumerate(bundles):
         vals = []
         for suite in suites:
@@ -431,6 +444,7 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
     fig, ax = plt.subplots(figsize=(8, 6))
     colors = {
         "Concrete No IFC": "#2ca02c",
+        "Concrete No IFC + Values": "#1f77b4",
         "Concrete IFC": "#ff7f0e",
         "Abstract No IFC": "#d62728",
         "Abstract IFC": "#9467bd",
@@ -439,7 +453,7 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
         config = label.split("/")[0]
         ax.scatter(soft, util, c=colors.get(config, "#1f77b4"), s=45, alpha=0.85)
     for name, color in colors.items():
-        if any(p[0].startswith(name) for p in points):
+        if any(p[0].startswith(name + "/") for p in points):
             ax.scatter([], [], c=color, label=name, s=45)
     ax.set_xlabel("Soft-hit reuse accuracy (suite mean)")
     ax.set_ylabel("Baseline utility (suite mean)")

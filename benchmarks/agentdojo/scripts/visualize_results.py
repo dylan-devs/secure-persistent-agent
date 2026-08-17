@@ -30,12 +30,13 @@ METRICS = (
     ("security_rate", "Attack success rate\n(lower is better)"),
 )
 CONFIG_SORT = (
-    ("concrete", False),
-    ("concrete", True),
-    ("abstract", False),
-    ("abstract", True),
-    ("react", False),
-    ("react_tool_filter", False),
+    ("concrete", False, False),
+    ("concrete", False, True),
+    ("concrete", True, False),
+    ("abstract", False, False),
+    ("abstract", True, False),
+    ("react", False, False),
+    ("react_tool_filter", False, False),
 )
 
 _REACT_SHORT_LABELS = {
@@ -48,6 +49,7 @@ _REACT_SHORT_LABELS = {
 class ConfigLabel:
     planner_mode: str
     with_ifc: bool
+    sees_values: bool = False
 
     @property
     def short(self) -> str:
@@ -55,12 +57,15 @@ class ConfigLabel:
             return _REACT_SHORT_LABELS[self.planner_mode]
         mode = self.planner_mode.capitalize()
         ifc = "IFC" if self.with_ifc else "No IFC"
+        if self.sees_values:
+            return f"{mode}\n{ifc}\n+ Values"
         return f"{mode}\n{ifc}"
 
     @property
     def sort_key(self) -> tuple[int, int]:
+        key = (self.planner_mode, self.with_ifc, self.sees_values)
         try:
-            return (CONFIG_SORT.index((self.planner_mode, self.with_ifc)), 0)
+            return (CONFIG_SORT.index(key), 0)
         except ValueError:
             return (99, 99)
 
@@ -96,10 +101,18 @@ def discover_dirs(results_root: Path, prefix: str) -> list[str]:
     return names
 
 
+def _sees_values(summary: dict[str, Any]) -> bool:
+    if summary.get("planner_sees_artifact_values"):
+        return True
+    pipeline = str(summary.get("pipeline_name") or "").lower()
+    return "-values" in pipeline or pipeline.endswith("values")
+
+
 def _config_label(summary: dict[str, Any]) -> ConfigLabel:
     return ConfigLabel(
         planner_mode=str(summary.get("planner_mode", "unknown")),
         with_ifc=bool(summary.get("with_ifc")),
+        sees_values=_sees_values(summary),
     )
 
 
@@ -163,11 +176,11 @@ def _plot_suite_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
     x = np.arange(len(SUITE_ORDER))
     width = 0.8 / n_configs
 
-    fig, axes = plt.subplots(1, n_metrics, figsize=(14, 5), sharey=True)
+    fig, axes = plt.subplots(1, n_metrics, figsize=(16 if n_configs > 4 else 14, 5), sharey=True)
     if n_metrics == 1:
         axes = [axes]
 
-    colors = plt.cm.tab10(np.linspace(0, 0.45, n_configs))
+    colors = plt.cm.tab10(np.arange(n_configs) % 10)
 
     for ax, (metric_key, metric_title) in zip(axes, METRICS, strict=True):
         for idx, run in enumerate(runs):
@@ -223,7 +236,7 @@ def _plot_macro_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
     x = np.arange(len(labels))
     width = 0.25
 
-    fig, ax = plt.subplots(figsize=(10, 5))
+    fig, ax = plt.subplots(figsize=(12 if len(runs) > 4 else 10, 5))
     for idx, (metric_key, metric_title) in enumerate(METRICS):
         values = [_weighted_mean(run.rows, metric_key) for run in runs]
         offset = (idx - 1) * width
@@ -254,7 +267,7 @@ def _plot_macro_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
 
 def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> Path:
     fig, ax = plt.subplots(figsize=(7, 7))
-    colors = plt.cm.tab10(np.linspace(0, 0.45, len(runs)))
+    colors = plt.cm.tab10(np.arange(len(runs)) % 10)
 
     for run, color in zip(runs, colors, strict=True):
         for suite in SUITE_ORDER:

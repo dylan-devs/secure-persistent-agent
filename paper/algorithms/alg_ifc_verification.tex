@@ -29,7 +29,7 @@ $P_\lambda \leftarrow [\;]$\;
         $s \leftarrow \RewriteDisplay(s, \lambda, \mathit{pc}, \lambda_{\mathsf{disp}})$\;
     }
     \uElseIf{$s.\mathit{type} = \texttt{condition}$}{
-        $\mathit{pc}' \leftarrow \mathit{pc} \sqcup \ComputePredLabel(s_p, \lambda, \mathit{pc})$\;
+        $\mathit{pc}' \leftarrow \ComputePredLabel(s_p, \lambda, \mathit{pc})$\;
         \ForEach{$B \in \langle s_t,\, s_e \rangle$}{
             $B_\lambda \leftarrow \VerifyPlanIFCFn(B, \lambda, \mathit{pc}', \Pi)$\;
             \If{$B_\lambda$ is violation}{

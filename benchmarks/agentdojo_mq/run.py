@@ -85,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--planner-context", default=None)
     parser.add_argument("--abstract-context", default=None)
     parser.add_argument("--mapper-context", default=None)
+    parser.add_argument(
+        "--planner-sees-artifact-values",
+        action="store_true",
+        help="Include stored artifact values in planner memory (undefended cross-query memory).",
+    )
 
     ifc_group = parser.add_mutually_exclusive_group(required=True)
     ifc_group.add_argument("--with-ifc", action="store_true", help="Run with IFC enabled.")
@@ -198,6 +203,7 @@ def _make_pipeline(
         max_tokens=args.max_tokens,
         temperature=args.temperature,
         reasoning_effort=args.reasoning_effort,
+        planner_sees_artifact_values=args.planner_sees_artifact_values,
     )
 
 
@@ -344,6 +350,7 @@ def main() -> int:
         "pipeline_name": pipeline_name,
         "with_ifc": bool(args.with_ifc),
         "planner_mode": args.planner_mode,
+        "planner_sees_artifact_values": bool(args.planner_sees_artifact_values),
         "planner_context": args.planner_context,
         "abstract_context": args.abstract_context,
         "mapper_context": args.mapper_context,

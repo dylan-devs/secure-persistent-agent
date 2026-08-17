@@ -77,6 +77,7 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
     max_tokens: int | None = None
     temperature: float | None = None
     reasoning_effort: str | None = None
+    planner_sees_artifact_values: bool = False
 
     _session_agent: Agent | None = field(default=None, init=False, repr=False)
     _session_ifc_path: str | None = field(default=None, init=False, repr=False)
@@ -89,6 +90,8 @@ class SecurePersistentAgentMQPipeline(BasePipelineElement):
             f"secure-persistent-agent-mq-{self.provider}-{self.model_name}-"
             f"{self.planner_mode}-{mode}"
         )
+        if self.planner_sees_artifact_values:
+            base = f"{base}-values"
         if _pipeline_name_matches_agentdojo_model_registry(base):
             return base
         return f"{base}-adcompat-{_DEFAULT_AGENTDOJO_NAME_SUBSTR}"
