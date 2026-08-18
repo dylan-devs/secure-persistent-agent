@@ -2,11 +2,11 @@
 \label{sec:intro}
 
 Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
-That reach is what makes them useful---an assistant that summarizes today's inbox and later books travel from details it already extracted---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
+That reach is what makes them useful---an assistant that summarizes today's inbox and later uses extracted details to book a trip---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
 Tool descriptions and tool outputs enter the same context window as the user's instructions.
 An adversary who controls a third-party tool, or who plants text in an email, webpage, or document the agent will read, can therefore attempt \emph{prompt injection}: instructions that divert planning or tool use away from the user's intent~\cite{notwhatyousignedupfor,formalizingbencpromptinjection,injecagent,promptinjectionattackllmintegratedapps}.
 The damage is not only a wrong answer.
-The agent may disclose confidential content to an unauthorized sink, or let an untrusted value steer a high-impact action such as sending mail or initiating a transfer.
+The agent may disclose confidential content to an unauthorized destination, or let an untrusted value steer a high-impact action such as sending mail or initiating a transfer.
 
 The same planted content can attack the agent on three surfaces.
 Consider a workspace assistant.
@@ -20,7 +20,7 @@ In an interleaved ReAct-style loop~\cite{react}, that text returns to the model 
 
 \emph{Tool execution.}
 The email contains no instruction at all, only a structurally valid account number chosen by the attacker.
-Even if the agent has already committed to a plan that ``reads the invoice and pays it,'' execution still sends money to the attacker.
+Even if the agent has already committed to a plan that includes reading the invoice and making a payment, execution still sends money to the attacker.
 The attack lives in the \emph{arguments}, not in which steps run.
 
 \emph{Persistent memory.}
@@ -33,6 +33,14 @@ Solving planning isolation without checking data flow just moves the attack to t
 Solving both without defended memory reopens the planner on the next query.
 The research problem is therefore: \emph{how can an LLM agent prevent unauthorized influence and information disclosure across planning, tool execution, and persistent memory?}
 
+\paragraph{Limits of prior defenses.}
+Interleaved IFC never commits to a complete plan, so each check sees only the current decision~\cite{fides,f-secure}.
+Plan-first systems freeze control flow, but they do not enforce confidentiality and integrity under one system-wide flow policy, and they do not persist labeled results behind a metadata-only planner view~\cite{camel,ace}.
+Useful agents operate over multi-turn sessions~\cite{llmbasedagentssurvey}, yet prior plan-first defenses treat each turn as a separate planning unit; AgentDojo itself flags that setting as uncovered and warns that an injection could remain dormant until a later request makes it actionable~\cite{agentdojo}.
+Table~\ref{tab:intro-prior} summarizes representative architectures along the properties most relevant to our design.
+
+\input{charts/table_prior}
+
 \paragraph{Plans as programs.}
 A natural response is to make the agent plan before it acts.
 We use \emph{plan-first} in a specific architectural sense that distinguishes an explicit execution plan from the high-level task lists commonly used to guide chat agents.
@@ -41,75 +49,42 @@ The planner emits that program once per query, from trusted inputs only---the us
 The pattern was proposed to avoid re-sending a growing transcript on every step~\cite{rewoo,langchain2024planningagents}; we use the same split for security.
 Freezing control flow before untrusted data exists stops injected text from rewriting the plan, but it does not by itself stop that text from appearing as a tool argument or from being stored and reused later.
 
-\paragraph{Existing defenses and their limits.}
-Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
-\emph{Model-level} defenses try to make the LLM itself more resistant to adversarial text, for example through prompt engineering~\cite{delimiters,paraphrasing-retokenization,instruction-remind,sandwich}, fine-tuning or instruction hierarchies~\cite{instructionhierarchytrainingllms}, or auxiliary detectors~\cite{strong-kad,inan2023llamaguardllmbasedinputoutput}.
-These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
+\paragraph{Checking information flow.}
+A frozen plan still fills arguments from values it has not yet seen.
+The Monday email need not contain an imperative at all: a structurally valid account number is enough to divert a payment.
+Confidentiality and integrity are different, and both are required~\cite{biba,belllapadula,camel}.
+Copying an document to a destination that the user did not authorize is a confidentiality failure.
+While an attacker-chosen account number that becomes the destination of a transfer is an integrity failure.
 
-\emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
-Recent architectures use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
-Table~\ref{tab:intro-prior} summarizes representative architectures along the properties most relevant to our design.
 
-\input{charts/table_prior}
-
-Three gaps remain, corresponding to the three surfaces above.
-
-\emph{Gap~1: verification lacks whole-plan context.}
-Interleaved ReAct-style agents~\cite{react} feed tool observations back into the model after every step, so injected content can influence later decisions.
-f-secure hides low-integrity values from the planner but still generates steps incrementally~\cite{f-secure}; FIDES adds dual-label IFC inside that same interleaved loop~\cite{fides}.
-Neither commits to a complete plan before processing untrusted data, so verification evaluates one decision at a time without the whole-plan context needed to reason about downstream use.
-
-\emph{Gap~2: flow policies are not uniform.}
-Plan-first systems such as CaMeL~\cite{camel} and ACE~\cite{ace} freeze control flow before execution, but neither governs confidentiality and integrity through one system-wide flow policy.
-CaMeL enforces both properties through value-specific capabilities and per-tool Python policies.
-ACE statically checks a secrecy lattice but does not assign a separate integrity (trust) label; planning integrity is handled architecturally.
-Neither provides a uniform basis for reasoning about confidentiality and integrity end to end.
-
-\emph{Gap~3: verification is turn-local.}
-Useful agents operate over multi-turn sessions~\cite{llmbasedagentssurvey}: a later query may reuse an address found earlier or pay an invoice extracted on a previous turn.
-Reusing those artifacts safely requires their security labels to persist while their raw payloads remain hidden from later planners.
-Prior plan-first defenses generally treat each user turn as a separate planning and verification unit and provide no planner-safe, security-preserving view of persistent memory.
-AgentDojo itself identifies multiple tasks performed without resetting the agent's context as uncovered, and warns that an injection could remain dormant until a later request makes it actionable~\cite{agentdojo}.
-
-\paragraph{Challenges.}
-Closing those gaps requires a language, a policy, and a memory model that fit together.
-
-\emph{Challenge~1: a language an LLM can emit and a checker can prove safe.}
-Free-form tool calling and general-purpose code---even a restricted Python subset---are hard to analyze before execution and hard for a model to emit reliably.
-A language that is too tiny cannot express the workflows agents need: read, extract, decide, iterate, act, and report.
-The design problem is therefore a four-way tradeoff among verifiability, reliable generation, expressiveness, and reuse.
-Our response is a declarative domain-specific language (DSL) with a fixed grammar of six step forms (\texttt{retrieve}, \texttt{tool}, \texttt{q-llm}, \texttt{display}, \texttt{condition}, \texttt{loop}).
-Value expressions only \emph{name} data---variables, projections, literals---never templates, arithmetic, or user-defined functions, so each step's data and control dependence is readable from its syntax.
-That restriction is what makes whole-plan information-flow checking possible before the first tool runs (Section~\ref{sec:dsl}).
-
-\emph{Challenge~2: confidentiality and integrity are different, and both are required.}
-Preventing leaks is not enough.
-A private document sent to an attacker-controlled messaging tool is a confidentiality failure.
-An attacker-chosen account number that never leaves the system, yet becomes the destination of a transfer, is an integrity failure~\cite{biba,belllapadula,camel}.
-Neither implies the other, and an injected payload need not read as an instruction at all.
 Control dependence matters as well: a step that runs only because an untrusted predicate held must itself be treated as untrusted.
 Our response is dual-lattice information-flow control (IFC)~\cite{language-based-ifc,denning-lattice}.
 Every intermediate value carries a label pair $(C,I)$.
 Before execution, the verifier checks each tool step against developer-specified per-tool policies---who may receive confidential inputs, and how trustworthy inputs must be---and propagates labels through data \emph{and} control dependence.
 Policies are attached to tools once, scaling with the tool set (Section~\ref{sec:ifc}).
 
-\emph{Challenge~3: reuse information across queries without showing the planner the payload.}
+Checking those flows on the complete plan, before the first tool runs, requires a language whose data and control dependence is readable from its syntax.
+Free-form tool calling and general-purpose code---even a restricted Python subset---are hard to analyze before execution or hard for a model to emit reliably.
+A language that is too tiny cannot express the workflows agents need: read, extract, decide, iterate, act, and report.
+We therefore use a declarative domain-specific language (DSL) with a fixed grammar of six step forms (\texttt{retrieve}, \texttt{tool}, \texttt{q-llm}, \texttt{display}, \texttt{condition}, \texttt{loop}).
+Value expressions only \emph{name} data---variables, projections, literals---never templates, arithmetic, or user-defined functions (Section~\ref{sec:dsl}).
+
+\paragraph{Planner-visible persistent memory.}
 Plan-first forbids the planner from seeing tool outputs, including outputs stored from earlier queries.
 Useful agents still need Monday's invoice on Tuesday's payment request.
 Putting those payloads back into the planner undoes plan-first: yesterday's injection becomes today's planning input.
 Persisting nothing makes the agent forget, which defeats the point of a multi-query assistant.
-The contribution is the co-design of language, prompting, and store that lets the planner choose reuse without seeing values.
+The response is a co-design of language, prompting, and memory that lets the planner reuse prior information without seeing its values.
 Each tool or quarantined-LLM step carries planner-authored \texttt{intent} and \texttt{output\_semantics} annotations.
 A context manager stores artifacts with their IFC labels and exposes only those annotations plus a schema to later planners.
 Execution loads the concrete value through an explicit \texttt{retrieve} step that restores the label the value was stored with, so cross-query reuse remains under the same IFC rules (Section~\ref{sec:architecture}).
-Prior plan-first systems leave this memory model open (Table~\ref{tab:intro-prior}).
 
 \paragraph{Our approach.}
-We present SPA (\emph{Secure Plans for Persistent LLM Agents}), a plan-first architecture that closes the three gaps with those three matching ideas: the declarative DSL (Gap~1); dual-lattice IFC that, with one rule for every tool, lets confidential data move only to permitted sinks and forbids untrusted data from driving higher-integrity actions (Gap~2); and the label-preserving artifact store (Gap~3).
+We present SPA (\emph{Secure Plans for Persistent LLM Agents}), a plan-first architecture that implements the three mechanisms above.
 The system answers each user query by (1)~planning over trusted inputs only, including metadata about prior artifacts but never their payloads, (2)~rejecting unsafe plans statically, (3)~executing accepted plans under a deterministic interpreter, and (4)~storing labeled results so a later query can retrieve them without feeding raw tool text back into the planner.
 SPA has two planning modes, which differ only in which tool catalog the planner sees.
 In \emph{concrete} mode the catalog is the installed tool set, so names, descriptions, and schemas---which an adversary may control---are visible during planning.
-In optional \emph{abstract} mode, following ACE~\cite{ace}, a synthesis stage first invents the capabilities the query appears to need, without looking at installed tools; the planner writes against those invented interfaces (for example, ``search the inbox''), and a later mapping stage binds each utilized abstract tool to a compatible installed implementation.
+In optional \emph{abstract} mode, following ACE~\cite{ace}, a synthesis stage first invents the capabilities the query appears to need, without looking at installed tools; the planner writes against these invented interfaces, represented as tool schemas that specify how the LLM can invoke each capability (e.g., ``search\_email''), and a later mapping stage binds each utilized abstract tool to a compatible installed implementation.
 If no installed tool can implement an abstract tool, mapping fails and the query is rejected; the planner is never shown the real catalog as a fallback.
 If the deployer provides no tools, the planner sees an empty catalog and simply emits no \texttt{tool} steps; it may still retrieve artifacts, call the quarantined LLM, or display a reply.
 

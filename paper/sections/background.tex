@@ -1,7 +1,7 @@
 \section{Background}
 \label{sec:background}
 
-This section reviews the concepts used in the rest of the paper: how LLM agents execute, how prompt injection attacks them, how information-flow control states secrecy and trust, and how recent plan-first defenses apply those ideas.
+This section reviews the concepts used in the rest of the paper: how LLM agents execute, how prompt injection attacks them, the two main classes of defense, how information-flow control represents secrecy and trust, and how recent agent defenses apply those ideas.
 
 \subsection{LLM Agents}
 LLM agents add planning, memory, and tools so a model can interact with external systems rather than only generate text~\cite{toolformer,llmbasedagentssurvey}.
@@ -10,7 +10,7 @@ Given a user request, the agent must choose tools, fill arguments, and use retur
 Two execution styles matter for security.
 In an \emph{interleaved} (ReAct-style) loop, the model alternates reasoning, tool calls, and observations, and each observation may change the next decision~\cite{react}.
 Flexibility is high, but so is exposure: untrusted tool output enters the planning context immediately.
-In a \emph{plan-first} design, the agent first builds a multi-step plan from trusted inputs and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
+In a \emph{plan-first} design, the agent first builds a multi-step plan from a prompt and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
 The pattern was proposed to avoid re-sending a growing transcript on every step rather than to resist attacks~\cite{rewoo}, but the separation it imposes also reduces the chance that retrieved content rewrites control flow at runtime.
 It does not remove all risk: untrusted and confidential values can still appear as tool \emph{arguments}, allowing the former to undermine the original plan and the latter to leak information to unauthorized destinations, even when the step sequence is fixed.
 
@@ -25,6 +25,12 @@ A plan may look correct while an attacker-chosen string still becomes a transfer
 Tool \emph{metadata} is another carrier: names, descriptions, and schemas are usually placed in the model context to guide tool use~\cite{openai2025functioncalling,langchain2024tool}, so a malicious description can bias selection or misuse otherwise benign tools~\cite{toolhijacker,xthp,ace}.
 Secure designs must therefore treat tool documentation, schemas, and outputs as security-relevant inputs.
 
+Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
+\emph{Model-level} defenses try to make the LLM itself more resistant to adversarial text, for example through prompt engineering~\cite{delimiters,paraphrasing-retokenization,instruction-remind,sandwich}, fine-tuning or instruction hierarchies~\cite{instructionhierarchytrainingllms}, or auxiliary detectors~\cite{strong-kad,inan2023llamaguardllmbasedinputoutput}.
+These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
+\emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
+Recent designs use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
+
 \subsection{Information-Flow Security}
 Information-flow control (IFC) regulates how data may propagate through a system~\cite{ifc-typed-language,language-based-ifc}.
 Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
@@ -36,8 +42,8 @@ A system that tracks only secrecy can still let an untrusted webpage value drive
 A system that tracks only trust can still route a private message to a destination the user never authorized.
 
 IFC can be realized in more than one way.
-In an interleaved agent loop that discipline is often applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context~\cite{fides}.
-Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them joins their label into the context.
+In an interleaved agent loop that discipline is can be applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context and arguments~\cite{fides}.
+Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them joins the variable's label with the context label.
 That context label is the ReAct-style analogue of a program counter: once untrusted or confidential content is visible to the planner, later consequential actions inherit it.
 Alternatively, systems may attach richer metadata---for example CaMeL's \emph{capabilities} that record provenance sources and allowed readers---and enforce per-tool policies written as general programs~\cite{camel}.
 CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require arguments to come from a trusted source).
