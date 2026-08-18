@@ -1,13 +1,13 @@
 \begin{abstract}
 
-LLM agents read inboxes, browse the web, and call payment APIs, and every tool reply joins the model's context.
-A malicious email, webpage, or tool can rewrite planning, leak private data, steer a transfer, or wait in memory for a later query.
+LLM agents read inboxes, browse the web, and call payment APIs, bringing every tool response into the model’s context.
+A malicious email, webpage, or tool response can then alter plans, expose private data, trigger an unauthorized transfer, or persist in memory to influence a later query.
 This work addresses the problem of preventing unauthorized influence and information disclosure across planning, tool execution, and persistent memory.
-SPA is a plan-first agent: the planner runs once per query over trusted inputs and emits an executable DSL plan before any tool runs.
-Dual-lattice IFC then rejects plans that leak secrets or let untrusted values drive higher-integrity actions.
-A label-preserving store lets later queries retrieve artifacts under stored labels; the planner sees only schemas and semantic metadata, never payloads.
-Optional abstract planning withholds the installed catalog and fails closed if no real tool matches.
-We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension: IFC holds attack success near zero, and later turns reuse labeled artifacts without exposing payloads to the planner.
+SPA is a plan-first agent: the planner runs once per query over trusted inputs and emits an executable plan expressed in a DSL before tool execution.
+Dual-lattice IFC then rejects plans that expose confidential information or cause untrusted information to influence security-sensitive actions.
+A label-preserving memory stores artifacts with labels that persist across queries and are used when constructing later plans.
+The planner receives trusted semantic metadata about these artifacts while the underlying payloads remain hidden.
+An optional abstract planning mode withholds the installed tool catalog to reduce exposure to potentially untrusted tool metadata and fails closed if any planned operation cannot be executed by an available tool.
+We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension: IFC holds attack success near zero, and later turns reuse artifacts without exposing payloads to the planner.
     
 \end{abstract}
-    
