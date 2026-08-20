@@ -32,7 +32,7 @@ These methods can reduce attack success, but they do not give a clear, checkable
 Recent designs use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
 
 \subsection{Information-Flow Security}
-Information-flow control (IFC) regulates how data may propagate through a system~\cite{ifc-typed-language,language-based-ifc}.
+Information-flow control (IFC) regulates how data may propagate through a system~\cite{language-based-ifc}.
 Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
 Two classical instantiations read that order in opposite directions.
 \textbf{Confidentiality} lattices treat the order as secrecy: Bell--LaPadula's no-read-up / no-write-down rule forbids sensitive data from flowing to less secret sinks~\cite{belllapadula}.
