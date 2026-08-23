@@ -1,8 +1,18 @@
 \section{Limitations and Future Work}
 \label{sec:limitations}
 
-In concrete planning, fail-closed IFC drives most of the utility loss: many plans that feed untrusted tool outputs into higher-integrity arguments are rejected by design, and recovering those workflows via narrower policies, finer labels, or scoped endorsement remains open.
-Abstract configurations fail mainly at tool mapping ($\sim$¾ of trials never execute); better matching and richer trusted synthesis context are future work.
-The model has no declassification or endorsement---downgrades must be explicit tool output baselines---so revocation, expiry, and controlled release for long-lived stores are unsupported.
-Finally, in the default architecture the planner never sees payloads, so data-dependent ``read then decide'' workflows must use runtime \texttt{condition}/\texttt{loop} over trusted schemas or leave the plan-first boundary; supporting them without reopening the planner to untrusted text is an open challenge.
-An open-memory ablation that does show payloads to later planners can help such workflows (higher banking utility) but can also inline bad literals, and \texttt{tool\_knowledge} does not strongly stress delayed memory poisoning.
+% In concrete planning, fail-closed IFC drives most of the utility loss: many plans that feed untrusted tool outputs into higher-integrity arguments are rejected by design, and recovering those workflows via narrower policies, finer labels, or scoped endorsement remains open.
+% Abstract configurations fail mainly at tool mapping ($\sim$¾ of trials never execute); better matching and richer trusted synthesis context are future work.
+% The model has no declassification or endorsement---downgrades must be explicit tool output baselines---so revocation, expiry, and controlled release for long-lived stores are unsupported.
+% Finally, in the default architecture the planner never sees payloads, so data-dependent ``read then decide'' workflows must use runtime \texttt{condition}/\texttt{loop} over trusted schemas or leave the plan-first boundary; supporting them without reopening the planner to untrusted text is an open challenge.
+% An open-memory ablation that does show payloads to later planners can help such workflows (higher banking utility) but can also inline bad literals, and \texttt{tool\_knowledge} does not strongly stress delayed memory poisoning.
+
+SPA establishes a conservative security boundary for persistent agents, but several limitations remain. 
+
+First, our current evaluation does not exhaustively characterize cross-query attacks. AgentDojo's \texttt{tool\_knowledge} attack primarily targets injected tool outputs and only weakly exercises delayed memory poisoning. Future work should develop attacks designed specifically for persistence, including delayed control-flow injection and attacker-controlled values that become sensitive tool arguments in later queries.
+
+Second, strict integrity enforcement imposes a utility cost. In concrete mode, enabling IFC reduces baseline utility because many legitimate workflows consume data from externally controlled sources and later use that data in higher-integrity actions. Under a conservative Biba-style policy, such flows must be rejected unless trust is established explicitly. This tradeoff is inherent to strong integrity enforcement. Future systems could recover utility through field-level labels, argument-specific integrity requirements, or scoped endorsement that raises integrity only after an explicit check.
+
+Third, SPA relies on trusted deployment policies and currently makes several simplifying assumptions about planning and persistence. The confidentiality and integrity lattices, per-tool policies, and bindings between tools and implementations are part of the trusted computing base; incorrect policies can therefore either reject safe workflows or admit unsafe ones. Automating policy inference, auditing configurations, and measuring robustness to policy misclassification are important directions for deployment.
+
+Finally, the current evaluation has limits in generality. AgentDojo-MQ is derived from 97 AgentDojo tasks by manually specifying dependency graphs and converting them into multi-query episodes. Although this construction allows controlled measurement of cross-query reuse, it does not capture the full diversity of naturally occurring long-running agent interactions or model-dependent planning behavior. Broader evaluation should include independently collected multi-session workloads, additional planner models, and stronger validation of dependency annotations.

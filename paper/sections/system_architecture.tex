@@ -1,56 +1,81 @@
-\section{System Architecture}
+\section{System Design}
 \label{sec:architecture}
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{Figure_0_Architecture_Overview}
-    \caption{System architecture. \wang{Add more details into the figure. The basic requirement is that readers can understand everything in the figure without reading the main text. For example, what is your design to address "designing the memory management, prompting, and language needed for a plan-first agent to reuse information across queries without exposing the planner to stored tool payloads." (ii) You showed "Abstract Mode Only", how about "Non-abstract mode" in the figure?}}
+    \includegraphics[width=\textwidth]{figures/system_overview.pdf}
+    \vspace{-10pt}
+    \caption{SPA system architecture. For each user query, SPA generates an executable plan before any tool is invoked. In concrete mode, the DSL planner plans over the installed tool catalog. In abstract mode (orange color), a tool-synthesis stage first derives the capabilities required by the query, and a subsequent mapping stage binds the abstract tools to compatible installed tools.}
     \label{fig:architecture}
+    % \vspace{-10pt}
 \end{figure*}
 
-Figure~\ref{fig:architecture} shows the architecture. The agent is \emph{plan-first}: for each query it commits to a complete declarative plan before any tool runs, checks that plan against the flow policy, and then executes it with a fixed interpreter that cannot revise what the plan says. The organizing principle is a separation of duty. The component that decides \emph{what to do} never observes data the adversary controls, and the components that touch adversarial data---the executor, the tools, and the quarantined model---decide nothing.
+\subsection{System Overview}
 
-\subsection{Per-Query Pipeline}
+Figure~\ref{fig:architecture} provides an overview of SPA. SPA follows a \emph{plan-first} architecture: for each user query, the planner generates a complete declarative plan before any tool is executed. The plan is then checked against the information-flow policy and, if accepted, executed by a deterministic interpreter that cannot add, remove, or reorder steps. The architecture separates planning from the processing of execution-time data. 
+The planner never observes tool outputs or persisted artifact payloads. In abstract mode, it is additionally isolated from installed tool metadata. Conversely, the executor, external tools, and quarantined LLM may process untrusted data, but none of these components can modify the previously generated plan.
 
-Appendix~\ref{app:algorithms}, Algorithm~\ref{alg:end_to_end} gives the pipeline. Persistent context is a triple $\Sigma = (\Sigma_\alpha, \Sigma_\omega, \Sigma_\lambda)$ holding, respectively, planner-visible metadata, stored values, and stored labels, all keyed by artifact reference. Each query proceeds through six stages:
+Context is represented as a triple, $\Sigma = (\Sigma_\alpha, \Sigma_\omega, \Sigma_\lambda)$, where $\Sigma_\alpha$ stores planner-visible metadata, $\Sigma_\omega$ stores artifact values, and $\Sigma_\lambda$ stores the corresponding security labels. All three views are indexed by artifact reference. As shown in Algorithm~\ref{alg:end_to_end}, for each user query, SPA processes this context through six procedures.
 
 \begin{enumerate}
-    \item \textbf{Context projection.} $\PlannerVisibleContextFn$ derives the planner's view $\Sigma_\alpha$ of the store, leaving values and labels behind.
-    \item \textbf{Plan synthesis.} The planner emits a plan $P_\rho$ in the DSL of Section~\ref{sec:dsl} from the query, a tool catalog, and $\Sigma_\alpha$.
-    \item \textbf{Syntactic validation.} $\VerifyDSL$ checks well-formedness and variable scoping, and assigns a unique identifier to each step.
-    \item \textbf{Concretization.} Under abstract planning, $\MapTools$ binds each abstract tool named in the plan to a concrete implementation, yielding mappings $T_\mu$ and a concrete plan $P_{\mathcal{C}}$; under concrete planning this stage is the identity.
-    \item \textbf{Flow verification.} $\VerifyPlanIFCFn$ (Section~\ref{sec:ifc}) labels every value the plan derives and either rejects the plan or returns a labeled plan $P_\lambda$.
-    \item \textbf{Execution and commit.} $\ExecutePlanFn$ runs $P_\lambda$, and $\UpdateContextFn$ writes the outputs it produced back into $\Sigma$ under their verified labels.
+    \item \textbf{Context projection.} $\PlannerVisibleContextFn$ constructs the planner-visible view $\Sigma_\alpha$ from the persistent store, exposing only artifact metadata while withholding stored values and their security labels.
+
+    \item \textbf{Plan synthesis.} Given the user query, the available tool catalog, and $\Sigma_\alpha$, the planner generates a complete plan $P_\rho$ in the DSL defined in Section~\ref{sec:dsl}.
+
+    \item \textbf{Concretization.} In abstract planning mode, $\MapTools$ binds each abstract tool referenced in the plan to a compatible installed tool, producing the tool mappings $T_\mu$ and a concrete plan $P_{\mathcal{C}}$. In concrete mode, no tool mapping is required.
+
+    \item \textbf{Syntactic validation.} $\VerifyDSL$ checks that $P_\rho$ is well-formed, verifies variable binding and scoping constraints, and assigns a unique identifier to each plan step.
+
+    \item \textbf{Flow verification.} $\VerifyPlanIFCFn$ propagates confidentiality and integrity labels through the plan and checks each information flow against the corresponding endpoint policies in Section~\ref{sec:ifc}. Unsafe plans are rejected; otherwise, verification returns a labeled plan $P_\lambda$.
+
+    \item \textbf{Execution and commit.} $\ExecutePlanFn$ executes $P_\lambda$ exactly as verified. Once execution finished, $\UpdateContextFn$ persists the resulting artifacts in $\Sigma$ together with verified labels and planner-visible metadata.
 \end{enumerate}
 
-Two properties of this control flow matter for security. It is \emph{fail-closed}: any stage may reject, and rejection terminates the query with a failure response rather than a partially executed plan. It is also \emph{single-shot}: the planner runs once per query, and neither a validation failure, a verification failure, nor an execution result is ever fed back into planning. Consequently a rejected plan cannot be used as an oracle to search for an accepted one, and no tool result can influence the plan that consumes it.
+\input{algorithms/alg_end_to_end}
 
-\subsection{Trust Boundary}
+Two properties of this control flow are central to SPA's security. First, the pipeline is \emph{fail-closed}: if any procedure fails, SPA terminates the query and returns a failure rather than executing a partially validated plan. 
+Second, planning is \emph{single-shot}: the planner is invoked only once per query. Neither validation failures, verification outcomes, nor execution results are returned to the planner for revision. 
+This design prevents iterative replanning from becoming a feedback channel for adversarial content. 
+In particular, an unsafe plan cannot be repeatedly modified in response to verifier feedback until it is accepted, and tool outputs cannot influence the plan that later consumes them.
 
-The trust boundary runs between planning and execution. The planner's context contains only the user query, the DSL specification with worked examples, a tool catalog, the metadata view $\Sigma_\alpha$, and the text of previously completed queries in the session together with the references they produced. Everything derived from tool execution stays on the other side: stored values $\Sigma_\omega$, labels $\Sigma_\lambda$, abstract-to-concrete mapping functions $T_\mu$, and the concrete tool results are visible only to verification and execution.
-
-The distinction between the two planning modes is exactly which tool catalog crosses the boundary. Under \emph{concrete} planning the catalog is the installed tool set, so adversarial tool names, descriptions, and schemas are inside the planner's context, and only tool \emph{outputs} are excluded. Under \emph{abstract} planning the catalog is synthesized from the query alone, so no installed metadata is visible during planning. Neither mode admits tool outputs or stored values, which is what makes goal G3 hold in both.
+During the concretization procedure, the planner's exposure to tool metadata depends on the planning mode. Under \emph{concrete} planning, the planner receives the installed tool catalog directly, including tool names, descriptions, and schemas. Consequently, malicious tool metadata may influence plan generation. 
+Under \emph{abstract} planning, the planner instead receives a catalog synthesized from the user query alone, so installed tool metadata is never exposed during planning. In both modes, tool outputs and persisted artifact values remain outside the planner's context.
 
 \subsection{Trusted Planning}
 
-The planner is a single LLM call whose system prompt fixes the output contract (one JSON object with a \texttt{steps} array), the step vocabulary, the reference and scoping rules, the predicate forms, and a schema for each step kind, followed by three worked example plans. Appended to it are the prior-query records, the metadata view $\Sigma_\alpha$, and the tool catalog. Output that does not parse as a valid plan under our DSL specification (Section~\ref{sec:dsl}) is a terminal failure for the query.
+The planner is invoked once per query through a single LLM call. 
+Its system prompt specifies the complete DSL contract, including the required output format: a JSON object containing a \texttt{steps} array, the permitted step types, variable references, supported predicate forms, and the schema for each step type. 
+The prompt also includes three worked examples to illustrate valid plan structures. At planning time, the model additionally receives prior-query records, the planner-visible metadata view $\Sigma_\alpha$, and the applicable tool catalog. 
+The resulting output must parse as a valid DSL plan under Section~\ref{sec:dsl}. Otherwise, SPA terminates the query without attempting repair or replanning.
 
-Under abstract planning two additional LLM stages surround the planner. A tool-synthesis stage first invents abstract tool schemas describing the capabilities the query appears to need, and the planner writes its plan against those. A mapping stage then filters installed tools by embedding similarity to each abstract tool and asks the model to emit, for the surviving candidates, an input mapping and an output mapping between the abstract and concrete schemas. These mappings are ordinary code and are treated as untrusted: they are compiled and run in a restricted interpreter with a fixed set of permitted globals, and they run on the execution side of the boundary. An abstract tool for which no candidate yields a mapping is a terminal failure, which is why abstract planning trades utility for metadata isolation.
+Under \emph{abstract} planning, SPA first invokes a tool-synthesis stage that derives a set of abstract tool schemas representing the capabilities required by the user query. 
+The planner then generates its DSL plan against these abstract interfaces rather than the installed tool catalog. 
+After planning, a separate mapping stage binds each abstract tool used in the plan to a compatible installed implementation. 
+To reduce the search space, candidate tools are first filtered by embedding similarity. 
+For each remaining candidate, the mapper generates input and output transformations between the abstract and concrete schemas. 
+As these transformations are model-generated code, SPA treats them as untrusted and executes them only inside a restricted interpreter with a fixed set of permitted globals on the execution side of the trust boundary. 
+If no valid mapping can be established for any required abstract tool, the query terminates without execution. Abstract planning therefore reduces the planner's exposure to potentially malicious installed-tool metadata.
 
 \subsection{Isolated Execution}
 
-Verification produces a labeled plan; execution follows it exactly. The executor is an interpreter, not a model: it resolves each step's value expressions against the variable environment, dispatches tool calls, evaluates predicates, drives loops, and accumulates user-visible output. It has no authority to add, remove, or reorder steps, so control flow is fixed at the moment of verification (Appendix~\ref{app:algorithms}, Algorithm~\ref{alg:execute_plan}).
+\input{algorithms/alg_execution}
 
-Three mechanisms confine what a step can do. First, each tool is invoked through a per-tool execution backend: either in the agent process or in an ephemeral container started with no network, a read-only filesystem, an unprivileged user, and a wall-clock timeout, communicating with the host only by a JSON request and response on standard streams. Second, every value crossing a tool boundary is validated against the declared JSON Schema---abstract input, concrete input, concrete output, and abstract output in turn---so a compromised tool cannot return a structurally different result than its schema promises. Third, untrusted text is interpreted only by the quarantined LLM, which is given the step's inputs and prompt, is constrained to a declared output schema, and has no tools of its own. As Section~\ref{sec:ifc} makes precise, its output remains tainted by its inputs: passing data through the quarantined LLM never raises its integrity or lowers its confidentiality.
+Verification produces a labeled plan, and execution follows that plan exactly. 
+As described in Algorithm~\ref{alg:execute_plan}, the executor is a deterministic interpreter, which resolves value expressions from the current environment, evaluates predicates, executes loops, and collects outputs.
+SPA constrains execution through three mechanisms. First, each tool is invoked through a per-tool execution backend, either within the agent process or inside an ephemeral container configured with no network access, a read-only filesystem, an unprivileged user, and a wall-clock timeout. Communication with the host is restricted to JSON requests and responses over standard streams. 
 
-The only path from execution back to the user is the \texttt{display} step, which presents plan-selected values to the user (Section~\ref{sec:dsl}).
-There is no separate response-generation pass over the trace, so no component outside the plan can decide what the user sees.
+Second, every value is validated against the corresponding declared JSON Schema. Under abstract planning, this validation is applied to the abstract input, concrete input, concrete output, and abstract output. In this way, we can prevent a compromised tool from returning values with an unexpected structure. 
+Third, untrusted text is processed only by the quarantined LLM, which receives only the current step's inputs and prompt, has no tool access, and must produce output conforming to a declared schema.
+As formalized in Section~\ref{sec:ifc}, the quarantined LLM does not sanitize information flow. The output inherits the confidentiality and integrity constraints of its inputs, so processing untrusted data cannot raise its integrity or lower its confidentiality.
 
 \subsection{Persistent Context}
 
-Cross-query reuse is mediated by the context manager (Appendix~\ref{app:algorithms}, Algorithm~\ref{alg:update_context}). After a successful execution, every value produced by a tool or quarantined LLM becomes an artifact under a fresh reference derived from the step's output variable and identifier. The artifact's value is written to $\Sigma_\omega$, the label that verification computed for it to $\Sigma_\lambda$, and its planner-visible description---output schema, the planner-authored \texttt{intent} and \texttt{output\_semantics} annotations, and the identifier of the query that produced it---to $\Sigma_\alpha$.
-Appendix~\ref{app:figures}, Figure~\ref{fig:persistence} illustrates the split view during a multi-query interaction.
+Cross-query reuse is managed by the context manager as described in Algorithm~\ref{alg:update_context}. 
+After a query executes successfully, each value produced by a tool or the quarantined LLM is persisted as an artifact. 
+The context manager separates the artifact into three views: the concrete value is stored in $\Sigma_\omega$, the confidentiality and integrity label computed during verification is stored in $\Sigma_\lambda$, and planner-visible metadata is stored in $\Sigma_\alpha$. 
+This metadata includes the artifact's output schema, the \texttt{intent} and \texttt{output\_semantics} annotations, and the identifier of the query that produced the artifact. 
 
-This split is what makes persistence safe to expose. On the planning side, $\Sigma_\alpha$ contains no payload: the planner decides whether a prior result is worth reusing from the schema and the annotations that its own earlier plan wrote, and requests the value by reference. On the execution side, a \texttt{retrieve} step is the only way a stored value re-enters a plan, and it restores the value's stored label into the current query's label environment, where it is subject to the same tool and sink policies as a value fetched moments ago.
+\input{algorithms/alg_update_context}
 
-Together these give a two-part answer to the cross-query threat of Section~\ref{sec:threat}. Delayed planning attacks require adversarial content to reach a later planner call; nothing in $\Sigma_\alpha$ is derived from tool output. Delayed execution attacks require stored adversarial content to reach a sensitive argument or sink; labels persist with values, so a value ingested as untrusted during $q_i$ is still untrusted when $q_j$ retrieves it, and the plan that misuses it is rejected before it runs. Note that the store is not the only channel the adversary has across queries: planted content typically remains in the environment as well, so a later query may re-ingest it directly. That case needs no separate mechanism: each tool call labels its outputs under that tool’s policy, so re-ingested content is marked untrusted again before it can reach a sink
+Figure~\ref{fig:persistence} in Appendix~\ref{app:figures} illustrates this split view across multiple queries. The separation enables persistent reuse without exposing stored payloads to the planner. On the planning side, $\Sigma_\alpha$ contains only artifact metadata, so the planner determines whether a prior result is relevant from its schema and planner-authored \texttt{intent} and \texttt{output\_semantics} annotations. 
+On the execution side, a stored value can re-enter the current query only through an explicit \texttt{retrieve} step. Retrieval restores the artifact's original confidentiality and integrity label into the current label environment.

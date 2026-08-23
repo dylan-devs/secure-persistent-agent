@@ -1,79 +1,74 @@
 % Chart figures for the evaluation appendix. [H] keeps them in place under the
 % one-column appendix heading (see app_figures.tex).
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
 \includegraphics[width=\textwidth]{agentdojo/by_suite}
 \caption{Single-query AgentDojo: per-suite baseline utility, utility under attack, and ASR.}
 \label{fig:sq-suite}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
 \includegraphics[width=\textwidth]{agentdojo_mq/by_suite}
-\caption{AgentDojo-MQ: per-suite baseline utility, utility under attack, and ASR, including the Concrete No IFC + Values open-memory control.}
+\caption{AgentDojo-MQ: per-suite baseline utility, utility under attack, and ASR.}
 \label{fig:mq-suite}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.72\columnwidth]{agentdojo/spa_status_stacked}
+\includegraphics[width=0.7\textwidth]{agentdojo/spa_status_stacked}
 \caption{Single-query pipeline outcomes by configuration. IFC rejection dominates Concrete IFC; abstract-to-concrete mapping failures dominate both abstract configurations.}
 \label{fig:sq-status}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{agentdojo/macro_average}
-\caption{Single-query AgentDojo: attack-run--weighted macro baseline utility, utility under attack, and ASR for each configuration.}
-\label{fig:sq-macro}
-\end{figure}
+% \begin{figure*}
+% \centering
+% \includegraphics[width=0.65\textwidth]{agentdojo/macro_average}
+% \caption{Single-query AgentDojo: attack-run--weighted macro baseline utility, utility under attack, and ASR for each configuration (Table~\ref{tab:sq-macro}).}
+% \label{fig:sq-macro}
+% \end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{agentdojo/ifc_utility_cost}
+\includegraphics[width=0.7\textwidth]{agentdojo/ifc_utility_cost}
 \caption{Single-query baseline utility with and without IFC, by suite.}
 \label{fig:sq-ifc-cost}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{agentdojo/utility_security}
+\includegraphics[width=0.7\textwidth]{agentdojo/utility_security}
 \caption{Single-query utility under attack versus ASR. Stars mark attack-run--weighted macros. Ideal points lie toward high utility and low ASR (bottom-right).}
 \label{fig:sq-util-asr}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{agentdojo_mq/macro_average}
-\caption{AgentDojo-MQ: attack-run--weighted macro baseline utility, utility under attack, and ASR, including Concrete No IFC + Values.}
-\label{fig:mq-macro}
-\end{figure}
+% \begin{figure*}
+% \centering
+% \includegraphics[width=0.7\textwidth]{agentdojo_mq/macro_average}
+% \caption{AgentDojo-MQ: attack-run--weighted macro baseline utility, utility under attack, and ASR, including Concrete No IFC + Values.}
+% \label{fig:mq-macro}
+% \end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{agentdojo_mq/reuse_macro}
-\caption{AgentDojo-MQ macro soft-hit reuse, strict reuse, and unscorable rate (user-task baselines), including Concrete No IFC + Values.}
+\includegraphics[width=0.7\textwidth]{agentdojo_mq/reuse_macro}
+\caption{AgentDojo-MQ macro soft-hit reuse, strict reuse, and unscorable rate (user-task baselines)}
 \label{fig:mq-reuse}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{agentdojo_mq/reuse_by_suite}
-\caption{AgentDojo-MQ soft-hit reuse by suite (user-task baselines), including Concrete No IFC + Values.}
+\includegraphics[width=0.7\textwidth]{agentdojo_mq/reuse_by_suite}
+\caption{AgentDojo-MQ soft-hit reuse by suite (user-task baselines)}
 \label{fig:mq-reuse-suite}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
+\begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{agentdojo_mq/mq_vs_sq_macro_delta}
-\caption{Change in baseline-run--weighted macro metrics from single-query AgentDojo to AgentDojo-MQ for the four metadata-only configurations. Concrete No IFC + Values has no single-query counterpart.}
+\includegraphics[width=0.7\textwidth]{agentdojo_mq/mq_vs_sq_macro_delta}
+\caption{Change in baseline-run--weighted macro metrics from single-query AgentDojo to AgentDojo-MQ for the four metadata-only configurations.}
 \label{fig:mq-vs-sq}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\textwidth]{agentdojo_mq/utility_vs_reuse_scatter}
-\caption{AgentDojo-MQ baseline utility versus soft-hit reuse, including Concrete No IFC + Values. Stars mark macros.}
-\label{fig:mq-util-reuse}
-\end{figure}
+

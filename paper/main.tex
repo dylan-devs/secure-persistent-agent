@@ -26,6 +26,18 @@
 \lstset{upquote=true}
 \graphicspath{{./figures/}{./charts/}}
 
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, fit}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{tcolorbox}
+
+\definecolor{attackred}{RGB}{200,40,40}
+\definecolor{lightred}{RGB}{255,235,235}
+\definecolor{lightblue}{RGB}{235,245,255}
+\definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{lightgreen}{RGB}{235,250,240}
+
 \newcommand{\wang}[1]{{\color{blue} #1}}
 
 
@@ -36,7 +48,7 @@
 \date{}
 
 % make title bold and 14 pt font (Latex default is non-bold, 16 pt)
-\title{\Large \bf SPA: Secure Plans for Persistent LLM Agents}
+\title{\Large \bf SPA: Securing Persistent LLM Agents Across Queries with Plan-First Information-Flow Control}
 
 % Anonymous submission (no author names or affiliations)
 \author{
@@ -53,7 +65,6 @@
 \input{sections/dsl}
 \input{sections/ifc_model}
 \input{sections/evaluation}
-\input{sections/related_work}
 \input{sections/limitations_future_work}
 \input{sections/conclusion}
 
@@ -67,26 +78,20 @@
 \bibliography{references}
 
 
-\clearpage
-\onecolumn
-
-\section{Additional Algorithms}
-\label{app:algorithms}
-\input{sections/app_algorithms}
-\newpage
-
-\section{Additional Figures}
-\label{app:figures}
-\input{sections/app_figures}
-\newpage
-
-\section{Additional Charts}
-\label{app:charts}
-\input{sections/app_charts}
-\newpage
+\appendix
 
 \section{Prompts}
 \label{app:prompts}
 \input{sections/app_prompts}
+
+\section{Additional Figures}
+\label{app:figures}
+\input{sections/app_figures}
+
+\section{Additional Charts}
+\label{app:charts}
+\input{sections/app_charts}
+
+
 
 \end{document}

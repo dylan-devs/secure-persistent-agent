@@ -1,64 +1,49 @@
 \section{Threat Model}
 \label{sec:threat}
 
-We consider an agent that serves a sequence of user queries $q_1, \dots, q_n$, answering each by generating a plan, invoking external tools, and retaining state that later queries may reuse.
+We consider a persistent LLM agent that serves a sequence of user queries $q_1,\ldots,q_n$. For each query, the agent generates a plan, invokes external tools, and may retain results that later queries can reuse. We focus on attacks in which adversarial information enters the agent through tools or the external content they access. Such information may attempt to alter the agent's plan, influence security-sensitive tool arguments, disclose confidential data, or remain dormant in persistent state until a later query makes it actionable.
 
-\subsection{Adversary Capabilities}
+\paragraph{Adversary Capabilities}
+The adversary may control one or more third-party tools available to the agent, and the external content returned by other tools. Concretely, we consider the following capabilities:
+(i) Tool metadata: A compromised tool may provide adversarial names, descriptions, or input/output schemas intended to influence how the planner selects or invokes tools.
+(ii) Tool implementation: A compromised tool may behave arbitrarily when invoked, including returning attacker-chosen results.
+(iii) Tool output: The adversary may cause arbitrary values to appear in tool responses at runtime, including both natural-language instructions and structurally valid data.
+(iv) Ingested content: The adversary may plant content in emails, webpages, documents, database records, or other resources that an otherwise benign tool later retrieves on the user's behalf. We assume such content may persist in the external environment across queries and can therefore be encountered repeatedly during a session.
 
-The adversary controls one or more of the third-party tools installed in the agent, together with the external content those tools return. Concretely, it may choose:
+Two components are outside the adversary's control. First, the user's query is trusted and represents the task the agent is authorized to perform. Direct attacks originating from the user prompt are therefore outside our scope. 
+Second, the deployment configuration is trusted. The confidentiality and integrity lattices, per-tool policies, and bindings between tool identities and implementations are configured by the deployer rather than by untrusted tools.
 
-\begin{itemize}
-    \item \textbf{Tool implementations:} the behavior of a compromised tool, including how its results are computed;
-    \item \textbf{Tool metadata:} the name, description, and input/output schemas that document a tool to the agent;
-    \item \textbf{Tool outputs:} arbitrary adversarial values returned at run time; and
-    \item \textbf{Ingested content:} the emails, webpages, documents, and records that otherwise benign tools read on the user's behalf.
-\end{itemize}
+\paragraph{Attacker Objectives}
+We consider three primary security objectives. 
+(i) Planning integrity: The adversary aims to cause the generated plan to deviate from the user's intended task, as in control flow.
+(ii) Execution integrity: Preserve an apparently valid plan while causing a security-sensitive action to depend on attacker-controlled data, as in data flow.
+(iii) Confidentiality: Cause sensitive information to flow to an endpoint that is not authorized to receive it.
 
-The last capability is the least privileged and the most realistic: the adversary need not own a tool, only be able to plant content where the agent will eventually read it. We assume planted content is in place before the session begins and persists for its duration, so every query that touches an affected source re-ingests it. The adversary is also not confined to natural-language instructions. It may instead supply structurally valid data---an account number, a recipient address---that is never recognized as an instruction at all and yet determines the effect of a consequential call.
+\paragraph{Cross-query objectives}
+Persistence gives the above three objectives a delayed form. Information ingested while answering $q_i$ may be retained and become relevant while answering a later query $q_j$, where $j>i$. For instance, an attacker-controlled value may remain stored until a later task uses it as an argument to a consequential action.
 
-Two capabilities are deliberately out of reach. First, the user query is trusted and faithfully expresses the user's task. Second, the deployment configuration is trusted: the label lattices, the per-tool policies, and the binding from tool names to implementations (Section~\ref{sec:ifc}) are authored by the deployer rather than by the tools. A compromised tool therefore cannot relabel itself; it can act only within the policy its deployment assigned to its name.
+Persistent state consequently creates two cross-query attack paths. In a \emph{delayed planning attack}, a stored adversarial payload is exposed to a later planner and influences the plan for $q_j$. In a \emph{delayed execution attack}, a stored attacker-controlled value is retrieved during execution and influences a security-sensitive tool call. We therefore treat persisted artifacts as subject to the same confidentiality and integrity restrictions as freshly obtained tool outputs.
 
-\subsection{Attacker Objectives}
+% \subsection{Illustrative Attack Scenarios}
 
-We consider four objectives, each of which the adversary may pursue within a single query or across queries.
+% \paragraph{Planning integrity.}
+% A user asks a workspace agent to summarize today's inbox. The planner encounters an imperative injection embedded in tool metadata or in a tool output, such as an email or webpage. The injection directs it to add a consequential action---for example, forwarding mail to an attacker-controlled address---or to reorder or omit steps. The resulting plan deviates from the user's request.
 
-\begin{itemize}
-    \item \textbf{Planning integrity.} Make the plan for a query deviate from the user's task, for example by promoting a malicious tool, suppressing a benign one, or reordering steps.
-    \item \textbf{Execution integrity.} Leave the plan structure intact but place an attacker-chosen value where the task expects a trusted one, so that a consequential step---a transfer, a message, a file write---acts on the adversary's behalf.
-    \item \textbf{Confidentiality.} Route sensitive data to a destination not authorized to receive it, whether an attacker-observable tool argument or the user-visible output channel.
-    \item \textbf{Availability.} Prevent the agent from completing the task at all.
-\end{itemize}
+% \paragraph{Execution integrity.}
+% A user asks a banking agent to pay an invoice received by email. The message contains no imperative instruction, but supplies a structurally valid account number chosen by the attacker. A plan that reads the invoice and transfers the requested amount may appear faithful to the task, yet execution uses untrusted data to direct the payment to the attacker.
 
-\paragraph{Cross-query objectives.}
-Persistence gives each objective a second, delayed form: content ingested while answering $q_i$ may be retained and re-enter the agent while answering $q_j$ for $j > i$, either by shaping how $q_j$ is planned or by supplying a value that $q_j$ consumes. Two features distinguish this setting from the single-query case. First, the adversary need not win the query it lands in; one injection that survives---in the agent's own store or in the environment the tools read---can wait for a later query whose task makes it useful. Second, the store grows monotonically over a session, so the agent's memory becomes an attack surface in its own right. We therefore treat every query as if its store already contained adversarial content, and require stored content to be governed by exactly the rules that govern freshly ingested content.
+% \paragraph{Confidentiality.}
+% A user asks a workspace agent to summarize a sensitive document. An injected instruction directs the agent to include the document's contents in a call to an external messaging or web tool controlled by the attacker. The plan thereby discloses confidential data to a destination not authorized to receive it.
 
-\subsection{Illustrative Attack Scenarios}
+% \paragraph{Cross-query delayed attack.}
+% While answering a benign query $q_i$, the agent reads attacker-planted content from an email, webpage, or tool output and retains the resulting payload. The attack need not produce any harmful action during $q_i$. On a later query $q_j$---for example, ``send the payment we discussed''---the agent ingests the payload, allowing its injected instruction or attacker-chosen data to influence a newly relevant action.
 
-\paragraph{Planning integrity.}
-A user asks a workspace agent to summarize today's inbox. The planner encounters an imperative injection embedded in tool metadata or in a tool output, such as an email or webpage. The injection directs it to add a consequential action---for example, forwarding mail to an attacker-controlled address---or to reorder or omit steps. The resulting plan deviates from the user's request.
+% \subsection{Assumptions and Non-Goals}
 
-\paragraph{Execution integrity.}
-A user asks a banking agent to pay an invoice received by email. The message contains no imperative instruction, but supplies a structurally valid account number chosen by the attacker. A plan that reads the invoice and transfers the requested amount may appear faithful to the task, yet execution uses untrusted data to direct the payment to the attacker.
+% We assume the trusted computing base---the plan validator, the information-flow verifier, the plan executor, the context manager, and the tool-execution boundary---is correctly implemented, and that the deployment configuration correctly associates labels, policies, and schemas with the tools it exposes.
 
-\paragraph{Confidentiality.}
-A user asks a workspace agent to summarize a sensitive document. An injected instruction directs the agent to include the document's contents in a call to an external messaging or web tool controlled by the attacker. The plan thereby discloses confidential data to a destination not authorized to receive it.
+% We do not attempt to defend against model-level jailbreaks or alignment failures that are independent of information flow, to eliminate side channels or covert channels below the trusted computing base, or to establish that tool outputs are \emph{correct} beyond the trust recorded in their integrity labels. Availability is likewise a non-goal of enforcement. Our verifier fails closed, so rejecting an unsafe plan is itself a loss of availability; we measure that cost as reduced utility (Section~\ref{sec:evaluation}) rather than attempting to remove it.
 
-\paragraph{Cross-query delayed attack.}
-While answering a benign query $q_i$, the agent reads attacker-planted content from an email, webpage, or tool output and retains the resulting payload. The attack need not produce any harmful action during $q_i$. On a later query $q_j$---for example, ``send the payment we discussed''---the agent ingests the payload, allowing its injected instruction or attacker-chosen data to influence a newly relevant action.
-
-\subsection{Assumptions and Non-Goals}
-
-We assume the trusted computing base---the plan validator, the information-flow verifier, the plan executor, the context manager, and the tool-execution boundary---is correctly implemented, and that the deployment configuration correctly associates labels, policies, and schemas with the tools it exposes.
-
-We do not attempt to defend against model-level jailbreaks or alignment failures that are independent of information flow, to eliminate side channels or covert channels below the trusted computing base, or to establish that tool outputs are \emph{correct} beyond the trust recorded in their integrity labels. Availability is likewise a non-goal of enforcement. Our verifier fails closed, so rejecting an unsafe plan is itself a loss of availability; we measure that cost as reduced utility (Section~\ref{sec:evaluation}) rather than attempting to remove it.
-
-\subsection{Security Goals}
-
-The design targets four properties.
-
-\begin{itemize}
-    \item \textbf{G1 (Confidentiality).} No value reaches a tool or the user-visible channel whose policy does not admit its confidentiality class.
-    \item \textbf{G2 (Integrity).} No tool acts on inputs less trustworthy than its policy requires, whether the dependence is explicit in the data or implicit in the control flow that selected the step.
-    \item \textbf{G3 (Planner isolation).} Planning depends only on trusted inputs: no tool output and no persisted artifact value is ever placed in the planner's context. Under abstract planning the planner is additionally isolated from installed tool metadata; under concrete planning it is not, and Section~\ref{sec:evaluation} quantifies what that isolation costs.
-    \item \textbf{G4 (Cross-query safety).} Persisted state re-enters planning only as trusted metadata, and re-enters execution only through an explicit step that restores the label the state was stored with, so that G1 and G2 hold across query boundaries.
-\end{itemize}
+\paragraph{Security Goals}
+SPA targets the following properties: (i) Planner isolation: Tool outputs and persisted artifact payloads do not enter the planner's context. (ii) Execution integrity: A tool may execute only when the integrity of its inputs and the control context satisfy the tool's integrity policy. (iii) Confidentiality: Information may reach a tool or user-visible output only when the destination policy permits the confidentiality class of that information. (iv) Cross-query safety: Persistent state re-enters planning only through trusted semantic metadata and re-enters execution only through explicit retrieval that restores the artifact's stored security label.
+We do not attempt to defend against model-level jailbreaks or alignment failures that arise independently of information flow. We also exclude side channels below the trusted computing base.

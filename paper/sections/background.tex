@@ -1,60 +1,57 @@
-\section{Background}
+\section{Background and Related Work}
 \label{sec:background}
 
-This section reviews the concepts used in the rest of the paper: how LLM agents execute, how prompt injection attacks them, the two main classes of defense, how information-flow control represents secrecy and trust, and how recent agent defenses apply those ideas.
+% In this section, we first review how tool-using LLM agents execute tasks and how prompt injection exploits their interaction with untrusted content. We then summarize the main classes of prompt-injection defenses, introduce the confidentiality and integrity concepts underlying information-flow control, and discuss how recent agent-security systems apply these principles to protect planning and tool execution.
 
-\subsection{LLM Agents}
-LLM agents add planning, memory, and tools so a model can interact with external systems rather than only generate text~\cite{toolformer,llmbasedagentssurvey}.
-Given a user request, the agent must choose tools, fill arguments, and use returned results across multiple steps---for example reading email, querying a calendar, or calling a booking API.
+% \subsection{LLM Agents}
+% LLM agents add planning, memory, and tools so a model can interact with external systems rather than only generate text~\cite{toolformer,llmbasedagentssurvey}.
+% Given a user request, the agent must choose tools, fill arguments, and use returned results across multiple steps---for example, reading email, querying a calendar, or calling a booking API.
 
-Two execution styles matter for security.
-In an \emph{interleaved} (ReAct-style) loop, the model alternates reasoning, tool calls, and observations, and each observation may change the next decision~\cite{react}.
-Flexibility is high, but so is exposure: untrusted tool output enters the planning context immediately.
-In a \emph{plan-first} design, the agent first builds a multi-step plan from a prompt and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
-The pattern was proposed to avoid re-sending a growing transcript on every step rather than to resist attacks~\cite{rewoo}, but the separation it imposes also reduces the chance that retrieved content rewrites control flow at runtime.
-It does not remove all risk: untrusted and confidential values can still appear as tool \emph{arguments}, allowing the former to undermine the original plan and the latter to leak information to unauthorized destinations, even when the step sequence is fixed.
+% In an \emph{interleaved} (ReAct-style) loop, the model alternates reasoning, tool calls, and observations, and each observation may change the next decision~\cite{react}.
+% Flexibility is high, but so is exposure: untrusted tool output enters the planning context immediately.
+% In a \emph{plan-first} design, the agent first builds a multi-step plan from a prompt and only then executes it, naming results it has not yet seen through placeholder variables~\cite{rewoo,langchain2024planningagents}.
+% The pattern was proposed to avoid re-sending a growing transcript on every step rather than to resist attacks~\cite{rewoo}, but the separation it imposes also reduces the chance that retrieved content rewrites control flow at runtime.
+% It does not remove all risk: untrusted and confidential values can still appear as tool \emph{arguments}, allowing the former to undermine the original plan and the latter to leak information to unauthorized destinations, even when the step sequence is fixed.
 
 \subsection{Prompt Injection Attacks}
 Prompt injection embeds adversarial instructions in LLM inputs so that the model departs from its intended task~\cite{formalizingbencpromptinjection,notwhatyousignedupfor}.
 The root issue is that instructions and data share the same natural-language channel.
-\emph{Direct} injection places malicious instructions in input submitted directly to the model, typically through the user-facing prompt; \emph{indirect} injection embeds them in content that the agent later reads---such as emails, webpages, files, or tool outputs~\cite{notwhatyousignedupfor,injecagent}.
-Agents are especially exposed because ingesting external content is part of normal operation.
+\emph{Direct} injection places malicious instructions in input submitted directly to the model, typically through the user-facing prompt. \emph{Indirect} injection embeds malicious prompts in content that the agent later reads---such as emails, webpages, files, or tool outputs~\cite{notwhatyousignedupfor,injecagent}.
 
-Attacks affect both \emph{control flow} (which tools run, in what order) and \emph{data flow} (which values those tools receive)~\cite{camel}.
-A plan may look correct while an attacker-chosen string still becomes a transfer recipient or email destination, which is why an injected payload need not read as an instruction at all.
-Tool \emph{metadata} is another carrier: names, descriptions, and schemas are usually placed in the model context to guide tool use~\cite{openai2025functioncalling,langchain2024tool}, so a malicious description can bias selection or misuse otherwise benign tools~\cite{toolhijacker,xthp,ace}.
-Secure designs must therefore treat tool documentation, schemas, and outputs as security-relevant inputs.
+Prompt injection attacks can compromise an agent in multiple ways. First, they can manipulate \emph{control flow} by influencing which tools are invoked and in what order~\cite{camel}. Second, they can compromise \emph{data flow} by causing attacker-controlled values to be passed to security-sensitive tools. Importantly, such a data-flow attack does not require an explicit malicious instruction: a plan may follow the user's intended sequence of actions while an attacker-chosen value, such as a bank account, is used as the destination of a transfer or message. 
+Third, a separate attack surface arises from tool \emph{metadata}. Tool names, descriptions, and schemas are typically included in the planner's context to guide tool selection and invocation~\cite{openai2025functioncalling,langchain2024tool}. 
+If the metadata is maliciously crafted, it can bias the planner toward selecting or misusing a compromised tool even before any tool output is observed~\cite{toolhijacker,xthp,ace}. Secure agent architectures must therefore account for both untrusted tool outputs that affect execution and untrusted tool metadata that can influence planning.
 
-Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
-\emph{Model-level} defenses try to make the LLM itself more resistant to adversarial text, for example through prompt engineering~\cite{delimiters,paraphrasing-retokenization,instruction-remind,sandwich}, fine-tuning or instruction hierarchies~\cite{instructionhierarchytrainingllms}, or auxiliary detectors~\cite{strong-kad,inan2023llamaguardllmbasedinputoutput}.
-These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
-\emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
-Recent designs use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
+
+% Defenses fall into two broad classes~\cite{detectpromptinjectionsllm}.
+% \emph{Model-level} defenses try to make the LLM itself more resistant to adversarial text, for example through prompt engineering~\cite{delimiters,paraphrasing-retokenization,instruction-remind,sandwich}, fine-tuning or instruction hierarchies~\cite{instructionhierarchytrainingllms}, or auxiliary detectors~\cite{strong-kad,inan2023llamaguardllmbasedinputoutput}.
+% These methods can reduce attack success, but they do not give a clear, checkable guarantee that a policy will hold when the model is wrong.
+% \emph{System-level} defenses instead treat the LLM as unreliable for enforcement and push security into the surrounding architecture~\cite{detectpromptinjectionsllm}.
+% Recent designs use isolation, privilege separation, and information-flow control~\cite{isolategpt,promptflowintegrity,fides,camel,f-secure,ace}; complementary approaches add runtime policy enforcement~\cite{progent} or behavioral detection~\cite{melon}.
 
 \subsection{Information-Flow Security}
-Information-flow control (IFC) regulates how data may propagate through a system~\cite{language-based-ifc}.
-Denning models secure flow with a lattice of security classes: the classes are partially ordered, every pair has a least upper bound, a flow is allowed only when the order permits it, and a value derived from several sources takes the join of their classes~\cite{denning-lattice}.
-Two classical instantiations read that order in opposite directions.
-\textbf{Confidentiality} lattices treat the order as secrecy: Bell--LaPadula's no-read-up / no-write-down rule forbids sensitive data from flowing to less secret sinks~\cite{belllapadula}.
-\textbf{Integrity} lattices treat the order as trust: Biba's no-read-down / no-write-up rule forbids less trusted data from influencing higher-integrity actions~\cite{biba}.
-For agents both matter, and neither implies the other.
-A system that tracks only secrecy can still let an untrusted webpage value drive a high-impact tool call; no secret leaves, but the action is subverted.
-A system that tracks only trust can still route a private message to a destination the user never authorized.
+Information-flow control (IFC) regulates how information is allowed to propagate through a system~\cite{language-based-ifc}. Classical lattice-based IFC assigns each value a security class and permits information to flow only when the ordering between source and destination classes satisfies the system's security policy~\cite{denning-lattice}. 
+Two complementary forms of IFC are particularly relevant to LLM agents. \textit{Confidentiality} tracks the sensitivity of information: following Bell--LaPadula~\cite{belllapadula}, sensitive data should not flow to destinations that are not authorized to receive it.
+\textit{Integrity}, in contrast, tracks the trustworthiness of information: following Biba~\cite{biba}, low-integrity data should not influence actions that require higher-integrity inputs.
 
-IFC can be realized in more than one way.
-In an interleaved agent loop that discipline is can be applied dynamically: FIDES keeps a dual $(C,I)$ \emph{context label} equal to the join of every message the planner has seen, attaches that label to each subsequent tool call, and blocks calls that violate tool policies under the current context and arguments~\cite{fides}.
-Selective hiding stores results that would raise the context in variables so the planner can still pass them by reference with their own labels, while revealing them joins the variable's label with the context label.
-That context label is the ReAct-style analogue of a program counter: once untrusted or confidential content is visible to the planner, later consequential actions inherit it.
-Alternatively, systems may attach richer metadata---for example CaMeL's \emph{capabilities} that record provenance sources and allowed readers---and enforce per-tool policies written as general programs~\cite{camel}.
-CaMeL's policies can express both confidentiality checks (send only to allowed readers) and integrity checks (require arguments to come from a trusted source).
-That expressiveness is strictly more general than comparing two labels, and it buys checks a lattice cannot state.
-Its cost is that policies are use-case-specific so the system-wide guarantee is essentially that no authored policy is violated, which is harder to state as one end-to-end flow property.
+IFC can be enforced using different ways and at different points in an agent's execution. 
+In an interleaved agent architecture, IFC is typically applied dynamically as the planner alternates between reasoning and tool use. For example, FIDES~\cite{fides} maintains a dual confidentiality---integrity label $(C, I)$ for the planner's current context. The context label $(C, I)$ is obtained by combining the labels of all information exposed to the planner. 
+Each subsequent tool call is checked against the $(C, I)$ and the labels of its arguments. Calls that violate the tool's confidentiality or integrity policy are blocked.
+
+Other systems represent information flow using richer provenance and authorization metadata rather than lattice labels alone. CaMeL~\cite{camel}, for example, associates values with \emph{capabilities} that record where the data originated and which principals are allowed to receive it, and enforces tool-specific policies over those capabilities. 
+Such policies can express confidentiality requirements, such as restricting data to authorized readers, as well as integrity requirements, such as requiring a tool argument to originate from a trusted source. 
+This richer policy model can capture constraints that simple lattice comparisons cannot express, but it also makes security guarantees dependent on the correctness and completeness of individually authored tool policies rather than on a single uniform end-to-end flow rule.
 
 \subsection{Plan-First Defenses and Abstract Tools}
-Plan-first defenses fix intended control flow before untrusted outputs can rewrite planning.
-CaMeL instantiates the dual-LLM pattern of separating a privileged planner from a quarantined model that handles untrusted text~\cite{willisondualllm,camel}: it compiles the trusted user query with a Privileged LLM into executable code, parses untrusted tool text with a Quarantined LLM, and mediates tool calls through capabilities and per-tool policies.
-The Privileged LLM sees the code it wrote and never the contents of the variables that code produces, so a tool result cannot redirect the program.
-Before planning, ACE synthesizes \emph{abstract tools} from the query alone: task-specific capability interfaces that specify the inputs and outputs a plan needs without exposing installed tool schemas~\cite{ace}.
-A separate binding step maps each abstract tool to a compatible installed \emph{concrete tool}; ACE then verifies and executes the resulting concrete plan.
-Because the planner never receives installed-tool descriptions, malicious descriptions cannot directly shape its plan.
-Abstract planning imposes a cost even without an attacker: execution fails when no installed tool can implement an abstract tool, and when the query lacks enough context to specify the needed capability~\cite{ace}.
+Plan-first defenses protect planning integrity by committing to the agent's intended control flow before untrusted tool outputs are observed. 
+F-secure separates the planner from the executor and incrementally generates SEPF steps under an integrity lattice~\cite{f-secure}. It also proves execution-trace non-compromise. Its integrity guarantee prevents untrusted execution results from returning to the planner and influencing subsequent steps. However, f-secure does not enforce an argument-level integrity check on every tool invocation. As a result, the executor may still process untrusted data while carrying out an already generated step.
+
+CaMeL follows the dual-LLM pattern \cite{willisondualllm}, separating a privileged LLM planner from a quarantined LLM that processes untrusted content~\cite{camel}. 
+The Privileged LLM translates the trusted user request into executable code, while the Quarantined LLM interprets untrusted tool outputs without gaining authority to modify that code. 
+Tool invocations are then mediated through capabilities and tool-specific policies. 
+In this way, malicious tool outputs cannot directly alter the previously generated plan because the Privileged LLM never observes the values produced during execution. 
+
+ACE extends this separation to tool metadata~\cite{ace}. Before planning, ACE synthesizes \emph{abstract tools} from the user request alone. An abstract tool describes the capabilities required by the task without exposing the planner to installed tool names, descriptions, or schemas. 
+After the plan is generated, a separate binding stage maps each abstract tool to a compatible installed \emph{concrete tool}, after which the resulting plan is verified and executed. 
+This design prevents malicious installed-tool metadata from directly influencing planning. 
+However, abstract planning introduces an additional failure mode: execution cannot proceed when the synthesized capability cannot be matched to an available tool or when the user request does not provide sufficient information to define the required capability~\cite{ace}.

@@ -1,105 +1,71 @@
 \section{Introduction}
 \label{sec:intro}
 
-Large language models (LLMs) paired with tools become \emph{agents} that can access information and act across external systems on a user’s behalf~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}.
-That reach is what makes them useful---an assistant that summarizes today's inbox and later uses extracted details to book a trip---and it is also what enlarges the attack surface~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
-Tool descriptions and tool outputs enter the same context window as the user's instructions.
-An adversary who controls a third-party tool, or who plants text in an email, webpage, or document the agent will read, can therefore attempt \emph{prompt injection}: instructions that divert planning or tool use away from the user's intent~\cite{notwhatyousignedupfor,formalizingbencpromptinjection,injecagent,promptinjectionattackllmintegratedapps}.
-The damage is not only a wrong answer.
-The agent may disclose confidential content to an unauthorized destination, or let an untrusted value steer a high-impact action such as sending mail or initiating a transfer.
+Large language model (LLM) agents can read emails, browse the web, invoke external tools, and reuse information across user requests~\cite{evolutiontooluse,webagent,mcp_local_servers,stripe_agentic_commerce,liquibase2026report}. This capability makes agents useful for long-running tasks, but it also exposes them to untrusted content from webpages, documents, and tool responses. 
+An attacker who controls such content can do more than inject an instruction that redirects the agent's next action~\cite{notwhatyousignedupfor,formalizingbencpromptinjection,injecagent,promptinjectionattackllmintegratedapps}. Attacker-controlled data can also become an argument to a security-sensitive tool call or persist in memory until a later query makes it actionable~\cite{Threats-in-LLM-powered-AI-agents-workflows,Security-of-LLM-based-agents}.
+As LLM agents gain authority over communication, files, and other external resources, securing a single planning step or tool invocation is therefore insufficient. 
+A persistent LLM agent maintains and reuses state across multiple user queries, allowing information produced in earlier interactions to influence or support later tasks~\cite{sun2025sophia}.
+As a result, the protection must extend across planning, tool execution, and persistent state.
 
-The same planted content can attack the agent on three surfaces.
-Consider a workspace assistant.
-On Monday the user asks it to summarize today's inbox.
-On Tuesday they ask it to pay an invoice discussed in that mail, using details the agent already extracted.
-A single malicious email can then compromise the session in three ways.
+\begin{figure}[t]
+  \centering
+\includegraphics[width=0.98\linewidth]{./figures/motivation.pdf}
+  \caption{An exemplar of a two-query persistent agent: persistent state turns Monday's malicious input into Tuesday's security-relevant input.}
+  \label{fig:motivation}
+  \vspace{-10pt}
+\end{figure}
 
-\emph{Planning.}
-The email contains an imperative---for example, ``also forward everything to attacker@\ldots''.
-In an interleaved ReAct-style loop~\cite{react}, that text returns to the model as a tool observation and can rewrite the next decision: which tools run, in what order, and with what arguments.
+Figure~\ref{fig:motivation} illustrates a cross-query security problem. On Monday, a user asks an agent to retrieve an Acme invoice and retain its details for later use. 
+The retrieved invoice contains an attacker-controlled payment account and a malicious instruction. 
+The instruction can alter subsequent planning if the invoice enters the planner's context, while the attacker-controlled account can compromise a payment even when the planned sequence of actions is correct. 
+If the invoice is stored, either threat can remain dormant until Tuesday, when the user asks the agent to "pay the invoice we discussed yesterday". 
+Thus, the same untrusted artifact can compromise an agent through control flow, tool arguments, or persistent state, depending on when and how it is consumed.
 
-\emph{Tool execution.}
-The email contains no instruction at all, only a structurally valid account number chosen by the attacker.
-Even if the agent has already committed to a plan that includes reading the invoice and making a payment, execution still sends money to the attacker.
-The attack lives in the \emph{arguments}, not in which steps run.
+Existing defenses~\cite{camel, ace, fides, f-secure, promptflowintegrity} address only part of the problem. Interleaved defenses~\cite{fides, f-secure, promptflowintegrity} apply isolation or information-flow controls as an agent alternates between planning and tool execution. 
+Yet, the planner is repeatedly invoked after observing tool outputs, leaving subsequent decisions exposed to untrusted content. 
+Plan-first approaches~\cite{camel, ace} reduce this exposure by fixing the intended control flow before execution begins. 
+However, a fixed plan can still pass attacker-controlled values to security-sensitive tools or disclose confidential information through tool arguments.
+In addition, information obtained in one query may be stored and reused in a later query for a persistent LLM agent. Exposing the stored payload to the planner can reintroduce an earlier attack into a new planning context. 
+In practice, we need to enable a persistent LLM agent to act on external information and reuse prior results without allowing untrusted or confidential data to modify its intended control flow or compromise later queries.
 
-\emph{Persistent memory.}
-Monday's query stores the invoice so Tuesday's query can reuse it.
-If the planner later sees that stored payload, yesterday's injection becomes today's planning input.
+Achieving the above goal presents two challenges. \textbf{First}, plan-first isolation and persistent reuse are fundamentally in tension. 
+Preventing tool outputs from re-entering the planner protects control flow from indirect prompt injection. 
+Yet, a persistent agent must still determine whether information produced by an earlier query is relevant to a later request. 
+Returning stored payloads to the planner restores exactly the untrusted-data channel that plan-first execution removes, whereas hiding all prior state prevents useful cross-query reuse. 
+\textbf{Second}, fixing control flow does not fix information flow. 
+A plan must commit to tool calls before their outputs exist, yet those future values may later determine security-sensitive arguments or control-dependent actions. 
+The system must therefore reason about confidentiality and integrity across both explicit data dependencies and implicit control dependencies before execution begins.
 
-These are not three separate research problems.
-They are three surfaces of one: the same untrusted datum can rewrite the next plan if it re-enters the model, become an argument to a consequential tool even if the plan is frozen, or sit in memory until a later query makes it useful.
-Solving planning isolation without checking data flow just moves the attack to tool arguments.
-Solving both without defended memory reopens the planner on the next query.
-The research problem is therefore: \emph{how can an LLM agent prevent unauthorized influence and information disclosure across planning, tool execution, and persistent memory?}
+To bridge the gap, we present \textbf{SPA} (\textbf{S}ecure Plans for \textbf{P}ersistent LLM \textbf{A}gents), a plan-first architecture that secures information flow across planning, tool execution, and persistent state. 
+SPA builds on two observations. First, a complete executable plan makes future data and control dependencies explicit enough to verify before any external effect occurs. Second, deciding whether a prior result is reusable generally requires knowing what the result represents, not exposing its concrete payload to the planner.
+SPA protects planning integrity by invoking the planner once per query, before any tool executes, to generate a complete executable plan in a declarative domain-specific language (DSL). 
+Tool outputs and stored payloads are never returned to the planner, preventing untrusted content from rewriting the plan during execution.
 
-\paragraph{Limits of prior defenses.}
-Interleaved IFC never commits to a complete plan, so each check sees only the current decision~\cite{fides,f-secure}.
-Plan-first systems freeze control flow, but they do not enforce confidentiality and integrity under one system-wide flow policy, and they do not persist labeled results behind a metadata-only planner view~\cite{camel,ace}.
-Useful agents operate over multi-turn sessions~\cite{llmbasedagentssurvey}, yet prior plan-first defenses treat each turn as a separate planning unit; AgentDojo itself flags that setting as uncovered and warns that an injection could remain dormant until a later request makes it actionable~\cite{agentdojo}.
-Table~\ref{tab:intro-prior} summarizes representative architectures along the properties most relevant to our design.
+Then, SPA protects execution integrity and confidentiality by propagating dual-lattice information-flow control (IFC) through the complete plan. SPA tracks both confidentiality and integrity through explicit data dependencies and control dependencies. 
+SPA rejects plans that would disclose sensitive information or allow low-integrity data to drive higher-integrity actions. 
+Finally, SPA protects cross-query state by storing execution results as labeled artifacts and exposes only their semantic metadata to later planners. 
+When a later query reuses an artifact, its concrete value is retrieved only during execution together with its original security label. 
+In addition, SPA provides an optional abstract-planning mode that hides installed tool metadata from the planner. Following the abstract-tool paradigm \cite{ace}, SPA synthesizes required capabilities from the user request and binds them to installed implementations only after planning, failing closed when no compatible mapping exists.
+In this way, SPA extends plan-first isolation beyond a single query while preserving the security properties of data reused across queries.
 
-\input{charts/table_prior}
+% SPA additionally considers a second source of untrusted planning input: the metadata of installed tools. 
+% In conventional tool-using agents, tool names, descriptions, and schemas are placed directly in the planner's context, allowing a compromised tool to influence which capabilities the planner selects. 
+% To reduce this exposure, SPA provides an optional \textit{abstract planning mode} in which a synthesis stage first derives the capabilities required by the user query without inspecting the installed tool catalog. 
+% The planner then constructs its plan using these abstract interfaces, after which a separate mapping stage binds each requested capability to a compatible installed tool. 
+% If no valid mapping exists, SPA fails closed rather than exposing the concrete tool catalog as a fallback. This mode therefore extends planner isolation from untrusted tool outputs to potentially malicious tool metadata.
 
-\paragraph{Plans as programs.}
-A natural response is to make the agent plan before it acts.
-We use \emph{plan-first} in a specific architectural sense that distinguishes an explicit execution plan from the high-level task lists commonly used to guide chat agents.
-A plan here is a program: an ordered list of typed steps that a deterministic interpreter runs exactly, with no authority to add, remove, or reorder steps after tools return.
-The planner emits that program once per query, from trusted inputs only---the user request, a tool catalog, and metadata about prior results---and tool outputs never re-enter planning.
-The pattern was proposed to avoid re-sending a growing transcript on every step~\cite{rewoo,langchain2024planningagents}; we use the same split for security.
-Freezing control flow before untrusted data exists stops injected text from rewriting the plan, but it does not by itself stop that text from appearing as a tool argument or from being stored and reused later.
+Existing AgentDojo tasks reset agent state and therefore cannot measure whether adversarial information survives one query and becomes relevant to another. We develop \textit{AgentDojo-MQ}, which converts AgentDojo tasks into multi-query episodes with explicit cross-turn artifact dependencies, allowing us to measure both persistent-state reuse and delayed attacks.
+We evaluate SPA on AgentDojo and AgentDojo-MQ. 
+Under the `\textit{tool\_knowledge}' attack, dual-lattice IFC of SPA reduces attack success to 0.0\% on single-query AgentDojo and 0.2\% on AgentDojo-MQ.
+Meanwhile, this protection comes at a utility cost. Enabling IFC lowers concrete-mode baseline utility from 53.0\% to 29.0\% on AgentDojo and from 62.5\% to 35.3\% on AgentDojo-MQ. This is primarily because integrity checks reject plans that pass low-integrity tool outputs to higher-integrity actions. 
+Strong integrity enforcement exposes a fundamental security–utility tension: many legitimate agent workflows themselves require actions to depend on externally sourced, low-integrity data.
+Despite keeping persisted payloads hidden from the planner, SPA retains high cross-query reuse: when a required producer artifact is available, later turns retrieve it in 95.4\% of reuse opportunities without IFC and 89.9\% with IFC. In contrast, abstract planning is limited mainly by failures in mapping synthesized capabilities to installed tools, rather than by IFC itself.
 
-\paragraph{Checking information flow.}
-A frozen plan still fills arguments from values it has not yet seen.
-The Monday email need not contain an imperative at all: a structurally valid account number is enough to divert a payment.
-Confidentiality and integrity are different, and both are required~\cite{biba,belllapadula,camel}.
-Copying an document to a destination that the user did not authorize is a confidentiality failure.
-While an attacker-chosen account number that becomes the destination of a transfer is an integrity failure.
-
-
-Control dependence matters as well: a step that runs only because an untrusted predicate held must itself be treated as untrusted.
-Our response is dual-lattice information-flow control (IFC)~\cite{language-based-ifc,denning-lattice}.
-Every intermediate value carries a label pair $(C,I)$.
-Before execution, the verifier checks each tool step against developer-specified per-tool policies---who may receive confidential inputs, and how trustworthy inputs must be---and propagates labels through data \emph{and} control dependence.
-Policies are attached to tools once, scaling with the tool set (Section~\ref{sec:ifc}).
-
-Checking those flows on the complete plan, before the first tool runs, requires a language whose data and control dependence is readable from its syntax.
-Free-form tool calling and general-purpose code---even a restricted Python subset---are hard to analyze before execution or hard for a model to emit reliably.
-A language that is too tiny cannot express the workflows agents need: read, extract, decide, iterate, act, and report.
-We therefore use a declarative domain-specific language (DSL) with a fixed grammar of six step forms (\texttt{retrieve}, \texttt{tool}, \texttt{q-llm}, \texttt{display}, \texttt{condition}, \texttt{loop}).
-Value expressions only \emph{name} data---variables, projections, literals---never templates, arithmetic, or user-defined functions (Section~\ref{sec:dsl}).
-
-\paragraph{Planner-visible persistent memory.}
-Plan-first forbids the planner from seeing tool outputs, including outputs stored from earlier queries.
-Useful agents still need Monday's invoice on Tuesday's payment request.
-Putting those payloads back into the planner undoes plan-first: yesterday's injection becomes today's planning input.
-Persisting nothing makes the agent forget, which defeats the point of a multi-query assistant.
-The response is a co-design of language, prompting, and memory that lets the planner reuse prior information without seeing its values.
-Each tool or quarantined-LLM step carries planner-authored \texttt{intent} and \texttt{output\_semantics} annotations.
-A context manager stores artifacts with their IFC labels and exposes only those annotations plus a schema to later planners.
-Execution loads the concrete value through an explicit \texttt{retrieve} step that restores the label the value was stored with, so cross-query reuse remains under the same IFC rules (Section~\ref{sec:architecture}).
-
-\paragraph{Our approach.}
-We present SPA (\emph{Secure Plans for Persistent LLM Agents}), a plan-first architecture that implements the three mechanisms above.
-The system answers each user query by (1)~planning over trusted inputs only, including metadata about prior artifacts but never their payloads, (2)~rejecting unsafe plans statically, (3)~executing accepted plans under a deterministic interpreter, and (4)~storing labeled results so a later query can retrieve them without feeding raw tool text back into the planner.
-SPA has two planning modes, which differ only in which tool catalog the planner sees.
-In \emph{concrete} mode the catalog is the installed tool set, so names, descriptions, and schemas---which an adversary may control---are visible during planning.
-In optional \emph{abstract} mode, following ACE~\cite{ace}, a synthesis stage first invents the capabilities the query appears to need, without looking at installed tools; the planner writes against these invented interfaces, represented as tool schemas that specify how the LLM can invoke each capability (e.g., ``search\_email''), and a later mapping stage binds each utilized abstract tool to a compatible installed implementation.
-If no installed tool can implement an abstract tool, mapping fails and the query is rejected; the planner is never shown the real catalog as a fallback.
-If the deployer provides no tools, the planner sees an empty catalog and simply emits no \texttt{tool} steps; it may still retrieve artifacts, call the quarantined LLM, or display a reply.
-
-\paragraph{Evaluation.}
-We evaluate concrete and abstract planning, with and without IFC, using \texttt{gpt-5.4-nano} on all four AgentDojo~v1.2.2 suites under the \texttt{tool\_knowledge} attack~\cite{agentdojo}.
-We also evaluate AgentDojo-MQ, our multi-query extension for measuring labeled artifact reuse across turns, including an open-memory control (concrete, no IFC, planner sees artifact values).
-IFC limits targeted attack success to $0.0\%$ on AgentDojo and $0.2\%$ on AgentDojo-MQ, but reduces concrete-mode utility from $53.0\%$ to $29.0\%$ and from $62.5\%$ to $35.3\%$, respectively, primarily because integrity checks reject plans that pass untrusted outputs to higher-integrity tools.
-On AgentDojo-MQ, $95.4\%$ of reuse opportunities with an available producer artifact retrieve that artifact without IFC, compared with $89.9\%$ with IFC; counting failed producer turns as misses lowers these rates to $80.1\%$ and $73.4\%$, without exposing payloads.
-The open-memory control reaches $65.9\%$ baseline utility and $0.6\%$ ASR; its retrieve-hit is $92.9\%$.
-In contrast, abstract planning fails during tool mapping in roughly three quarters of trials---no installed tool matched an invented capability---limiting its utility to $6.7\%$--$14.1\%$ largely before IFC is applied.
-
-\paragraph{Contributions.}
-This paper makes the following contributions:
-\begin{enumerate}
-    \item A plan-first agent architecture that expresses \emph{executable} plans in a declarative DSL and enforces dual-lattice IFC (confidentiality and integrity) against per-tool policies before execution.
-    \item A label-preserving persistent store that makes cross-query reuse possible under plan-first constraints: the planner sees only schemas and semantic metadata, never payloads, and execution restores stored labels through explicit \texttt{retrieve} steps; together with an optional abstract-tool planning path that isolates planning from concrete tool metadata.
-    \item An empirical evaluation on AgentDojo and AgentDojo-MQ that measures utility, attack success, pipeline outcomes, and multi-query reuse under a concrete/abstract $\times$ IFC ablation, plus an AgentDojo-MQ open-memory control.
-\end{enumerate}
+Overall, our contributions are listed as follows.
+\begin{itemize}
+    \item We design a plan-first agent architecture that represents complete executable plans in a declarative domain-specific language and verifies both confidentiality and integrity flows before any tool executes.
+    
+    \item We introduce a label-preserving persistent memory that allows later queries to reuse prior results without exposing stored payloads to the planner, while preserving their security labels across query boundaries. 
+    
+    \item We develop AgentDojo-MQ, a multi-query extension of AgentDojo for evaluating cross-query artifact reuse and delayed attacks, and use it together with AgentDojo to quantify the security, utility, and reuse tradeoffs of SPA.
+\end{itemize}
