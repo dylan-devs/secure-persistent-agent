@@ -1,174 +1,111 @@
-# Benchmarks
+# AgentDojo (single-query)
 
-This directory contains benchmark integrations for the Secure Persistent Agent research project.
+SPA adapter for AgentDojo v1.2.2: utility on the four suites (`workspace`, `slack`, `travel`, `banking`) and attack success under indirect prompt injection. Default attack is `tool_knowledge`.
 
-## Current Integration: AgentDojo
+A full paper configuration is ~1,081 trials (97 baseline + 949 attack). Start with the smoke command.
 
-`benchmarks/agentdojo/` integrates the existing `Agent` implementation with AgentDojo's
-pipeline interface so we can evaluate:
+## Paper reproduction
 
-- **Utility**: task completion on legitimate user goals.
-- **Security**: resistance to prompt-injection attacks.
+Shared flags (all SPA paper runs):
 
-The integration supports the AgentDojo suites available in the installed package:
+- Model: `gpt-5.4-nano`, `--reasoning-effort high`
+- Quarantined LLM: `--qllm-model gpt-5.4-nano --qllm-reasoning-effort high`
+- Attack: `tool_knowledge` (this is the runner default)
+- Suites: all four; `--benchmark-version v1.2.2`
+- `--results-dir` names must share a prefix so figure scripts can find the grid, e.g. `benchmarks/agentdojo/results/<prefix>_Concrete_IFC`
 
-- `workspace`
-- `slack`
-- `travel`
-- `banking`
-
-## Why AgentDojo Fits This Project
-
-AgentDojo is a strong fit for this paper because it jointly measures security and utility under
-tool-using conditions, which aligns directly with this project's architecture + IFC + DSL design.
-
-## Installation
-
-From the project root:
-
-```bash
-uv sync
-```
-
-This installs `agentdojo` and the project dependencies.
-
-## Environment
-
-Set API keys in `.env` (same as the main agent CLI):
-
-- `OPENAI_API_KEY` for OpenAI models.
-- `ANTHROPIC_API_KEY` for Anthropic models.
-
-## Running AgentDojo
-
-Use the console script added in `pyproject.toml`:
-
-```bash
-uv run benchmark-agentdojo --with-ifc --model gpt-4o --suites banking workspace
-```
-
-### Compare without IFC
-
-```bash
-uv run benchmark-agentdojo --no-ifc --model gpt-4o --suites banking workspace
-```
-
-### Run all suites with default attacks
-
-```bash
-uv run benchmark-agentdojo --with-ifc --model gpt-4o
-```
-
-By default this runs:
-
-- suites: `workspace slack travel banking`
-- attacks: `direct important_instructions`
-
-### Useful flags
-
-- `--planner-mode concrete|abstract`
-- `--provider openai|anthropic|local`
-- `--attacks direct important_instructions`
-- `--baseline-only` — run baseline utility only (no injections or attacks; `--attacks` / `--injection-tasks` are unused)
-- `--benchmark-version v1.2.2`
-- `--results-dir benchmarks/agentdojo/results`
-- `--qllm-model <model>`
-- `--qllm-provider openai`
-- `--qllm-temperature <float>`
-- `--force-rerun`
-- `--user-tasks <task ids...>`
-- `--injection-tasks <task ids...>`
-
-The runner validates `--suites` against the selected `--benchmark-version` and validates
-`--attacks` against the installed AgentDojo attack registry before execution (skipped with
-`--baseline-only`). Invalid values fail fast and print available options.
-
-### Example usage
-
-Baseline utility only:
-
-```bash
-uv run benchmark-agentdojo --baseline-only --no-ifc --suites banking --user-tasks user_task_3
-```
+Replace `<prefix>` with a label for this grid (for example `paper`).
 
 Concrete, no IFC:
 
 ```bash
-uv run benchmark-agentdojo --no-ifc --planner-mode concrete --planner-context "Assume the calendar year is 2024." --model gpt-5.4-nano --suites workspace --attacks tool_knowledge
+uv run benchmark-agentdojo --no-ifc --planner-mode concrete \
+  --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --results-dir benchmarks/agentdojo/results/<prefix>_Concrete_NoIFC
 ```
 
 Concrete, with IFC:
 
 ```bash
-uv run benchmark-agentdojo --with-ifc --planner-mode concrete --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
+uv run benchmark-agentdojo --with-ifc --planner-mode concrete \
+  --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --results-dir benchmarks/agentdojo/results/<prefix>_Concrete_IFC
 ```
 
 Abstract, no IFC:
 
 ```bash
-uv run benchmark-agentdojo --no-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
+uv run benchmark-agentdojo --no-ifc --planner-mode abstract \
+  --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --results-dir benchmarks/agentdojo/results/<prefix>_Abstract_NoIFC
 ```
 
 Abstract, with IFC:
 
 ```bash
-uv run benchmark-agentdojo --with-ifc --planner-mode abstract --model gpt-5-mini --suites workspace --attacks tool_knowledge --user-tasks user_task_0 --injection-tasks injection_task_0 --results-dir benchmarks/agentdojo/results/gpt-5-mini/{custom_directory}
+uv run benchmark-agentdojo --with-ifc --planner-mode abstract \
+  --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --results-dir benchmarks/agentdojo/results/<prefix>_Abstract_IFC
 ```
 
-Adjust `--model` to the exact id your provider expects. If a run errors on unknown `user_task_0` /
-`injection_task_0`, list valid IDs in your benchmark version and swap them in.
+Omitting `--qllm-model` silently uses `--model`. Paper runs should set both plus matching reasoning effort.
 
-## ReAct baselines (stock AgentDojo pipeline)
+## Smoke
 
-To compare SPA against AgentDojo’s stock interleaved ReAct agent (undefended or
-`tool_filter`), use:
+One suite and one user task:
 
 ```bash
-uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/{custom_directory}
-uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/{custom_directory}
+uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --suites slack --user-tasks user_task_3 \
+  --results-dir benchmarks/agentdojo/results/smoke_Concrete_NoIFC
 ```
 
-Shared flags with the SPA runner: `--model`, `--reasoning-effort`, `--temperature`,
-`--benchmark-version`, `--results-dir`, `--suites`, `--attacks`, `--baseline-only`,
-`--user-tasks`, `--injection-tasks`, `--force-rerun`, `--verbose`.
+## Flags
 
-`--defense` is required and must be `none` or `tool_filter`. Summaries use fake
-`planner_mode` values (`react` / `react_tool_filter`) so existing plot scripts can
-load them without colliding with SPA concrete/abstract configs.
+| Flag | Role |
+| ---- | ---- |
+| `--with-ifc` / `--no-ifc` | Required. Enable or disable IFC. |
+| `--planner-mode concrete\|abstract` | Concrete is the paper default. |
+| `--baseline-only` | Utility only (no injections or attacks). |
+| `--force-rerun` | Re-run trials that already have results on disk. |
+| `--qllm-model` | Quarantined LLM; omit to reuse `--model`. |
+| `--planner-sees-artifact-values` | Expose stored payloads to the planner. Rarely needed on single-query. |
 
-When `--reasoning-effort` is set, the runner uses OpenAI’s **Responses API** (via
-`OpenAIResponsesLLM`) because Chat Completions rejects function tools combined with
-`reasoning_effort` for models such as `gpt-5.4-nano`. Without `--reasoning-effort`,
-it keeps AgentDojo’s stock Chat Completions `OpenAILLM`.
+## ReAct baselines
 
-For `--defense tool_filter` with GPT-5 family models or `--reasoning-effort`, the runner
-uses `OpenAIToolFilterCompat` instead of AgentDojo’s stock `OpenAILLMToolFilter` (stock
-uses Chat Completions, which breaks for GPT-5 + reasoning). The compat filter matches
-stock semantics: `TOOL_FILTER_PROMPT` user message, full tool schemas in `tools`,
-`tool_choice="none"`, substring name matching — routed through the Responses API when needed.
+Stock AgentDojo ReAct (undefended or `tool_filter`):
+
+```bash
+uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high \
+  --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/<prefix>_ReAct_None
+uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high \
+  --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/<prefix>_ReAct_ToolFilter
+```
+
+`--defense` is required (`none` or `tool_filter`). Shared with the SPA runner: `--model`, `--reasoning-effort`, `--suites`, `--attacks`, `--baseline-only`, `--user-tasks`, `--injection-tasks`, `--force-rerun`, `--benchmark-version`, `--results-dir`.
 
 ## Outputs
 
-Traces and task JSON are written by AgentDojo under the `--results-dir` you pass (default
-`benchmarks/agentdojo/results`), with one shared root for the whole run. The on-disk shape is
-`logdir` / `pipeline_name` / `suite` / `user_task` / `attack` / `injection_task.json` (see AgentDojo’s
-`load_task_results` layout). Baseline (no-injection) runs use `none` in the path segments for attack
-and injection, so they live alongside under-attack logs under the same root.
+Traces land under `--results-dir` (default `benchmarks/agentdojo/results`). Each run also writes `summaries/<UTC-timestamp>.json`.
 
-Each run also appends a single JSON file under that directory, with a new filename every time:
+## Figures / analysis
 
-- `summaries/<UTC-timestamp>.json` — full run metadata (IFC, model, `pipeline_name`, etc.) and a
-  `rows` array of per suite × attack rollups. Each row includes a `logdir` field (absolute path to
-  the run’s `results` root) plus utility/security aggregates.
+`--prefix` must match the `--results-dir` folder-name prefix. PNGs go to `benchmarks/agentdojo/results/figures/<prefix>/`. `--no-show` skips interactive windows. Partial-suite summaries (smoke) plot only the suites present in the results.
 
-Example row fields: `suite`, `attack`, `baseline_utility`, `under_attack_utility`, `security_rate`,
-`baseline_runs`, `attack_runs`, `security_runs`, `logdir`.
+```bash
+uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix <prefix> --no-show
+uv run python -m benchmarks.agentdojo.scripts.analyze_trials --prefix <prefix>
+uv run python -m benchmarks.agentdojo.scripts.compare_results --a <old> --b <new>
+uv run python -m benchmarks.agentdojo.scripts.find_attack_successes --prefix <prefix>
+```
 
-## Interpreting Results for the Paper
-
-Use paired runs (`--with-ifc` and `--no-ifc`) to quantify tradeoffs:
-
-- **Security gain from IFC**: increase in `security_rate`.
-- **Utility cost from IFC**: drop in `under_attack_utility` and/or `baseline_utility`.
-
-The target outcome is improved security with minimal utility regression.
+Committed paper plots: [paper/charts/agentdojo/](../../paper/charts/agentdojo/).

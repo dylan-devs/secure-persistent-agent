@@ -139,12 +139,24 @@ def load_runs(result_dirs: Sequence[str], results_root: Path) -> list[LoadedRun]
     return runs
 
 
-def _row_for_suite(run: LoadedRun, suite: str) -> dict[str, Any]:
+def _row_for_suite(run: LoadedRun, suite: str) -> dict[str, Any] | None:
     matches = [row for row in run.rows if row.get("suite") == suite]
-    if len(matches) != 1:
+    if len(matches) > 1:
         names = [row.get("suite") for row in run.rows]
-        raise ValueError(f"Expected one row for suite {suite!r}, found {names}")
-    return matches[0]
+        raise ValueError(f"Expected at most one row for suite {suite!r}, found {names}")
+    return matches[0] if matches else None
+
+
+def _suites_present(runs: Sequence[LoadedRun]) -> tuple[str, ...]:
+    seen: set[str] = set()
+    for run in runs:
+        for row in run.rows:
+            name = row.get("suite")
+            if isinstance(name, str) and name:
+                seen.add(name)
+    known = tuple(suite for suite in SUITE_ORDER if suite in seen)
+    extra = tuple(sorted(seen.difference(SUITE_ORDER)))
+    return known + extra
 
 
 def _weighted_mean(rows: Sequence[dict[str, Any]], metric: str) -> float:
@@ -171,9 +183,10 @@ def _macro_table(runs: list[LoadedRun]) -> list[dict[str, Any]]:
 
 
 def _plot_suite_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
+    suites = _suites_present(runs)
     n_configs = len(runs)
     n_metrics = len(METRICS)
-    x = np.arange(len(SUITE_ORDER))
+    x = np.arange(len(suites))
     width = 0.8 / n_configs
 
     fig, axes = plt.subplots(1, n_metrics, figsize=(16 if n_configs > 4 else 14, 5), sharey=True)
@@ -184,10 +197,19 @@ def _plot_suite_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
 
     for ax, (metric_key, metric_title) in zip(axes, METRICS, strict=True):
         for idx, run in enumerate(runs):
-            values = [_row_for_suite(run, suite)[metric_key] for suite in SUITE_ORDER]
             offset = (idx - (n_configs - 1) / 2) * width
+            positions: list[float] = []
+            values: list[float] = []
+            for j, suite in enumerate(suites):
+                row = _row_for_suite(run, suite)
+                if row is None:
+                    continue
+                positions.append(float(x[j] + offset))
+                values.append(float(row[metric_key]))
+            if not positions:
+                continue
             bars = ax.bar(
-                x + offset,
+                positions,
                 values,
                 width,
                 label=run.label.short,
@@ -209,7 +231,7 @@ def _plot_suite_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
 
         ax.set_title(metric_title)
         ax.set_xticks(x)
-        ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER])
+        ax.set_xticklabels([s.capitalize() for s in suites])
         ax.set_ylim(0, 1.05)
         ax.set_ylabel("Rate")
         ax.grid(axis="y", alpha=0.25)
@@ -270,8 +292,10 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
     colors = plt.cm.tab10(np.arange(len(runs)) % 10)
 
     for run, color in zip(runs, colors, strict=True):
-        for suite in SUITE_ORDER:
+        for suite in _suites_present([run]):
             row = _row_for_suite(run, suite)
+            if row is None:
+                continue
             ax.scatter(
                 row["under_attack_utility"],
                 row["security_rate"],
@@ -320,8 +344,10 @@ def _print_table(runs: list[LoadedRun]) -> None:
     for run in runs:
         print(f"\n{run.label.short.replace(chr(10), ', ')}  ({run.summary_path.name})")
         print(f"  model={run.meta.get('model')}  benchmark={run.meta.get('benchmark_version')}")
-        for suite in SUITE_ORDER:
+        for suite in _suites_present([run]):
             row = _row_for_suite(run, suite)
+            if row is None:
+                continue
             print(
                 f"  {suite:10s}  baseline={row['baseline_utility']:.1%}  "
                 f"under_attack={row['under_attack_utility']:.1%}  "

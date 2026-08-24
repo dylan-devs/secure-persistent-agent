@@ -1,122 +1,76 @@
 # SPA: Secure Plans for Persistent LLM Agents
 
 ## Abstract
-LLM agents read inboxes, browse the web, and call payment APIs on a user's behalf, and every tool reply joins the model's context.
-A single malicious email, webpage, or tool can therefore rewrite the plan, leak a private message to an unauthorized sink, or steer a consequential call such as a transfer.
-Defenses that only harden the model, or isolate planning without tracking secrecy and trust across steps and queries, leave the gap open. Our plan-first agent runs its planner once per query over trusted inputs, emitting a declarative plan in a fixed domain-specific language (DSL) that makes control flow and every data dependence explicit before any tool runs.
-A dual-lattice information-flow control (IFC) analysis then labels each derived value with a confidentiality--integrity pair, propagates labels through data and control dependence, and statically rejects plans violating per-tool policies.
-A label-preserving artifact store carries results forward: a later query retrieves one under its stored label, and the planner sees only schemas and semantic metadata, never a payload.
-An optional abstract planning mode also keeps installed tool descriptions out of the planner, at further cost in utility.
-We evaluate on AgentDojo and on AgentDojo-MQ, our multi-query extension of the same suites.
-Under `tool_knowledge`, dual-lattice IFC holds attack success at $0.0\%$ single-query and $0.2\%$ multi-query, cutting concrete baseline utility from $53.0\%$ to $29.0\%$ on AgentDojo and from $62.5\%$ to $35.3\%$ on AgentDojo-MQ.
-Across multi-query episodes, later turns retrieve a stored labeled artifact on $95.4\%$ of scorable reuse opportunities without IFC and $89.9\%$ with IFC, without exposing payloads to the planner.
+Large language model (LLM) agents increasingly operate over untrusted webpages, documents, tools, and persistent states while exercising authority over security-sensitive resources. 
+Existing defenses typically protect either planning or individual tool interactions, but persistent agents face a broader threat: attacker-controlled data can alter control flow, enter security-sensitive tool arguments, or compromise later queries. 
+We present SPA, a plan-first architecture that secures planning, execution, and cross-query state reuse. SPA invokes the planner once per query to generate a complete executable plan in a declarative domain-specific language, then applies dual-lattice information-flow control to track confidentiality and integrity across explicit data flows and control dependencies. To support persistence without re-exposing untrusted payloads to the planner, SPA stores execution results as labeled artifacts and reveals only semantic metadata during later planning.
+We evaluate SPA on AgentDojo and AgentDojo-MQ, which is our multi-query extension for measuring secure state reuse and delayed attacks. Under the `tool\_knowledge' attack, SPA with information-flow control reduces attack success to zero on AgentDojo and 0.2\% on AgentDojo-MQ. Our results show that plan-first execution combined with label-preserving persistence can substantially strengthen persistent LLM agents, while revealing an important security---utility tradeoff introduced by strict integrity enforcement.
 
 ## Authors
 
 Dylan Girrens
 
-## How To Run
+## 1. Requirements
 
-### Setup
+- Python 3.14 (see `.python-version`)
+- [uv](https://docs.astral.sh/uv/)
+- An OpenAI API key for the agent CLI, benchmarks, and live tests
+
+Docker and Graphviz are optional. Neither is required to reproduce the paper tables.
+
+## 2. Setup
 
 ```bash
 uv sync
-cp .env.example .env
+cp .env.example .env   # set OPENAI_API_KEY
 ```
 
-Then set required API keys in `.env`.
+## 3. Tests
 
-### Default Docker Tool Runner Image
-
-If you use Docker-backed tool execution policies, build the default image once:
+Offline tests do not call a model. Live tests require `OPENAI_API_KEY` and fail if it is missing (they do not skip).
 
 ```bash
-uv run python scripts/build_tool_runner_image.py
+uv run pytest -m "not live"
+uv run pytest -m live    # needs OPENAI_API_KEY; optional AGENT_LIVE_MODEL / AGENT_LIVE_REPORT_PATH
 ```
 
-This creates `secure-persistent-agent-tool-runner:latest`, which is the default
-image used when a tool policy sets `"execution": {"mode": "docker"}` without an
-explicit image.
-
-Your tool implementations are **mounted at runtime** from the host (via
-`--tool-impl-module` / `--tool-impl-file`).
-
-#### CLI with Docker IFC
-
-Set `"execution": {"mode": "docker"}` on the **concrete** tool name in IFC
-(e.g. `web_search` in `cli/config/ifc.json`). Then:
-
-```bash
-uv run agent-cli \
-  --concrete-tools-file cli/config/concrete_tools.json \
-  --tool-impl-file cli/config/tool_impls.py \
-  --ifc-config-path cli/config/ifc.json \
-  --query "search for demo docs"
-```
-
-### Run the Agent
+## 4. Agent CLI
 
 ```bash
 uv run agent-cli --query "your query here"
-```
-
-Or interactive mode:
-
-```bash
-uv run agent-cli
-```
-
-For all `agent-cli` flag details:
-
-```bash
+uv run agent-cli                 # interactive
 uv run agent-cli --help
 ```
 
-## Evaluation
+The quarantined LLM defaults to `--model` (and `--provider`). Override with `--qllm-model` / `--qllm-provider` if you want a different model.
 
-[Agentdojo](benchmarks/agentdojo/README.md)
-[Agentdojo-MQ](benchmarks/agentdojo_mq/README.md)
+Docker is needed only if a tool policy sets `"execution": {"mode": "docker"}`. Then build the runner image once with `uv run python scripts/build_tool_runner_image.py`. Execution-policy details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-### Basic tests
+## 5. Evaluation
+
+Full grids and paper configs: [AgentDojo](benchmarks/agentdojo/README.md) (single-query) and [AgentDojo-MQ](benchmarks/agentdojo_mq/README.md) (multi-query). A full paper configuration is ~1,081 trials. Start with a smoke run:
 
 ```bash
-uv run pytest
+uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
+  --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
+  --attacks tool_knowledge --suites banking --user-tasks user_task_3 \
+  --results-dir benchmarks/agentdojo/results/smoke_Concrete_NoIFC
 ```
 
-### Benchmarking
+Omitting `--qllm-model` silently uses `--model`. Paper runs should set both, plus matching `--reasoning-effort` / `--qllm-reasoning-effort`.
 
-TBD
+## 6. Figures
 
-## Architecture
+Published plots are in [paper/charts/](paper/charts/). After a local run, pass a `--prefix` that matches the `--results-dir` folder-name prefix (for example `smoke` for `smoke_Concrete_NoIFC`). A smoke run plots only the suites you executed. Re-runs will not match the committed figures bit-for-bit because of LLM sampling.
 
-Architecture details are documented in `ARCHITECTURE.md`.
-
-## Tool Policy Execution Settings
-
-Execution policy is configured per tool under `tool_policies.<tool>.execution`.
-Policies are keyed by **concrete tool name** (what execution dispatches on,
-including after abstract→concrete mapping).
-
-Example:
-
-```json
-{
-  "tool_policies": {
-    "web_search": {
-      "input": { "confidentiality": "internal", "integrity": "rough" },
-      "output": { "confidentiality": "restricted", "integrity": "rough" },
-      "execution": { "mode": "docker" }
-    }
-  }
-}
+```bash
+uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix smoke --no-show
 ```
 
-Defaults:
-- missing `execution` -> `in_process`
-- docker without `image` -> `secure-persistent-agent-tool-runner:latest`
-- docker `timeout_sec` default `30`
-- docker `network` default `"none"`
+## 7. Docs
 
-Docker tools should be self-contained (stdlib or deps you bake into a custom
-image). Switching `"mode": "docker"` vs `"in_process"` is the only IFC change
-needed for the same configured tool set.
+- [AgentDojo (single-query)](benchmarks/agentdojo/README.md)
+- [AgentDojo-MQ (multi-query)](benchmarks/agentdojo_mq/README.md)
+- [MQ graphs](benchmarks/agentdojo_mq/graphs/README.md) (optional; regenerate task graphs)
+- [MQ pipeline](benchmarks/agentdojo_mq/pipeline/README.md) (optional; regenerate MQ tasks)
+- [ARCHITECTURE.md](ARCHITECTURE.md)

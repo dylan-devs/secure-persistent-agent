@@ -1,8 +1,7 @@
 \section{Related Work}
 \label{sec:related}
 
-Among ReAct-style designs, f-secure separates planner and executor, generates SEPF steps incrementally under an integrity lattice, and proves execution-trace non-compromise~\cite{f-secure}.
-Its integrity guarantee prevents untrusted execution results from returning to the planner and influencing later steps, but does not impose a argument-level integrity check on every tool invocation: the executor may still process untrusted data while carrying out a generated step.
+Among ReAct-style designs, 
 PFI extends the trusted/untrusted split with data IDs, least-privilege tool tokens, and guardrails that require user approval before untrusted content affects privileged operations~\cite{promptflowintegrity}; planning remains interleaved, and approved data-dependent flows can still enter the trusted agent's context.
 FIDES tracks confidentiality and integrity through tool I/O, maintains a dual $(C,I)$ \emph{context label}---the join of messages visible to the planner---that constrains later tool calls, supports selective hiding and revealing with a quarantined LLM, and enforces integrity and explicit secrecy~\cite{fides}.
 Unlike our single-shot, plan-first pipeline, FIDES re-queries the planner after tool steps and dynamically accumulates its context label from the interleaved transcript; \texttt{inspect} can therefore raise that label and make previously hidden values available to planning.
