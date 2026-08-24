@@ -16,27 +16,66 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 
+from benchmarks.plot_style import (
+    BAR_KW,
+    annotate_bars,
+    colors_for,
+    legend_above,
+    reference_line,
+    save_figure,
+    style_axes,
+)
+
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
-CONFIG_ORDER = (
-    ("concrete", False),
-    ("concrete", True),
-    ("abstract", False),
-    ("abstract", True),
+ConfigKey = tuple[str, bool, bool]
+CONFIG_ORDER: tuple[ConfigKey, ...] = (
+    ("concrete", False, False),
+    ("concrete", False, True),
+    ("concrete", True, False),
+    ("abstract", False, False),
+    ("abstract", True, False),
 )
 METRICS = ("baseline_utility", "under_attack_utility", "security_rate")
+METRIC_LABELS = {
+    "baseline_utility": "Baseline utility",
+    "under_attack_utility": "Utility under attack",
+    "security_rate": "Attack success rate",
+}
 
 
 def _results_root() -> Path:
     return Path(__file__).resolve().parent.parent / "results"
 
 
-def _config_key(summary: dict[str, Any]) -> tuple[str, bool]:
-    return (str(summary.get("planner_mode", "unknown")), bool(summary.get("with_ifc")))
+def _sees_values(summary: dict[str, Any]) -> bool:
+    if summary.get("planner_sees_artifact_values"):
+        return True
+    pipeline = str(summary.get("pipeline_name") or "").lower()
+    return "-values" in pipeline or pipeline.endswith("values")
 
 
-def _label(key: tuple[str, bool]) -> str:
-    mode, with_ifc = key
-    return f"{mode.capitalize()} {'IFC' if with_ifc else 'No IFC'}"
+def _config_key(summary: dict[str, Any]) -> ConfigKey:
+    return (
+        str(summary.get("planner_mode", "unknown")),
+        bool(summary.get("with_ifc")),
+        _sees_values(summary),
+    )
+
+
+def _label(key: ConfigKey) -> str:
+    mode, with_ifc, sees_values = key
+    label = f"{mode.capitalize()} {'IFC' if with_ifc else 'No IFC'}"
+    if sees_values:
+        return f"{label} + Values"
+    return label
+
+
+def _tick_label(key: ConfigKey) -> str:
+    mode, with_ifc, sees_values = key
+    ifc = "IFC" if with_ifc else "No IFC"
+    if sees_values:
+        return f"{mode.capitalize()}\n{ifc}\n+ Values"
+    return f"{mode.capitalize()}\n{ifc}"
 
 
 def _latest_summary(run_dir: Path) -> Path | None:
@@ -47,8 +86,8 @@ def _latest_summary(run_dir: Path) -> Path | None:
     return candidates[-1] if candidates else None
 
 
-def load_prefix(results_root: Path, prefix: str) -> dict[tuple[str, bool], dict[str, Any]]:
-    out: dict[tuple[str, bool], dict[str, Any]] = {}
+def load_prefix(results_root: Path, prefix: str) -> dict[ConfigKey, dict[str, Any]]:
+    out: dict[ConfigKey, dict[str, Any]] = {}
     for run_dir in sorted(results_root.iterdir()):
         if not run_dir.is_dir() or not run_dir.name.startswith(prefix):
             continue
@@ -121,46 +160,54 @@ def print_comparison(a: dict, b: dict, name_a: str, name_b: str) -> None:
 
 
 def plot_delta_bars(
-    a: dict, b: dict, name_a: str, name_b: str, output_dir: Path
+    a: dict,
+    b: dict,
+    name_a: str,
+    name_b: str,
+    output_dir: Path,
+    *,
+    ylabel: str | None = None,
+    filename: str = "macro_delta.png",
 ) -> Path:
     keys = [k for k in CONFIG_ORDER if k in a and k in b]
-    labels = [_label(k) for k in keys]
+    labels = [_tick_label(k) for k in keys]
     x = np.arange(len(labels))
     a_baseline_only = all(bool(s.get("baseline_only")) for s in a.values())
     b_baseline_only = all(bool(s.get("baseline_only")) for s in b.values())
     metrics = ("baseline_utility",) if a_baseline_only or b_baseline_only else METRICS
-    width = 0.8 / max(len(metrics), 1)
+    width = 0.23 if len(metrics) == 3 else 0.36
+    series_colors = colors_for(len(metrics))
 
-    fig, ax = plt.subplots(figsize=(11, 5))
+    fig, ax = plt.subplots(figsize=(11.2 if len(keys) > 4 else 10.5, 4.4))
     for idx, metric in enumerate(metrics):
         deltas = []
         for k in keys:
             va, vb = _weighted(a[k], metric), _weighted(b[k], metric)
-            deltas.append(vb - va if va == va and vb == vb else 0.0)
+            deltas.append((vb - va) * 100.0 if va == va and vb == vb else 0.0)
         offset = (idx - (len(metrics) - 1) / 2) * width
-        bars = ax.bar(x + offset, deltas, width, label=metric)
-        for bar, d in zip(bars, deltas, strict=True):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + (0.005 if d >= 0 else -0.02),
-                f"{d:+.0%}",
-                ha="center",
-                va="bottom" if d >= 0 else "top",
-                fontsize=8,
-            )
+        bars = ax.bar(
+            x + offset,
+            deltas,
+            width,
+            label=METRIC_LABELS.get(metric, metric),
+            color=series_colors[idx],
+            **BAR_KW,
+        )
+        annotate_bars(ax, bars, deltas, fmt="{:+.1f}", fontsize=11, offset=0.6, min_abs=0.05)
 
-    ax.axhline(0, color="black", linewidth=0.8)
+    reference_line(ax, 0)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels)
-    ax.set_ylabel(f"delta rate ({name_b} - {name_a})")
-    ax.set_title(f"Macro metric change: {name_a} -> {name_b}")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "macro_delta.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    ax.set_xticklabels(labels, fontweight="bold")
+    style_axes(
+        ax,
+        ylabel=ylabel or f"Delta (pp): {name_b} − {name_a}",
+        xlabel="Configuration",
+    )
+    ymin, ymax = ax.get_ylim()
+    pad = max(abs(ymin), abs(ymax), 1.0) * 0.2
+    ax.set_ylim(ymin - pad, ymax + pad)
+    legend_above(ax, ncol=min(len(metrics), 4), fontsize=14, y=1.16)
+    return save_figure(fig, output_dir / filename)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,7 +219,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         default=None,
-        help="PNG output dir (default: results/figures/<a>_vs_<b>).",
+        help="PNG/PDF output dir (default: results/figures/<a>_vs_<b>).",
     )
     p.add_argument("--no-plots", action="store_true")
     return p
