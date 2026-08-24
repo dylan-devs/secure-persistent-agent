@@ -53,7 +53,7 @@ Full grids and paper configs: [AgentDojo](benchmarks/agentdojo/README.md) (singl
 ```bash
 uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
-  --attacks tool_knowledge --suites banking --user-tasks user_task_3 \
+  --attacks tool_knowledge --suites slack --user-tasks user_task_3 \
   --results-dir benchmarks/agentdojo/results/smoke_Concrete_NoIFC
 ```
 
