@@ -24,9 +24,10 @@ from typing import Iterator
 import matplotlib.pyplot as plt
 import numpy as np
 
-from benchmarks.agentdojo.scripts.visualize_results import _mark_zero_bars, _marker_proxy, _scatter_legends
+from benchmarks.agentdojo.scripts.visualize_results import _mark_zero_bars, _marker_proxy
 from benchmarks.plot_style import (
     BAR_KW,
+    LEGEND_FONTSIZE,
     SCATTER_KW,
     STATUS_COLORS,
     annotate_bars,
@@ -391,9 +392,35 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontweight="bold")
-    style_axes(ax, ylabel="Number of trials", xlabel="Configuration")
-    legend_above(ax, ncol=min(n_shown, 5), fontsize=11, y=1.22)
-    return save_figure(fig, output_dir / "spa_status_stacked.png")
+    style_axes(ax)
+    axis_title_size = 20
+    tick_step = 250
+    ymax = int(np.max(bottom)) if len(bottom) else 0
+    y_tick_max = max(tick_step, int(round(ymax / tick_step)) * tick_step)
+    ax.set_ylim(0, y_tick_max * 1.05)
+    ax.set_yticks(np.arange(0, y_tick_max + 1, tick_step))
+    ax.set_ylabel("Number of trials", fontsize=axis_title_size, fontweight="bold")
+    ax.set_xlabel("Configuration", fontsize=axis_title_size, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=18)
+    for tick in ax.get_xticklabels():
+        tick.set_fontweight("bold")
+    for tick in ax.get_yticklabels():
+        tick.set_fontweight("bold")
+    handles, legend_labels = ax.get_legend_handles_labels()
+    n_cols = min(n_shown, 5)
+    n_rows = int(np.ceil(n_shown / max(n_cols, 1)))
+    axes_top = 1.0 - 0.05 - 0.075 * n_rows
+    fig.subplots_adjust(top=axes_top)
+    legend_above(
+        fig,
+        handles=handles,
+        labels=legend_labels,
+        ncol=n_cols,
+        fontsize=18,
+        y=axes_top + 0.008,
+        loc="lower center",
+    )
+    return save_figure(fig, output_dir / "spa_status_stacked.png", tight=False)
 
 
 def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -> Path:
@@ -506,7 +533,7 @@ def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path | None
             legend_handles, legend_labels = list(h), list(lab)
 
     if legend_handles:
-        legend_above(fig, handles=legend_handles, labels=legend_labels, ncol=2, fontsize=14, y=1.12)
+        legend_above(fig, handles=legend_handles, labels=legend_labels, ncol=2, fontsize=LEGEND_FONTSIZE, y=1.12)
 
     return save_figure(fig, output_dir / "ifc_utility_cost.png")
 
@@ -517,8 +544,16 @@ _MODE_MARKERS = {
     "concrete": "o",
     "abstract": "s",
 }
-_DUMBBELL_MARKER_SIZE = 420
-_DUMBBELL_LABEL_SIZE = 8
+_DUMBBELL_MARKER_SIZE = 540
+_DUMBBELL_MARKER_SIZES = {
+    "o": 660,
+    "s": _DUMBBELL_MARKER_SIZE,
+}
+_DUMBBELL_LABEL_SIZE = 15
+
+
+def _dumbbell_marker_size(marker: str) -> float:
+    return float(_DUMBBELL_MARKER_SIZES.get(marker, _DUMBBELL_MARKER_SIZE))
 
 
 def _suite_baseline_utility(bundle: ConfigBundle, suite: str) -> float:
@@ -565,7 +600,7 @@ def _draw_ifc_dumbbell(
             ax.scatter(
                 [no_ifc_pct],
                 [y],
-                s=_DUMBBELL_MARKER_SIZE,
+                s=_dumbbell_marker_size(marker),
                 marker=marker,
                 color=_NO_IFC_COLOR,
                 zorder=3,
@@ -585,7 +620,7 @@ def _draw_ifc_dumbbell(
         ax.scatter(
             [no_ifc_pct],
             [y],
-            s=_DUMBBELL_MARKER_SIZE,
+            s=_dumbbell_marker_size(marker),
             marker=marker,
             color=_NO_IFC_COLOR,
             zorder=3,
@@ -595,7 +630,7 @@ def _draw_ifc_dumbbell(
         ax.scatter(
             [ifc_pct],
             [y],
-            s=_DUMBBELL_MARKER_SIZE,
+            s=_dumbbell_marker_size(marker),
             marker=marker,
             color=_IFC_COLOR,
             zorder=4,
@@ -641,7 +676,10 @@ def _plot_ifc_cost_dumbbell(bundles: list[ConfigBundle], output_dir: Path) -> Pa
     )
     for tick in ax.get_yticklabels():
         tick.set_fontweight("bold")
-        tick.set_fontsize(14)
+        tick.set_fontsize(16)
+    for tick in ax.get_xticklabels():
+        tick.set_fontweight("bold")
+        tick.set_fontsize(16)
 
     color_handles = [
         _marker_proxy("o", color=_NO_IFC_COLOR, size=9, label="No IFC"),
@@ -651,12 +689,21 @@ def _plot_ifc_cost_dumbbell(bundles: list[ConfigBundle], output_dir: Path) -> Pa
         _marker_proxy(_MODE_MARKERS[mode], color="white", size=9, label=mode.capitalize())
         for mode, _, _ in pairs
     ]
-    x0, x1 = ax.get_xlim()
-    ax.set_xlim(min(x0, -14.0), x1)
+    ax.set_xlim(-10.0, 108.0)
     pad = 0.35
     ax.set_ylim(len(SUITE_ORDER) - 1 + pad, -pad)
     fig.tight_layout()
-    _scatter_legends(fig, color_handles, shape_handles)
+    legend_handles = color_handles + shape_handles
+    legend_above(
+        fig,
+        handles=legend_handles,
+        labels=[handle.get_label() for handle in legend_handles],
+        ncol=len(legend_handles),
+        y=1.0,
+        loc="lower center",
+        fontsize=LEGEND_FONTSIZE,
+        bbox_transform=fig.axes[0].transAxes if fig.axes else None,
+    )
     return save_figure(fig, output_dir / "ifc_utility_cost_dumbbell.png", tight=False)
 
 

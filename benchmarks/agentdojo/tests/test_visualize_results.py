@@ -363,6 +363,9 @@ def test_plot_writes_remaining_figures(tmp_path: Path) -> None:
     suite_path = _plot_suite_bars(runs, tmp_path)
     macro_path = _plot_macro_bars(runs, tmp_path)
     scatter_path = _plot_utility_security_scatter(runs, tmp_path)
+    assert suite_path.name == "by_suite.png"
+    assert macro_path.name == "macro_average.png"
+    assert scatter_path.name == "utility_security.png"
     assert suite_path.is_file()
     assert macro_path.is_file()
     assert scatter_path.is_file()

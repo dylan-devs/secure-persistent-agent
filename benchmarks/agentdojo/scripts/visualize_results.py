@@ -27,6 +27,7 @@ from matplotlib.ticker import FuncFormatter
 
 from benchmarks.plot_style import (
     BAR_KW,
+    LEGEND_FONTSIZE,
     SCATTER_KW,
     annotate_bars,
     as_percent,
@@ -296,8 +297,8 @@ def _plot_suite_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
 
     handles, labels = axes[0].get_legend_handles_labels()
     labels = [" ".join(label.split()) for label in labels]
-    legend_above(fig, handles=handles, labels=labels, ncol=n_configs, y=1.08, fontsize=13)
-    return save_figure(fig, output_dir / "agentdojo_by_suite.png")
+    legend_above(fig, handles=handles, labels=labels, ncol=n_configs, y=1.08, fontsize=LEGEND_FONTSIZE)
+    return save_figure(fig, output_dir / "by_suite.png")
 
 
 def _plot_macro_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
@@ -324,8 +325,8 @@ def _plot_macro_bars(runs: list[LoadedRun], output_dir: Path) -> Path:
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontweight="bold")
     style_axes(ax, ylabel="Rate (%)", xlabel="Configuration", percent=True)
-    legend_above(ax, ncol=3, fontsize=13, y=1.18)
-    return save_figure(fig, output_dir / "agentdojo_macro_average.png")
+    legend_above(ax, ncol=3, fontsize=LEGEND_FONTSIZE, y=1.18)
+    return save_figure(fig, output_dir / "macro_average.png")
 
 
 SUITE_MARKERS: dict[str, str] = {
@@ -523,6 +524,15 @@ def _lane_offsets(n: int, spacing: float, *, origin: str = "center") -> list[flo
     return [float(idx - half) * spacing for idx in range(n)]
 
 
+SCATTER_AXIS_LABEL_SIZE = 26
+SCATTER_TICK_LABEL_SIZE = 26
+SCATTER_LEGEND_FONTSIZE = 26
+SCATTER_SUITE_SIZE = 140
+SCATTER_MACRO_SIZE = 360
+SCATTER_LEGEND_MARKER_SIZE = 12
+SCATTER_LEGEND_MACRO_MARKER_SIZE = 17
+
+
 def _format_scatter_ax(
     ax: plt.Axes,
     *,
@@ -535,6 +545,8 @@ def _format_scatter_ax(
     x_tick_cap: float | None = None,
     y_tick_cap: float | None = None,
     pad_past_cap: bool = False,
+    axis_label_size: int = SCATTER_AXIS_LABEL_SIZE,
+    tick_label_size: int = SCATTER_TICK_LABEL_SIZE,
 ) -> None:
     """Set scatter limits from marker positions; ticks from true rates.
 
@@ -546,6 +558,11 @@ def _format_scatter_ax(
     last labeled tick sits above the highest marker.
     """
     style_axes(ax, ylabel=ylabel, xlabel=xlabel)
+    if ylabel:
+        ax.set_ylabel(ylabel, fontsize=axis_label_size, fontweight="bold")
+    if xlabel:
+        ax.set_xlabel(xlabel, fontsize=axis_label_size, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=tick_label_size)
     ax.grid(True, linestyle="--", linewidth=0.6, alpha=0.35)
     ax.set_axisbelow(True)
     tick_xs = xs if tick_xs is None else tick_xs
@@ -599,6 +616,34 @@ def _scatter_legend_entries(
     return handles, labels
 
 
+def _fit_scatter_axes_to_legend(
+    fig: plt.Figure,
+    ax: plt.Axes,
+    *,
+    right_pad_in: float = 0.25,
+) -> None:
+    """Widen the axes (and figure if needed) so the plot matches the legend width."""
+    legend = fig.legends[0] if fig.legends else ax.get_legend()
+    if legend is None:
+        return
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    to_inches = fig.dpi_scale_trans.inverted()
+
+    legend_width = legend.get_window_extent(renderer).transformed(to_inches).width
+    ax_bbox_in = ax.get_window_extent(renderer).transformed(to_inches)
+    left_inset = ax_bbox_in.x0
+
+    _, fig_h = fig.get_size_inches()
+    new_fig_w = left_inset + legend_width + right_pad_in
+    if new_fig_w > fig.get_figwidth():
+        fig.set_size_inches(new_fig_w, fig_h, forward=True)
+
+    pos = ax.get_position()
+    fig_w = fig.get_figwidth()
+    ax.set_position([left_inset / fig_w, pos.y0, legend_width / fig_w, pos.height])
+
+
 def _scatter_legends(
     target: plt.Axes | plt.Figure,
     config_handles: list[Line2D],
@@ -607,6 +652,7 @@ def _scatter_legends(
     loc: str = "above",
     y: float = 1.0,
     row_gap: float = 0.055,
+    fontsize: int = LEGEND_FONTSIZE,
 ) -> None:
     """Two-row key: colors (configs) then shapes (suites). ``loc`` is above or below."""
     if loc == "below":
@@ -616,7 +662,7 @@ def _scatter_legends(
             labels=[handle.get_label() for handle in config_handles],
             ncol=max(len(config_handles), 1),
             y=y,
-            fontsize=12,
+            fontsize=fontsize,
         )
         if not isinstance(target, plt.Figure):
             first = target.get_legend()
@@ -628,7 +674,7 @@ def _scatter_legends(
             labels=[handle.get_label() for handle in suite_handles],
             ncol=max(len(suite_handles), 1),
             y=y - row_gap,
-            fontsize=12,
+            fontsize=fontsize,
         )
         return
     n_cols = max(len(config_handles), len(suite_handles), 1)
@@ -643,7 +689,7 @@ def _scatter_legends(
         ncol=n_cols,
         y=y,
         loc="lower center",
-        fontsize=12,
+        fontsize=fontsize,
         bbox_transform=bbox_transform,
     )
 
@@ -692,7 +738,12 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
         color = color_for_config(run.label.planner_mode, run.label.with_ifc, run.label.sees_values)
         dy = y_offsets[idx]
         config_handles.append(
-            _marker_proxy("o", color=color, size=9, label=run.label.short.replace("\n", ", "))
+            _marker_proxy(
+                "o",
+                color=color,
+                size=SCATTER_LEGEND_MARKER_SIZE,
+                label=run.label.short.replace("\n", ", "),
+            )
         )
         for suite in _suites_present([run]):
             row = _row_for_suite(run, suite)
@@ -709,7 +760,7 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
             ax.scatter(
                 px,
                 py,
-                s=100,
+                s=SCATTER_SUITE_SIZE,
                 marker=_suite_marker(suite),
                 color=color,
                 alpha=0.95,
@@ -726,7 +777,7 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
         xs.append(_offset_within(ux, 0.0, hi=x_bound))
         ys.append(py)
         ax.scatter(
-            xs[-1], py, s=260, marker="*", color=color, zorder=5, clip_on=True, **SCATTER_KW
+            xs[-1], py, s=SCATTER_MACRO_SIZE, marker="*", color=color, zorder=5, clip_on=True, **SCATTER_KW
         )
 
     _format_scatter_ax(
@@ -741,13 +792,26 @@ def _plot_utility_security_scatter(runs: list[LoadedRun], output_dir: Path) -> P
         xlabel="Utility under attack (%)",
     )
     suite_handles = [
-        _marker_proxy(_suite_marker(suite), color="white", size=9, label=suite.capitalize())
+        _marker_proxy(
+            _suite_marker(suite),
+            color="white",
+            size=SCATTER_LEGEND_MARKER_SIZE,
+            label=suite.capitalize(),
+        )
         for suite in suites
     ]
-    suite_handles.append(_marker_proxy("*", color="white", size=13, label="Macro average"))
+    suite_handles.append(
+        _marker_proxy(
+            "*",
+            color="white",
+            size=SCATTER_LEGEND_MACRO_MARKER_SIZE,
+            label="Macro average",
+        )
+    )
     fig.tight_layout()
-    _scatter_legends(fig, config_handles, suite_handles)
-    return save_figure(fig, output_dir / "agentdojo_utility_security.png", tight=False)
+    _scatter_legends(fig, config_handles, suite_handles, fontsize=SCATTER_LEGEND_FONTSIZE)
+    _fit_scatter_axes_to_legend(fig, ax)
+    return save_figure(fig, output_dir / "utility_security.png", tight=False)
 
 
 def _print_table(runs: list[LoadedRun]) -> None:
