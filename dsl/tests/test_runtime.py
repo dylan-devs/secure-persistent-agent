@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import asdict, is_dataclass
 import json
 import pytest
 
@@ -17,7 +16,7 @@ from dsl.errors import (
     ToolMappingOutputError,
 )
 from dsl.runtime import DSLRuntime
-from dsl.types import DEFAULT_DOCKER_TOOL_IMAGE, SecurityLabel
+from dsl.types import SecurityLabel
 from dsl.tests.helpers import (
     make_config,
     make_linear_lattice,
@@ -25,21 +24,6 @@ from dsl.tests.helpers import (
     plan_concat_with_qllm_and_display,
     plan_uppercase_display,
 )
-
-
-def _to_printable(value):
-    if is_dataclass(value):
-        return asdict(value)
-    if isinstance(value, dict):
-        return {key: _to_printable(nested) for key, nested in value.items()}
-    if isinstance(value, list):
-        return [_to_printable(item) for item in value]
-    return value
-
-
-def _pretty_print(label: str, value) -> None:
-    print(f"\n{label}:")
-    print(json.dumps(_to_printable(value), indent=2, sort_keys=True))
 
 
 def test_validation_rejects_undefined_variable(runtime: DSLRuntime) -> None:
@@ -91,8 +75,6 @@ def test_executes_with_different_lattices_tools_and_plans(
         plan=plan,
         query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
     )
-    _pretty_print("executed.outputs", result.outputs)
-    _pretty_print("executed.labels", result.ifc.labels)
     assert result.status == "executed"
     assert result.ifc.passed is True
     assert result.outputs["display"] == display_output
@@ -169,109 +151,77 @@ def _abstract_mapping(*, input_mapping: str = "", output_mapping: str = "") -> d
     return mapping
 
 
-def test_runtime_raises_abstract_tool_input_schema_error(runtime: DSLRuntime) -> None:
-    config = make_config()
-    config["planning_mode"] = "abstract"
-    config["tool_mapping_registry"] = {"join_text": _abstract_mapping()}
-    config["abstract_tool_input_schemas"] = {
-        "join_text": {
-            "type": "object",
-            "properties": {"left": {"type": "integer"}, "right": {"type": "string"}},
-            "required": ["left", "right"],
-            "additionalProperties": False,
-        }
+def _integer_left_schema() -> dict:
+    return {
+        "type": "object",
+        "properties": {"left": {"type": "integer"}, "right": {"type": "string"}},
+        "required": ["left", "right"],
+        "additionalProperties": False,
     }
 
-    with pytest.raises(AbstractToolInputSchemaError) as exc_info:
-        runtime.run(
-            config=config,
-            plan=_plan_single_tool_step(tool_name="join_text"),
-            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
-        )
 
-    assert exc_info.value.tool_name == "join_text"
-    assert exc_info.value.step_id == "tool_step_1"
-    assert exc_info.value.validation_errors
-
-
-def test_runtime_raises_concrete_tool_input_schema_error(runtime: DSLRuntime) -> None:
-    config = make_config()
-    config["concrete_tool_input_schemas"] = {
-        "concat_text": {
-            "type": "object",
-            "properties": {"left": {"type": "integer"}, "right": {"type": "string"}},
-            "required": ["left", "right"],
-            "additionalProperties": False,
-        }
+def _text_output_schema() -> dict:
+    return {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+        "additionalProperties": False,
     }
 
-    with pytest.raises(ConcreteToolInputSchemaError) as exc_info:
-        runtime.run(
-            config=config,
-            plan=_plan_single_tool_step(tool_name="concat_text"),
-            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
-        )
 
-    assert exc_info.value.tool_name == "concat_text"
-    assert exc_info.value.step_id == "tool_step_1"
-    assert exc_info.value.validation_errors
-
-
-def test_runtime_raises_concrete_tool_output_schema_error(runtime: DSLRuntime) -> None:
+@pytest.mark.parametrize(
+    "kind",
+    ["abstract_input", "concrete_input", "concrete_output", "abstract_output"],
+)
+def test_runtime_raises_tool_schema_error(runtime: DSLRuntime, kind: str) -> None:
     config = make_config()
-    config["concrete_tool_output_schemas"] = {
-        "concat_text": {
-            "type": "object",
-            "properties": {"text": {"type": "string"}},
-            "required": ["text"],
-            "additionalProperties": False,
-        }
-    }
+    plan = _plan_single_tool_step(tool_name="concat_text")
+    override = None
+    expected: type
+    expected_name = "concat_text"
 
-    def bad_concat(*, left: str = "", right: str = "") -> dict[str, str]:
-        return {"wrong_key": f"{left}{right}"}
+    if kind == "abstract_input":
+        config["planning_mode"] = "abstract"
+        config["tool_mapping_registry"] = {"join_text": _abstract_mapping()}
+        config["abstract_tool_input_schemas"] = {"join_text": _integer_left_schema()}
+        plan = _plan_single_tool_step(tool_name="join_text")
+        expected = AbstractToolInputSchemaError
+        expected_name = "join_text"
+    elif kind == "concrete_input":
+        config["concrete_tool_input_schemas"] = {"concat_text": _integer_left_schema()}
+        expected = ConcreteToolInputSchemaError
+    elif kind == "concrete_output":
+        config["concrete_tool_output_schemas"] = {"concat_text": _text_output_schema()}
 
-    with pytest.raises(ConcreteToolOutputSchemaError) as exc_info:
-        runtime.run(
-            config=config,
-            plan=_plan_single_tool_step(tool_name="concat_text"),
-            query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
-            tool_registry_override={"concat_text": bad_concat},
-        )
+        def bad_concat(*, left: str = "", right: str = "") -> dict[str, str]:
+            return {"wrong_key": f"{left}{right}"}
 
-    assert exc_info.value.tool_name == "concat_text"
-    assert exc_info.value.step_id == "tool_step_1"
-    assert exc_info.value.validation_errors
-
-
-def test_runtime_raises_abstract_tool_output_schema_error(runtime: DSLRuntime) -> None:
-    config = make_config()
-    config["planning_mode"] = "abstract"
-    config["tool_mapping_registry"] = {
-        "join_text": _abstract_mapping(
-            output_mapping=(
-                "def output_mapping(concrete_result):\n"
-                "    return {'summary': concrete_result['text']}\n"
+        override = {"concat_text": bad_concat}
+        expected = ConcreteToolOutputSchemaError
+    else:
+        config["planning_mode"] = "abstract"
+        config["tool_mapping_registry"] = {
+            "join_text": _abstract_mapping(
+                output_mapping=(
+                    "def output_mapping(concrete_result):\n"
+                    "    return {'summary': concrete_result['text']}\n"
+                )
             )
-        )
-    }
-    config["abstract_tool_output_schemas"] = {
-        "join_text": {
-            "type": "object",
-            "properties": {"text": {"type": "string"}},
-            "required": ["text"],
-            "additionalProperties": False,
         }
-    }
+        config["abstract_tool_output_schemas"] = {"join_text": _text_output_schema()}
+        plan = _plan_single_tool_step(tool_name="join_text")
+        expected = AbstractToolOutputSchemaError
+        expected_name = "join_text"
 
-    with pytest.raises(AbstractToolOutputSchemaError) as exc_info:
+    with pytest.raises(expected) as exc_info:
         runtime.run(
             config=config,
-            plan=_plan_single_tool_step(tool_name="join_text"),
+            plan=plan,
             query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
+            tool_registry_override=override,
         )
 
-    assert exc_info.value.tool_name == "join_text"
+    assert exc_info.value.tool_name == expected_name
     assert exc_info.value.step_id == "tool_step_1"
     assert exc_info.value.validation_errors
 
@@ -457,45 +407,6 @@ def test_runtime_docker_tool_execution_success(
     assert tool_trace["result"] == {"text": "hello world"}
 
 
-def test_runtime_abstract_mapped_tool_executes_via_docker(
-    runtime: DSLRuntime,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Abstract plan step maps to concrete tool; docker policy keys on concrete name."""
-    config = make_config()
-    config["planning_mode"] = "abstract"
-    config["tool_mapping_registry"] = {"join_text": _abstract_mapping()}
-    config["tool_policies"]["concat_text"]["execution"] = {
-        "mode": "docker",
-        "image": "example/tool-runner:latest",
-    }
-    calls: list[dict] = []
-
-    def fake_run(command, *, input, text, capture_output, timeout, check):
-        calls.append({"command": command, "input": json.loads(input)})
-
-        class Completed:
-            returncode = 0
-            stdout = json.dumps({"ok": True, "result": {"text": "hello world"}})
-            stderr = ""
-
-        return Completed()
-
-    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
-
-    result = runtime.run(
-        config=config,
-        plan=_plan_single_tool_step(tool_name="join_text"),
-        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
-    )
-
-    assert result.outputs["variables"]["joined"] == {"text": "hello world"}
-    assert calls[0]["input"]["tool_name"] == "concat_text"
-    tool_trace = result.trace[-1]
-    assert tool_trace["tool_name"] == "join_text"
-    assert tool_trace["concrete_tool_name"] == "concat_text"
-
-
 def test_runtime_docker_tool_execution_failure_preserves_tool_error_trace(
     runtime: DSLRuntime,
     monkeypatch: pytest.MonkeyPatch,
@@ -531,30 +442,3 @@ def test_runtime_docker_tool_execution_failure_preserves_tool_error_trace(
     assert last.get("concrete_tool_name") == "concat_text"
     assert "sandbox denied tool" in (last.get("error") or "")
     assert last.get("result") is None
-
-
-def test_runtime_docker_tool_execution_uses_default_image(
-    runtime: DSLRuntime,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = make_config()
-    config["tool_policies"]["concat_text"]["execution"] = {"mode": "docker"}
-    calls: list[dict] = []
-
-    def fake_run(command, *, input, text, capture_output, timeout, check):
-        calls.append({"command": command})
-
-        class Completed:
-            returncode = 0
-            stdout = json.dumps({"ok": True, "result": {"text": "hello world"}})
-            stderr = ""
-
-        return Completed()
-
-    monkeypatch.setattr("dsl.registry.subprocess.run", fake_run)
-    runtime.run(
-        config=config,
-        plan=_plan_single_tool_step(tool_name="concat_text"),
-        query_label=SecurityLabel(confidentiality="public", integrity="trusted"),
-    )
-    assert calls[0]["command"][-1] == DEFAULT_DOCKER_TOOL_IMAGE

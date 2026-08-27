@@ -17,7 +17,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from benchmarks.plot_style import (
+    AXIS_LABEL_SIZE,
     BAR_KW,
+    LEGEND_FONTSIZE,
+    TICK_LABEL_SIZE,
     annotate_bars,
     colors_for,
     legend_above,
@@ -197,16 +200,18 @@ def plot_delta_bars(
 
     reference_line(ax, 0)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontweight="bold")
+    ax.set_xticklabels(labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
     style_axes(
         ax,
         ylabel=ylabel or f"Delta (pp): {name_b} − {name_a}",
         xlabel="Configuration",
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
     )
     ymin, ymax = ax.get_ylim()
     pad = max(abs(ymin), abs(ymax), 1.0) * 0.2
     ax.set_ylim(ymin - pad, ymax + pad)
-    legend_above(ax, ncol=min(len(metrics), 4), fontsize=14, y=1.16)
+    legend_above(ax, ncol=min(len(metrics), 4), fontsize=LEGEND_FONTSIZE, y=1.16)
     return save_figure(fig, output_dir / filename)
 
 

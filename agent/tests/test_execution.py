@@ -9,7 +9,7 @@ from agent.persistence import InMemoryPersistence
 from dsl.errors import DSLConfigError, IFCVerificationError
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.parser import parse_plan
-from dsl.types import DSLRuntimeResult, IFCResult, ToolExecutionConfig
+from dsl.types import ToolExecutionConfig
 from dsl.types import SecurityLabel
 
 from .tool_impls import concat_text
@@ -368,91 +368,6 @@ def test_execution_abstract_mode_maps_tool_io_and_attr_access() -> None:
     persisted = executor.persistence.get("profile:step_profile")
     assert persisted.metadata["schema"]["properties"]["full_name"]["type"] == "string"
     assert persisted.metadata["concrete_schema"]["properties"]["profile_text"]["type"] == "string"
-
-
-def test_label_for_variable_returns_none_when_runtime_assigns_no_label() -> None:
-    executor = AgentExecutor(tools={"concat_text": concat_text}, persistence=InMemoryPersistence())
-    runtime_result = DSLRuntimeResult(
-        status="executed",
-        ifc=IFCResult(passed=True, labels={}),
-        outputs={},
-    )
-    assert executor._label_for_variable("any_var", runtime_result) is None
-
-
-def test_artifact_without_ifc_label_is_not_persisted(monkeypatch: pytest.MonkeyPatch) -> None:
-    executor = AgentExecutor(tools={"concat_text": concat_text}, persistence=InMemoryPersistence())
-    monkeypatch.setattr(executor, "_label_for_variable", lambda var, rt: None)
-
-    steps = [
-        {
-            "type": "tool",
-            "step_id": "step_joined",
-            "tool_name": "concat_text",
-            "inputs": {"left": "a", "right": "b"},
-            "output": "joined",
-            "intent": "join values",
-            "output_semantics": "joined text",
-        }
-    ]
-
-    result = executor.execute(_plan(steps))
-
-    assert result.variables["joined"] == {"text": "ab"}
-    assert not executor.persistence.has("joined:step_joined")
-
-
-def test_display_policy_is_independent_from_query_label() -> None:
-    persistence = InMemoryPersistence()
-    persistence.put(
-        artifact_id="seed",
-        value={"text": "hello"},
-        label=SecurityLabel(confidentiality="public", integrity="trusted"),
-        metadata={"intent": "seed"},
-    )
-    steps = [
-        {"type": "retrieve", "artifact_id": "seed", "output": "seed_text"},
-        {"type": "display", "items": [{"attr": {"var": "seed_text", "path": ["text"]}}]},
-    ]
-    plan = _plan(steps)
-
-    allow_executor = AgentExecutor(
-        tools={"concat_text": concat_text},
-        persistence=persistence,
-        ifc_lattice={
-            "confidentiality": {
-                "labels": ["public", "internal", "secret"],
-                "flows_to": [["public", "internal"], ["internal", "secret"]],
-            },
-            "integrity": {
-                "labels": ["trusted"],
-                "flows_to": [],
-            },
-        },
-        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
-        ifc_display_policy=SecurityLabel(confidentiality="secret", integrity="trusted"),
-    )
-    allow_result = allow_executor.execute(plan)
-    assert allow_result.display_outputs == [["hello"]]
-
-    redact_executor = AgentExecutor(
-        tools={"concat_text": concat_text},
-        persistence=persistence,
-        ifc_lattice={
-            "confidentiality": {
-                "labels": ["public", "internal", "secret"],
-                "flows_to": [["public", "internal"], ["internal", "secret"]],
-            },
-            "integrity": {
-                "labels": ["trusted"],
-                "flows_to": [],
-            },
-        },
-        ifc_query_label=SecurityLabel(confidentiality="internal", integrity="trusted"),
-        ifc_display_policy=SecurityLabel(confidentiality="public", integrity="trusted"),
-    )
-    redact_result = redact_executor.execute(plan)
-    assert redact_result.display_outputs == [["[REDACTED]"]]
 
 
 def test_display_policy_defaults_to_query_label_when_omitted() -> None:

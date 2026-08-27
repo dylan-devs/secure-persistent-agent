@@ -26,6 +26,7 @@ from matplotlib.patches import Patch
 
 from benchmarks.agentdojo.scripts.visualize_results import (
     _axis_upper,
+    _fit_scatter_axes_to_legend,
     _format_scatter_ax,
     _lane_offsets,
     _marker_proxy,
@@ -33,10 +34,18 @@ from benchmarks.agentdojo.scripts.visualize_results import (
     _scatter_legends,
     _snapped_limits,
     _suite_marker,
+    SCATTER_LEGEND_FONTSIZE,
+    SCATTER_LEGEND_MACRO_MARKER_SIZE,
+    SCATTER_LEGEND_MARKER_SIZE,
+    SCATTER_MACRO_SIZE,
+    SCATTER_SUITE_SIZE,
 )
 from benchmarks.plot_style import (
+    AXIS_LABEL_SIZE,
     BAR_KW,
+    LEGEND_FONTSIZE,
     SCATTER_KW,
+    TICK_LABEL_SIZE,
     annotate_bars,
     color_for_config,
     legend_above,
@@ -366,11 +375,22 @@ def _plot_reuse_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
             color=color_for_config(b.planner_mode, b.with_ifc, b.sees_values),
             **BAR_KW,
         )
-        annotate_bars(ax, bars, vals, fontsize=10, min_abs=0.5, offset=1.4)
+        annotate_bars(ax, bars, vals, fontsize=11, min_abs=0.5, offset=1.4)
     ax.set_xticks(x)
-    ax.set_xticklabels([s.capitalize() for s in suites], fontweight="bold")
-    style_axes(ax, ylabel="Soft-hit reuse (%)", xlabel="Suite", percent=True)
-    legend_above(ax, ncol=len(bundles), fontsize=12, y=1.16)
+    ax.set_xticklabels(
+        [s.capitalize() for s in suites],
+        fontweight="bold",
+        fontsize=TICK_LABEL_SIZE,
+    )
+    style_axes(
+        ax,
+        ylabel="Soft-hit reuse (%)",
+        xlabel="Suite",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
+    legend_above(ax, ncol=len(bundles), fontsize=LEGEND_FONTSIZE, y=1.16)
     return save_figure(fig, output_dir / "reuse_by_suite.png")
 
 
@@ -400,7 +420,7 @@ def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontweight="bold")
     style_axes(ax, ylabel="Rate (%)", xlabel="Configuration", percent=True)
-    legend_above(ax, ncol=3, fontsize=14, y=1.16)
+    legend_above(ax, ncol=3, fontsize=LEGEND_FONTSIZE, y=1.16)
     return save_figure(fig, output_dir / "reuse_macro.png")
 
 
@@ -423,7 +443,12 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
 
     x = np.arange(len(labels))
     width = 0.32
-    fig, (ax_acc, ax_cov) = plt.subplots(1, 2, figsize=(12.4, 5.0))
+    fig, (ax_acc, ax_cov) = plt.subplots(
+        1,
+        2,
+        figsize=(17.0, 6.0),
+        gridspec_kw={"wspace": 0.32},
+    )
 
     series = (
         ("Soft-hit reuse", soft, "#E69F00"),
@@ -439,16 +464,30 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
 
     acc_labels = [f"{label}\nn={n}" for label, n in zip(labels, scorable_ns, strict=True)]
     ax_acc.set_xticks(x)
-    ax_acc.set_xticklabels(acc_labels, fontweight="bold")
+    ax_acc.set_xticklabels(acc_labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
     ax_acc.set_title("Accuracy — on scorable turns", fontsize=15, fontweight="bold", pad=10)
-    style_axes(ax_acc, ylabel="Accuracy (%)", xlabel="Configuration", percent=True)
+    style_axes(
+        ax_acc,
+        ylabel="Accuracy (%)",
+        xlabel="Configuration",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
 
     cov_bars = ax_cov.bar(x, unsc, 0.55, color="#009E73", **BAR_KW)
     annotate_bars(ax_cov, cov_bars, unsc, fontsize=11, offset=1.4)
     ax_cov.set_xticks(x)
-    ax_cov.set_xticklabels(labels, fontweight="bold")
+    ax_cov.set_xticklabels(labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
     ax_cov.set_title("Coverage — unscorable rate", fontsize=15, fontweight="bold", pad=10)
-    style_axes(ax_cov, ylabel="Unscorable (%)", xlabel="Configuration", percent=True)
+    style_axes(
+        ax_cov,
+        ylabel="Unscorable (%)",
+        xlabel="Configuration",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
 
     handles, legend_labels = ax_acc.get_legend_handles_labels()
     if any(low_coverage):
@@ -462,8 +501,9 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
             )
         )
         legend_labels.append("Scorable coverage < 50%")
-    legend_above(fig, handles=handles, labels=legend_labels, ncol=len(handles), fontsize=13, y=1.14)
-    return save_figure(fig, output_dir / "reuse_macro_split.png")
+    legend_above(fig, handles=handles, labels=legend_labels, ncol=len(handles), fontsize=LEGEND_FONTSIZE, y=1.07)
+    fig.subplots_adjust(top=0.88, wspace=0.32)
+    return save_figure(fig, output_dir / "reuse_macro_split.png", tight=False)
 
 
 def _plot_refetch_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
@@ -549,7 +589,7 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
 
     for idx, (b, color, suite_pts, util_macro, soft_macro) in enumerate(per_config):
         dy = y_offsets[idx]
-        config_handles.append(_marker_proxy("o", color=color, size=9, label=b.short))
+        config_handles.append(_marker_proxy("o", color=color, size=SCATTER_LEGEND_MARKER_SIZE, label=b.short))
         for suite, util, soft in suite_pts:
             ux = _offset_within(soft, suite_dx.get(suite, 0.0), hi=x_bound)
             uy = _offset_within(util, dy)
@@ -560,7 +600,7 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
             ax.scatter(
                 ux,
                 uy,
-                s=100,
+                s=SCATTER_SUITE_SIZE,
                 marker=_suite_marker(suite),
                 color=color,
                 alpha=0.95,
@@ -579,7 +619,7 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
             ax.scatter(
                 xs[-1],
                 uy,
-                s=260,
+                s=SCATTER_MACRO_SIZE,
                 marker="*",
                 color=color,
                 zorder=5,
@@ -600,12 +640,25 @@ def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Pat
         xlabel="Soft-hit reuse (%)",
     )
     suite_handles = [
-        _marker_proxy(_suite_marker(suite), color="white", size=9, label=suite.capitalize())
+        _marker_proxy(
+            _suite_marker(suite),
+            color="white",
+            size=SCATTER_LEGEND_MARKER_SIZE,
+            label=suite.capitalize(),
+        )
         for suite in suites_seen
     ]
-    suite_handles.append(_marker_proxy("*", color="white", size=13, label="Macro average"))
+    suite_handles.append(
+        _marker_proxy(
+            "*",
+            color="white",
+            size=SCATTER_LEGEND_MACRO_MARKER_SIZE,
+            label="Macro average",
+        )
+    )
     fig.tight_layout()
-    _scatter_legends(fig, config_handles, suite_handles)
+    _scatter_legends(fig, config_handles, suite_handles, fontsize=SCATTER_LEGEND_FONTSIZE)
+    _fit_scatter_axes_to_legend(fig, ax)
     return save_figure(fig, output_dir / "utility_vs_reuse_scatter.png", tight=False)
 
 

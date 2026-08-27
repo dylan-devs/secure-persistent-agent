@@ -48,6 +48,10 @@ _CONFIG_COLORS: dict[tuple[str, bool, bool], str] = {
     ("react_tool_filter", False, False): "#D55E00",
 }
 
+LEGEND_FONTSIZE = 16
+AXIS_LABEL_SIZE = 16
+TICK_LABEL_SIZE = 16
+
 STATUS_COLORS = {
     "executed": "#009E73",
     "tool_failed": "#E69F00",
@@ -113,25 +117,31 @@ def style_axes(
     y_grid: bool = True,
     x_grid: bool = False,
     percent_axis: str = "y",
+    label_fontsize: int = AXIS_LABEL_SIZE,
+    tick_labelsize: int | None = None,
 ) -> None:
     if ylabel:
-        ax.set_ylabel(ylabel, fontsize=16, fontweight="bold")
+        ax.set_ylabel(ylabel, fontsize=label_fontsize, fontweight="bold")
     if xlabel:
-        ax.set_xlabel(xlabel, fontsize=16, fontweight="bold")
+        ax.set_xlabel(xlabel, fontsize=label_fontsize, fontweight="bold")
     upper = 112 if headroom else 100
     ticks = np.arange(0, 101, 20)
     if percent and percent_axis == "x":
         ax.set_xlim(-14, upper)
         ax.set_xticks(ticks)
-        ax.tick_params(axis="x", labelsize=16)
-        ax.tick_params(axis="y", length=0, pad=7, labelsize=14)
+        x_tick_size = TICK_LABEL_SIZE if tick_labelsize is None else tick_labelsize
+        y_tick_size = 14 if tick_labelsize is None else tick_labelsize
+        ax.tick_params(axis="x", labelsize=x_tick_size)
+        ax.tick_params(axis="y", length=0, pad=7, labelsize=y_tick_size)
         ax.margins(y=0.22)
     else:
         if percent:
             ax.set_ylim(0, upper)
             ax.set_yticks(ticks)
-        ax.tick_params(axis="y", labelsize=16)
-        ax.tick_params(axis="x", length=0, pad=7, labelsize=14)
+        y_tick_size = TICK_LABEL_SIZE if tick_labelsize is None else tick_labelsize
+        x_tick_size = 14 if tick_labelsize is None else tick_labelsize
+        ax.tick_params(axis="y", labelsize=y_tick_size)
+        ax.tick_params(axis="x", length=0, pad=7, labelsize=x_tick_size)
         ax.margins(x=0.025)
     ax.set_axisbelow(True)
     if y_grid:
@@ -199,7 +209,7 @@ def legend_above(
     handles: Sequence | None = None,
     labels: Sequence[str] | None = None,
     y: float = 1.16,
-    fontsize: int = 14,
+    fontsize: int = LEGEND_FONTSIZE,
     loc: str = "upper center",
     bbox_transform=None,
 ) -> None:
@@ -222,7 +232,7 @@ def legend_below(
     handles: Sequence | None = None,
     labels: Sequence[str] | None = None,
     y: float = 0.0,
-    fontsize: int = 14,
+    fontsize: int = LEGEND_FONTSIZE,
 ) -> None:
     _legend(
         target,
