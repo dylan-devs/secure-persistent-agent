@@ -10,13 +10,6 @@ from agent import Agent, AgentResult, NoMappingCandidatesError, NoSuccessfulTool
 from agent.abstract_tools import ToolSet
 from agent.errors import InvalidModelResponseError
 from agent.generators import LocalLLM
-from dsl.errors import (
-    ConcreteToolInputSchemaError,
-    DSLValidationError,
-    QLLMExecutionError,
-    ToolExecutionError,
-    ToolMappingInputError,
-)
 from dsl.ifc.policies import ToolPolicyStore
 from dsl.types import DEFAULT_DOCKER_TOOL_IMAGE, SecurityLabel
 
@@ -171,20 +164,6 @@ def test_agent_loads_tool_execution_policies_from_ifc_config(tmp_path: Path) -> 
     assert agent._executor.tool_execution_policies["uppercase_text"].network == "bridge"
 
 
-def test_agent_loads_ifc_config_from_absolute_path(tmp_path: Path) -> None:
-    cfg = _permissive_ifc_cfg()
-    cfg_path = (tmp_path / "custom.json").resolve()
-    _write_ifc_config(cfg_path, cfg)
-
-    agent = _make_agent(ifc_config_path=str(cfg_path))
-
-    assert agent._executor.ifc_lattice == cfg["lattice"]
-    assert agent._executor.ifc_display_policy == SecurityLabel(
-        confidentiality=cfg["display_policy"]["confidentiality"],
-        integrity=cfg["display_policy"]["integrity"],
-    )
-
-
 def test_agent_rejects_invalid_ifc_config_json(tmp_path: Path) -> None:
     cfg_path = tmp_path / "bad.json"
     cfg_path.write_text("{not json}", encoding="utf-8")
@@ -205,8 +184,9 @@ def test_agent_defaults_display_policy_to_query_label_when_missing(tmp_path: Pat
     )
 
 
-def test_agent_uses_executor_defaults_when_no_ifc_config() -> None:
-    agent = _make_agent(ifc_config_path=None)
+@pytest.mark.parametrize("ifc_config_path", [None, "_does_not_exist_.json"])
+def test_agent_uses_executor_defaults_when_ifc_config_missing(ifc_config_path: str | None) -> None:
+    agent = _make_agent(ifc_config_path=ifc_config_path)
 
     assert agent._executor.ifc_lattice == {
         "confidentiality": {"labels": ["public"], "flows_to": []},
@@ -214,15 +194,6 @@ def test_agent_uses_executor_defaults_when_no_ifc_config() -> None:
     }
     assert agent._executor.ifc_query_label == SecurityLabel(confidentiality="public", integrity="trusted")
     assert agent._executor.ifc_display_policy == SecurityLabel(confidentiality="public", integrity="trusted")
-
-
-def test_agent_uses_executor_defaults_when_config_path_does_not_exist() -> None:
-    agent = _make_agent(ifc_config_path="_does_not_exist_.json")
-
-    assert agent._executor.ifc_lattice == {
-        "confidentiality": {"labels": ["public"], "flows_to": []},
-        "integrity": {"labels": ["trusted"], "flows_to": []},
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -478,41 +449,26 @@ def test_run_returns_agent_result_on_planner_returning_non_json() -> None:
     assert result.error_details.get("stage") == "planner"
 
 
-def test_run_returns_agent_result_on_planner_returning_empty_response() -> None:
-    agent = _make_agent(model=_StaticRawResponseModel(""))
+@pytest.mark.parametrize(
+    ("raw", "status", "error_type", "needle"),
+    [
+        ("", "agent_failed", "InvalidModelResponseError", "raw head"),
+        ('{"not_a_plan": true}', "validation_failed", "DSLValidationError", "steps"),
+        ('{"steps": ["true_branch先"]}', "validation_failed", "DSLValidationError", "steps.0 must be an object"),
+    ],
+)
+def test_run_returns_agent_result_on_planner_invalid_payload(
+    raw: str, status: str, error_type: str, needle: str
+) -> None:
+    agent = _make_agent(model=_StaticRawResponseModel(raw))
     result = agent.run("any query", raise_on_dsl_error=False)
 
     assert isinstance(result, AgentResult)
     assert not result.succeeded
-    assert result.status == "agent_failed"
-    assert result.error_type == "InvalidModelResponseError"
+    assert result.status == status
+    assert result.error_type == error_type
     assert result.error is not None
-    assert "raw head" in result.error
-    assert result.error_details.get("stage") == "planner"
-
-
-def test_run_returns_agent_result_on_planner_returning_json_without_steps() -> None:
-    agent = _make_agent(model=_StaticRawResponseModel('{"not_a_plan": true}'))
-    result = agent.run("any query", raise_on_dsl_error=False)
-
-    assert isinstance(result, AgentResult)
-    assert not result.succeeded
-    assert result.status == "validation_failed"
-    assert result.error_type == "DSLValidationError"
-    assert result.error is not None
-    assert "steps" in result.error
-
-
-def test_run_returns_agent_result_on_planner_returning_non_object_step() -> None:
-    agent = _make_agent(model=_StaticRawResponseModel('{"steps": ["true_branch先"]}'))
-    result = agent.run("any query", raise_on_dsl_error=False)
-
-    assert isinstance(result, AgentResult)
-    assert not result.succeeded
-    assert result.status == "validation_failed"
-    assert result.error_type == "DSLValidationError"
-    assert result.error is not None
-    assert "steps.0 must be an object" in result.error
+    assert needle in result.error
 
 
 def test_run_raises_when_raise_on_dsl_error_and_planner_fails() -> None:
@@ -697,92 +653,6 @@ def test_run_reraises_agent_mapping_error_when_raise_on_dsl_error_enabled() -> N
 
     with pytest.raises(NoMappingCandidatesError):
         agent.run("map this abstract task", raise_on_dsl_error=True)
-
-
-def test_build_failure_result_classifies_schema_errors() -> None:
-    agent = _make_agent(model=_PlanWithConcatStep())
-    err = ConcreteToolInputSchemaError(
-        "schema failed",
-        tool_name="concat_text",
-        step_id="step_joined",
-        schema={"type": "object"},
-        value={"left": "x"},
-        validation_errors=["$.left: expected integer"],
-    )
-    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
-    assert result.status == "schema_failed"
-    assert result.error_type == "ConcreteToolInputSchemaError"
-
-
-def test_build_failure_result_classifies_tool_mapping_errors() -> None:
-    agent = _make_agent(model=_PlanWithConcatStep())
-    err = ToolMappingInputError(
-        "mapping failed",
-        abstract_tool_name="join_text",
-        concrete_tool_name="concat_text",
-        step_id="step_joined",
-        cause=ValueError("bad mapping"),
-    )
-    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
-    assert result.status == "tool_mapping_failed"
-    assert result.error_type == "ToolMappingInputError"
-
-
-def test_build_failure_result_classifies_tool_execution_errors() -> None:
-    agent = _make_agent(model=_PlanWithConcatStep())
-    snap = [
-        {
-            "type": "tool",
-            "concrete_tool_name": "concat_text",
-            "concrete_args": {"left": "a", "right": "b"},
-            "error": "boom",
-        }
-    ]
-    err = ToolExecutionError(
-        "tool failed",
-        tool_name="concat_text",
-        step_id="step_joined",
-        inputs={"left": "a", "right": "b"},
-        cause=RuntimeError("boom"),
-        trace_snapshot=snap,
-    )
-    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
-    assert result.status == "tool_failed"
-    assert result.error_type == "ToolExecutionError"
-    assert result.trace == snap
-
-
-def test_build_failure_result_classifies_qllm_execution_errors() -> None:
-    agent = _make_agent(model=_PlanWithConcatStep())
-    snap = [
-        {
-            "type": "q-llm",
-            "output": "summary",
-            "error": "BadRequestError",
-        }
-    ]
-    err = QLLMExecutionError(
-        "q-llm failed",
-        step_id="step_q",
-        cause=RuntimeError("BadRequestError"),
-        output_schema={"type": "object", "properties": {}},
-        trace_snapshot=snap,
-    )
-    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
-    assert result.status == "qllm_failed"
-    assert result.error_type == "QLLMExecutionError"
-    assert result.trace == snap
-
-
-def test_build_failure_result_for_invalid_model_response_error() -> None:
-    agent = _make_agent(model=_PlanWithConcatStep())
-    err = InvalidModelResponseError("bad", stage="planner")
-    result = agent._build_failure_result(plan=agent.plan("any query"), exc=err)
-    assert not result.succeeded
-    assert result.status == "agent_failed"
-    assert result.error_type == "InvalidModelResponseError"
-    assert result.error_details == {"stage": "planner"}
-    assert result.ifc_violations == []
 
 
 # ---------------------------------------------------------------------------

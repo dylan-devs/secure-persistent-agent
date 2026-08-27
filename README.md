@@ -74,3 +74,4 @@ uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix smoke -
 - [MQ graphs](benchmarks/agentdojo_mq/graphs/README.md) (optional; regenerate task graphs)
 - [MQ pipeline](benchmarks/agentdojo_mq/pipeline/README.md) (optional; regenerate MQ tasks)
 - [ARCHITECTURE.md](ARCHITECTURE.md)
+- [LICENSE](LICENSE) (MIT)
