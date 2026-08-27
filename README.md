@@ -48,7 +48,7 @@ Docker is needed only if a tool policy sets `"execution": {"mode": "docker"}`. B
 
 ## 5. Evaluation
 
-Evaluation configs/commands can be found at [AgentDojo](benchmarks/agentdojo/README.md) (single-query) and [AgentDojo-MQ](benchmarks/agentdojo_mq/README.md) (multi-query). A complete run either AgentDojo or AgentDojo-MQ of one SPA configuration is ~1,081 trials. Start with a smoke run:
+Detailed evaluation commands can be found at [AgentDojo](benchmarks/agentdojo/README.md) and [AgentDojo-MQ](benchmarks/agentdojo_mq/README.md). A complete run with one SPA configuration is ~1,081 trials. Start with a smoke run:
 
 ```bash
 uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
