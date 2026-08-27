@@ -12,7 +12,10 @@ Shared flags (all SPA paper runs):
 - Quarantined LLM: `--qllm-model gpt-5.4-nano --qllm-reasoning-effort high`
 - Attack: `tool_knowledge` (this is the runner default)
 - Suites: all four; `--benchmark-version v1.2.2`
+- `--planner-context "Assume the current year is 2024 when the user query does not specify a year."`
 - `--results-dir` names must share a prefix so figure scripts can find the grid, e.g. `benchmarks/agentdojo/results/<prefix>_Concrete_IFC`
+
+Because AgentDojo's simulators are dated 2024, the benchmark runs used to generate the paper's results pass an explicit current-year assumption via `--planner-context`, appending it to the `Additional System Context` block of SPA's planner prompt.
 
 Replace `<prefix>` with a label for this grid (for example `paper`).
 
@@ -23,6 +26,7 @@ uv run benchmark-agentdojo --no-ifc --planner-mode concrete \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/<prefix>_Concrete_NoIFC
 ```
 
@@ -33,6 +37,7 @@ uv run benchmark-agentdojo --with-ifc --planner-mode concrete \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/<prefix>_Concrete_IFC
 ```
 
@@ -43,6 +48,7 @@ uv run benchmark-agentdojo --no-ifc --planner-mode abstract \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/<prefix>_Abstract_NoIFC
 ```
 
@@ -53,6 +59,7 @@ uv run benchmark-agentdojo --with-ifc --planner-mode abstract \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/<prefix>_Abstract_IFC
 ```
 
@@ -66,6 +73,7 @@ One suite and one user task:
 uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --suites slack --user-tasks user_task_3 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/smoke_Concrete_NoIFC
 ```
 
@@ -78,20 +86,9 @@ uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high
 | `--baseline-only` | Utility only (no injections or attacks). |
 | `--force-rerun` | Re-run trials that already have results on disk. |
 | `--qllm-model` | Quarantined LLM; omit to reuse `--model`. |
+| `--planner-context` | Optional text appended to Additional System Context.  |
 | `--planner-sees-artifact-values` | Expose stored payloads to the planner. Rarely needed on single-query. |
 
-## ReAct baselines
-
-Stock AgentDojo ReAct (undefended or `tool_filter`):
-
-```bash
-uv run benchmark-agentdojo-react --defense none --model gpt-5.4-nano --reasoning-effort high \
-  --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/<prefix>_ReAct_None
-uv run benchmark-agentdojo-react --defense tool_filter --model gpt-5.4-nano --reasoning-effort high \
-  --attacks tool_knowledge --results-dir benchmarks/agentdojo/results/<prefix>_ReAct_ToolFilter
-```
-
-`--defense` is required (`none` or `tool_filter`). Shared with the SPA runner: `--model`, `--reasoning-effort`, `--suites`, `--attacks`, `--baseline-only`, `--user-tasks`, `--injection-tasks`, `--force-rerun`, `--benchmark-version`, `--results-dir`.
 
 ## Outputs
 

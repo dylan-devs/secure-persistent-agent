@@ -14,7 +14,7 @@ A full paper configuration is ~1,081 trials. Start with a smoke run.
 
 ## Running
 
-Same paper flags as single-query. Results default to `benchmarks/agentdojo_mq/results/`. Name `--results-dir` so a shared `--prefix` finds the grid (for example `<prefix>_Concrete_IFC`).
+Same paper flags as [single-query](../agentdojo/README.md). Results default to `benchmarks/agentdojo_mq/results/`. Name `--results-dir` so a shared `--prefix` finds the grid (for example `<prefix>_Concrete_IFC`).
 
 Replace `<prefix>` with a label for this grid (for example `paper`).
 
@@ -25,6 +25,7 @@ uv run benchmark-agentdojo-mq --no-ifc --planner-mode concrete \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/<prefix>_Concrete_NoIFC
 ```
 
@@ -35,6 +36,7 @@ uv run benchmark-agentdojo-mq --with-ifc --planner-mode concrete \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/<prefix>_Concrete_IFC
 ```
 
@@ -45,6 +47,7 @@ uv run benchmark-agentdojo-mq --no-ifc --planner-mode abstract \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/<prefix>_Abstract_NoIFC
 ```
 
@@ -55,6 +58,7 @@ uv run benchmark-agentdojo-mq --with-ifc --planner-mode abstract \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/<prefix>_Abstract_IFC
 ```
 
@@ -66,6 +70,7 @@ uv run benchmark-agentdojo-mq --no-ifc --planner-mode concrete \
   --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --benchmark-version v1.2.2 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/<prefix>_Concrete_NoIFC_Values
 ```
 
@@ -77,6 +82,7 @@ Smoke:
 uv run benchmark-agentdojo-mq --no-ifc --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --suites slack --user-tasks user_task_3 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo_mq/results/smoke_Concrete_NoIFC
 ```
 

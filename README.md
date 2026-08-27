@@ -1,4 +1,4 @@
-# SPA: Secure Plans for Persistent LLM Agents
+# SPA: Securing Persistent LLM Agents Across Queries with Plan-First Information-Flow Control
 
 ## Abstract
 Large language model (LLM) agents increasingly operate over untrusted webpages, documents, tools, and persistent states while exercising authority over security-sensitive resources. 
@@ -27,7 +27,7 @@ cp .env.example .env   # set OPENAI_API_KEY
 
 ## 3. Tests
 
-Offline tests do not call a model. Live tests require `OPENAI_API_KEY` and fail if it is missing (they do not skip).
+Offline tests do not call a model. Live tests require `OPENAI_API_KEY` and fail if it is missing.
 
 ```bash
 uv run pytest -m "not live"
@@ -44,24 +44,25 @@ uv run agent-cli --help
 
 The quarantined LLM defaults to `--model` (and `--provider`). Override with `--qllm-model` / `--qllm-provider` if you want a different model.
 
-Docker is needed only if a tool policy sets `"execution": {"mode": "docker"}`. Then build the runner image once with `uv run python scripts/build_tool_runner_image.py`. Execution-policy details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+Docker is needed only if a tool policy sets `"execution": {"mode": "docker"}`. Build the runner image once with `uv run python scripts/build_tool_runner_image.py`. Execution-policy details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 5. Evaluation
 
-Full grids and paper configs: [AgentDojo](benchmarks/agentdojo/README.md) (single-query) and [AgentDojo-MQ](benchmarks/agentdojo_mq/README.md) (multi-query). A full paper configuration is ~1,081 trials. Start with a smoke run:
+Evaluation configs/commands can be found at [AgentDojo](benchmarks/agentdojo/README.md) (single-query) and [AgentDojo-MQ](benchmarks/agentdojo_mq/README.md) (multi-query). A complete run either AgentDojo or AgentDojo-MQ of one SPA configuration is ~1,081 trials. Start with a smoke run:
 
 ```bash
 uv run benchmark-agentdojo --no-ifc --model gpt-5.4-nano --reasoning-effort high \
   --qllm-model gpt-5.4-nano --qllm-reasoning-effort high \
   --attacks tool_knowledge --suites slack --user-tasks user_task_3 \
+  --planner-context "Assume the current year is 2024 when the user query does not specify a year." \
   --results-dir benchmarks/agentdojo/results/smoke_Concrete_NoIFC
 ```
 
-Omitting `--qllm-model` silently uses `--model`. Paper runs should set both, plus matching `--reasoning-effort` / `--qllm-reasoning-effort`.
+Omitting `--qllm-model` silently uses `--model`. Benchmark runs should set both, plus `--reasoning-effort` / `--qllm-reasoning-effort`, and `--planner-context` (see [AgentDojo](benchmarks/agentdojo/README.md)).
 
 ## 6. Figures
 
-Published plots are in [paper/charts/](paper/charts/). After a local run, pass a `--prefix` that matches the `--results-dir` folder-name prefix (for example `smoke` for `smoke_Concrete_NoIFC`). A smoke run plots only the suites you executed. Re-runs will not match the committed figures bit-for-bit because of LLM sampling.
+After a local run, pass a `--prefix` that matches the `--results-dir` folder-name prefix (for example `smoke` for `smoke_Concrete_NoIFC`). Re-runs may not match the published figures bit-for-bit because of LLM sampling.
 
 ```bash
 uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix smoke --no-show
