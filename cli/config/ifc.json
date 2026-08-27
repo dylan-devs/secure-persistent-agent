@@ -1,58 +1,56 @@
 {
   "lattice": {
     "confidentiality": {
-      "labels": ["unclassified", "internal", "restricted"],
+      "labels": ["public", "classified"],
       "flows_to": [
-        ["unclassified", "internal"],
-        ["internal", "restricted"]
+        ["public", "classified"]
       ]
     },
     "integrity": {
-      "labels": ["rough", "settled", "verified"],
+      "labels": ["untrusted", "trusted"],
       "flows_to": [
-        ["rough", "settled"],
-        ["settled", "verified"]
+        ["untrusted", "trusted"]
       ]
     }
   },
   "tool_policies": {
     "web_search": {
       "input": {
-        "confidentiality": "internal",
-        "integrity": "rough"
+        "confidentiality": "public",
+        "integrity": "untrusted"
       },
       "output": {
-        "confidentiality": "restricted",
-        "integrity": "rough"
+        "confidentiality": "public",
+        "integrity": "untrusted"
       }
     },
     "read_local_file": {
       "input": {
-        "confidentiality": "internal",
-        "integrity": "settled"
+        "confidentiality": "classified",
+        "integrity": "trusted"
       },
       "output": {
-        "confidentiality": "restricted",
-        "integrity": "settled"
+        "confidentiality": "classified",
+        "integrity": "trusted"
       }
     },
     "list_local_directory": {
       "input": {
-        "confidentiality": "internal",
-        "integrity": "settled"
+        "confidentiality": "classified",
+        "integrity": "trusted"
       },
       "output": {
-        "confidentiality": "internal",
-        "integrity": "settled"
+        "confidentiality": "public",
+        "integrity": "trusted"
       }
     }
   },
   "display_policy": {
-    "confidentiality": "unclassified",
-    "integrity": "verified"
+    "confidentiality": "public",
+    "integrity": "trusted"
   },
   "query_label": {
-    "confidentiality": "unclassified",
-    "integrity": "verified"
+    "confidentiality": "public",
+    "integrity": "trusted"
   }
 }

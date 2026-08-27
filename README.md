@@ -67,6 +67,7 @@ After a local run, pass a `--prefix` that matches the `--results-dir` folder-nam
 ```bash
 uv run python -m benchmarks.agentdojo.scripts.visualize_results --prefix smoke --no-show
 ```
+To re-create other published figures see [AgentDojo (single-query)](benchmarks/agentdojo/README.md) and [AgentDojo-MQ (multi-query)](benchmarks/agentdojo_mq/README.md).
 
 ## 7. Docs
 

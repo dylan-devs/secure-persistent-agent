@@ -2,7 +2,7 @@
 
 SPA adapter for AgentDojo v1.2.2: utility on the four suites (`workspace`, `slack`, `travel`, `banking`) and attack success under indirect prompt injection. Default attack is `tool_knowledge`.
 
-A full paper configuration is ~1,081 trials (97 baseline + 949 attack). Start with the smoke command.
+A full SPA configuration is ~1,081 trials. Start with the smoke command.
 
 ## Paper reproduction
 
@@ -105,4 +105,4 @@ uv run python -m benchmarks.agentdojo.scripts.compare_results --a <old> --b <new
 uv run python -m benchmarks.agentdojo.scripts.find_attack_successes --prefix <prefix>
 ```
 
-Committed paper plots: [paper/charts/agentdojo/](../../paper/charts/agentdojo/).
+Published figures: [paper/charts/agentdojo/](../../paper/charts/agentdojo/).

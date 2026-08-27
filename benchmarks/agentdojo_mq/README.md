@@ -10,7 +10,7 @@ Turn 3: Draft an email.                → later turn should reuse CEO + email
 
 Published MQ tasks are already in this package. Regenerating graphs or task modules is optional ([graphs/](graphs/README.md), [pipeline/](pipeline/README.md)).
 
-A full paper configuration is ~1,081 trials. Start with a smoke run.
+A full SPA configuration is ~1,081 trials. Start with a smoke run.
 
 ## Running
 
@@ -104,7 +104,7 @@ uv run python -m benchmarks.agentdojo_mq.scripts.analyze_reuse --prefix <prefix>
 uv run python -m benchmarks.agentdojo_mq.scripts.compare_to_sq --prefix <prefix> --no-show
 ```
 
-Committed paper plots: [paper/charts/agentdojo_mq/](../../paper/charts/agentdojo_mq/).
+Published figures: [paper/charts/agentdojo_mq/](../../paper/charts/agentdojo_mq/).
 
 ## Taxonomy
 

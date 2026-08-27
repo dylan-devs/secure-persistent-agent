@@ -11,7 +11,7 @@ spa/
 ├── tool_runner/    # stdlib-only Docker entrypoint (no agent/dsl imports)
 ├── cli/            # agent-cli, seed/dump helpers, default configs
 ├── benchmarks/     # AgentDojo and AgentDojo-MQ evaluation harnesses
-├── paper/          # paper sources, prompts, published charts
+├── paper/          # paper sources, prompts, published figures
 └── scripts/        # Docker image build and other utilities
 ```
 
@@ -22,13 +22,21 @@ Default IFC and tool config live in [`cli/config/`](cli/config/).
 CLI constructs an `Agent` and calls `Agent.run(query)`. The agent asks the planner for a JSON plan, then `AgentExecutor` hands that plan to `DSLRuntime`. The runtime verifies IFC, executes steps, and returns display outputs plus artifacts for persistence.
 
 ```mermaid
-graph TD
-    CLI["cli/"] --> Agent["agent/"]
-    Agent --> Planner["DSLPlanner"]
-    Agent --> Executor["AgentExecutor"]
-    Executor --> Runtime["dsl/"]
-    Runtime --> IFC["IFC verifier"]
-    Runtime --> Tools["tool implementations"]
+flowchart LR
+    CLI <--> Agent
+
+    subgraph Agent
+        direction LR
+        Planner --> Executor["AgentExecutor"]
+    end
+
+    Executor <--> Runtime
+
+    subgraph Runtime["DSLRuntime"]
+        direction LR
+        IFC["IFC verifier"] --> Steps["DSL Execution"]
+    end
+
 ```
 
 ## Planning modes
@@ -55,8 +63,8 @@ Variable references use `{"var": "name"}` or `{"attr": {"var": "name", "path": [
 
 Implemented in [`dsl/ifc/`](dsl/ifc/). Labels have two independent lattices:
 
-- **Confidentiality** (higher = more secret): join is least upper bound (taint stays tainted).
-- **Integrity** (higher = more trusted): join uses meet on integrity (the weaker source wins).
+- **Confidentiality** (higher = more secret): join is least upper bound.
+- **Integrity** (higher = more trusted): join is greatest lower bound.
 
 Each tool has an input/output policy. Before a tool step runs, the effective label of its inputs (joined with the program-counter label `pc`) must satisfy the policy. `pc` rises inside `condition` and `loop` so control dependence cannot bypass the policy. Display is a sink: refs that fail `display_policy` are rewritten to `"[REDACTED]"` rather than aborting the plan. Non-display violations block execution.
 
