@@ -36,12 +36,3 @@ benchmarks/agentdojo_mq/pipeline/briefs
 
 # TurnBriefs -> Prompts
 benchmarks/agentdojo_mq/pipeline/generated
-
-# Submission Info
-paper/registration_info.md
-
-# Irrelevant Scripts
-scripts/word_count.py
-
-# Thesis
-thesis/

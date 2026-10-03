@@ -36,9 +36,11 @@ Returning stored payloads to the planner restores exactly the untrusted-data cha
 A plan must commit to tool calls before their outputs exist, yet those future values may later determine security-sensitive arguments or control-dependent actions. 
 The system must therefore reason about confidentiality and integrity across both explicit data dependencies and implicit control dependencies before execution begins.
 
-To bridge the gap, we present \textbf{SPA} (\textbf{S}ecure Plans for \textbf{P}ersistent LLM \textbf{A}gents), a plan-first architecture that secures information flow across planning, tool execution, and persistent state. 
+To bridge the gap, we present \textbf{SPA} (\textbf{S}ecuring \textbf{P}ersistent LLM \textbf{A}gents Across Queries with Plan-First
+Information-Flow Control), a plan-first architecture that secures information flow across planning, tool execution, and persistent state. 
 SPA builds on two observations. First, a complete executable plan makes future data and control dependencies explicit enough to verify before any external effect occurs. Second, deciding whether a prior result is reusable generally requires knowing what the result represents, not exposing its concrete payload to the planner.
-SPA protects planning integrity by invoking the planner once per query, before any tool executes, to generate a complete executable plan in a declarative domain-specific language (DSL). 
+SPA protects planning integrity by invoking the planner once per query, before any tool executes, to generate a complete executable plan in a declarative domain-specific language (DSL).
+The DSL is deliberately restricted so that the plan's data and control dependencies are explicit in its syntax and can be checked before execution. It provides six step forms to cover persistent-state access, external tool invocation, structured processing of untrusted text, user-visible output, branching, and iteration.
 Tool outputs and stored payloads are never returned to the planner, preventing untrusted content from rewriting the plan during execution.
 
 Then, SPA protects execution integrity and confidentiality by propagating dual-lattice information-flow control (IFC) through the complete plan. SPA tracks both confidentiality and integrity through explicit data dependencies and control dependencies. 

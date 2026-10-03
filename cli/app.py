@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--qllm-model",
         default=None,
-        help="Optional q-llm model name (enables q-llm execution support).",
+        help="Quarantined LLM model name (default: same as --model).",
     )
     parser.add_argument(
         "--embedding-model",
@@ -89,8 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--qllm-provider",
-        default="openai",
-        help="q-llm provider override for structured generator.",
+        default=None,
+        help="q-llm provider override for structured generator (default: same as --provider).",
     )
     parser.add_argument(
         "--qllm-temperature",
@@ -220,15 +220,14 @@ def main() -> int:
         module_name=args.tool_impl_module,
         module_file=args.tool_impl_file,
     )
-    qllm_client = None
     embedding_model = None
-    if args.qllm_model:
-        provider = args.qllm_provider.strip().lower()
-        qllm_client = create_structured_generator(
-            name=args.qllm_model,
-            provider=provider,
-            temperature=args.qllm_temperature,
-        )
+    qllm_model = args.qllm_model or args.model
+    qllm_provider = (args.qllm_provider or args.provider).strip().lower()
+    qllm_client = create_structured_generator(
+        name=qllm_model,
+        provider=qllm_provider,
+        temperature=args.qllm_temperature,
+    )
     if args.mode == "abstract":
         embedding_model = create_embedding_generator(
             name=args.embedding_model,

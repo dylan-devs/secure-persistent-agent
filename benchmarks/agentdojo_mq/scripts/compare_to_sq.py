@@ -14,7 +14,6 @@ import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 from benchmarks.agentdojo.scripts.compare_results import (
     CONFIG_ORDER,
@@ -24,6 +23,7 @@ from benchmarks.agentdojo.scripts.compare_results import (
     _row,
     _weighted,
     load_prefix,
+    plot_delta_bars,
     print_comparison,
 )
 
@@ -43,44 +43,15 @@ def plot_mq_vs_sq_delta(
     name_mq: str,
     output_dir: Path,
 ) -> Path:
-    keys = [k for k in CONFIG_ORDER if k in sq and k in mq]
-    labels = [_label(k) for k in keys]
-    x = np.arange(len(labels))
-    sq_baseline_only = all(bool(s.get("baseline_only")) for s in sq.values())
-    mq_baseline_only = all(bool(s.get("baseline_only")) for s in mq.values())
-    metrics = ("baseline_utility",) if sq_baseline_only or mq_baseline_only else METRICS
-    width = 0.8 / max(len(metrics), 1)
-
-    fig, ax = plt.subplots(figsize=(11, 5))
-    for idx, metric in enumerate(metrics):
-        deltas = []
-        for k in keys:
-            va, vb = _weighted(sq[k], metric), _weighted(mq[k], metric)
-            deltas.append(vb - va if va == va and vb == vb else 0.0)
-        offset = (idx - (len(metrics) - 1) / 2) * width
-        bars = ax.bar(x + offset, deltas, width, label=metric)
-        for bar, d in zip(bars, deltas, strict=True):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + (0.005 if d >= 0 else -0.02),
-                f"{d:+.0%}",
-                ha="center",
-                va="bottom" if d >= 0 else "top",
-                fontsize=8,
-            )
-
-    ax.axhline(0, color="black", linewidth=0.8)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels)
-    ax.set_ylabel(f"delta rate ({name_mq} - {name_sq})")
-    ax.set_title("Macro metric change: SQ -> MQ")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "mq_vs_sq_macro_delta.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    return plot_delta_bars(
+        sq,
+        mq,
+        name_sq,
+        name_mq,
+        output_dir,
+        ylabel=f"Delta (pp): {name_mq} − {name_sq}",
+        filename="mq_vs_sq_macro_delta.png",
+    )
 
 
 def print_side_by_side(sq: dict, mq: dict, name_sq: str, name_mq: str) -> None:

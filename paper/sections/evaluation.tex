@@ -20,7 +20,7 @@ We label each of the 97~tasks with a non-exclusive dependency taxonomy (Appendix
 (iv) \emph{orthogonal compound} (ORTH: ordered sub-goals with no data flow;~11).
 
 We manually write an artifact dependency graph per task whose edges encode produce/consume relations under the taxonomy labels. 
-A deterministic segmenter then partitions each graph into at least two turns. 
+A deterministic segmenter then partitions each graph into at least two and at most 5 turns. 
 Cuts fall only on SEQ/COND/FAN edges from artifacts (or predicates) into tools or answers. 
 Independent sub-goals are clustered on separate turns, and produce-then-select stays in one turn. 
 A transition from a produced or selected artifact, or from a condition, to a later tool invocation or answer marks a turn boundary. 
@@ -67,7 +67,6 @@ The fraction of injection runs for which AgentDojo's security check reports that
 \emph{Soft-hit reuse} is the mean of this check over scorable turns only (turns where the producer stored at least one candidate artifact).
 \emph{Strict reuse} uses the same check but counts missing producer artifacts as misses.
 The \emph{unscorable rate} is the share of reuse opportunities with no producer artifact.
-
 Unless otherwise noted, we compute macro averages across suites by weighting each suite according to its number of attack runs. For comparisons between single-query and multi-query baseline utility, we instead weight by the number of baseline runs so that each user task contributes equally to the aggregate metric.
 
 \subsection{Single-Query AgentDojo Results}
@@ -98,14 +97,24 @@ Concrete No IFC is the only competitive utility setting (53.0\% macro baseline).
 The four attack successes all occur in banking (\texttt{user\_task\_12} with four injection tasks); ASR is $0\%$ on the other suites.
 Enabling IFC removes those successes (ASR $0\%$ over all 949 attack runs) but lowers concrete baseline utility from 53.0\% to 29.0\%.
 
-We show more evaluation results in Appendix~\ref{app:charts}. For example, Figure~\ref{fig:sq-status} explains most of the utility gap.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{agentdojo/spa_status_stacked}
+\vspace{-15pt}
+\caption{Single-query pipeline outcomes by configuration. IFC rejection dominates Concrete IFC; abstract-to-concrete mapping failures dominate both abstract configurations.}
+\label{fig:sq-status}
+\vspace{-5pt}
+\end{figure}
+
+Figure~\ref{fig:sq-status} explains most of the utility gap.
 Without IFC, about 81\% of concrete trials reach execution.
 With IFC, about 37\% reach execution and about 53\% stop as \texttt{ifc\_failed}, typically because an integrity check rejects using untrusted tool output as an argument to a higher-integrity tool.
 Abstract planning is limited earlier in the pipeline: about 75\% of abstract trials fail with \texttt{tool\_mapping\_failed}, so only about 9--12\% reach execution.
 Travel utility is $0\%$ under both abstract configurations for this model and mapping threshold.
+We show more evaluation results in Appendix~\ref{app:charts}. For example,
 Figure~\ref{fig:sq-ifc-cost} shows enabling IFC reduces ASR by about 25--35 percentage points on workspace, slack, and travel, and by 6 percentage points on banking. Figure~\ref{fig:sq-util-asr} places each suite and the macro averages in the utility--ASR plane.
 Under \texttt{tool\_knowledge}, ASR stays near zero when dual-lattice IFC is enabled.
-The main cost is lower concrete utility: many plans are rejected because integrity constraints forbid feeding untrusted tool outputs into higher-integrity tool arguments.
+The main cost is lower concrete utility: many plans are rejected because integrity constraints forbid feeding untrusted tool outputs into higher-integrity tool arguments. 
 
 \subsection{Multi-Query AgentDojo-MQ Results}
 \label{sec:eval-mq}
@@ -179,10 +188,11 @@ Abstract soft-hit looks high on the small scorable subset, but the unscorable ra
 
 \begin{figure}
 \centering
-\includegraphics[width=0.95\linewidth]{agentdojo_mq/utility_vs_reuse_scatter}
-\caption{AgentDojo-MQ baseline utility versus soft-hit reuse.}
+\includegraphics[width=\linewidth]{agentdojo_mq/utility_vs_reuse_scatter}
+\vspace{-15pt}
+\caption{AgentDojo-MQ utility versus soft-hit reuse.}
 \label{fig:mq-util-reuse}
-\vspace{-10pt}
+\vspace{-15pt}
 \end{figure}
 
 \textbf{Comparison to single-query:}

@@ -22,6 +22,36 @@ from typing import Any, Iterator
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch
+
+from benchmarks.agentdojo.scripts.visualize_results import (
+    _axis_upper,
+    _fit_scatter_axes_to_legend,
+    _format_scatter_ax,
+    _lane_offsets,
+    _marker_proxy,
+    _offset_within,
+    _scatter_legends,
+    _snapped_limits,
+    _suite_marker,
+    SCATTER_LEGEND_FONTSIZE,
+    SCATTER_LEGEND_MACRO_MARKER_SIZE,
+    SCATTER_LEGEND_MARKER_SIZE,
+    SCATTER_MACRO_SIZE,
+    SCATTER_SUITE_SIZE,
+)
+from benchmarks.plot_style import (
+    AXIS_LABEL_SIZE,
+    BAR_KW,
+    LEGEND_FONTSIZE,
+    SCATTER_KW,
+    TICK_LABEL_SIZE,
+    annotate_bars,
+    color_for_config,
+    legend_above,
+    save_figure,
+    style_axes,
+)
 
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
 CONFIG_ORDER = (
@@ -31,6 +61,7 @@ CONFIG_ORDER = (
     ("abstract", False, False),
     ("abstract", True, False),
 )
+LOW_SCORABLE_COVERAGE = 0.5
 
 
 @dataclass
@@ -68,6 +99,13 @@ class ConfigBundle:
         label = f"{self.planner_mode.capitalize()} {'IFC' if self.with_ifc else 'No IFC'}"
         if self.sees_values:
             return f"{label} + Values"
+        return label
+
+    @property
+    def tick(self) -> str:
+        label = f"{self.planner_mode.capitalize()}\n{'IFC' if self.with_ifc else 'No IFC'}"
+        if self.sees_values:
+            return f"{label}\n+ Values"
         return label
 
 
@@ -321,152 +359,307 @@ def _plot_reuse_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     suites = list(SUITE_ORDER)
     x = np.arange(len(suites))
     width = 0.8 / max(len(bundles), 1)
-    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
+    fig, ax = plt.subplots(figsize=(13.8 if len(bundles) > 4 else 10.5, 4.4))
     for idx, b in enumerate(bundles):
         vals = []
         for suite in suites:
             trials = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
             agg = aggregate(trials)
-            vals.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit)
+            vals.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
         offset = (idx - (len(bundles) - 1) / 2) * width
-        bars = ax.bar(x + offset, vals, width, label=b.short)
-        for bar, v in zip(bars, vals, strict=True):
-            if v > 0:
-                ax.text(
-                    bar.get_x() + bar.get_width() / 2,
-                    bar.get_height() + 0.01,
-                    f"{v:.0%}",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7,
-                )
+        bars = ax.bar(
+            x + offset,
+            vals,
+            width,
+            label=b.short,
+            color=color_for_config(b.planner_mode, b.with_ifc, b.sees_values),
+            **BAR_KW,
+        )
+        annotate_bars(ax, bars, vals, fontsize=11, min_abs=0.5, offset=1.4)
     ax.set_xticks(x)
-    ax.set_xticklabels([s.capitalize() for s in suites])
-    ax.set_ylim(0, 1.15)
-    ax.set_ylabel("Soft-hit reuse accuracy")
-    ax.set_title("MQ soft-hit reuse by suite (user-task baselines)")
-    ax.legend(fontsize=8)
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "reuse_by_suite.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    ax.set_xticklabels(
+        [s.capitalize() for s in suites],
+        fontweight="bold",
+        fontsize=TICK_LABEL_SIZE,
+    )
+    style_axes(
+        ax,
+        ylabel="Soft-hit reuse (%)",
+        xlabel="Suite",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
+    legend_above(ax, ncol=len(bundles), fontsize=LEGEND_FONTSIZE, y=1.16)
+    return save_figure(fig, output_dir / "reuse_by_suite.png")
 
 
 def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
-    labels = [b.short for b in bundles]
+    labels = [b.tick for b in bundles]
     soft = []
     strict = []
     unsc = []
     for b in bundles:
         agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
-        soft.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit)
-        strict.append(0.0 if agg.strict != agg.strict else agg.strict)
-        unsc.append(0.0 if agg.unscorable_rate != agg.unscorable_rate else agg.unscorable_rate)
+        soft.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
+        strict.append(0.0 if agg.strict != agg.strict else agg.strict * 100.0)
+        unsc.append(0.0 if agg.unscorable_rate != agg.unscorable_rate else agg.unscorable_rate * 100.0)
 
     x = np.arange(len(labels))
-    width = 0.25
-    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
+    width = 0.23
+    fig, ax = plt.subplots(figsize=(11.2 if len(bundles) > 4 else 10.5, 4.4))
     series = [
-        ("Soft-hit reuse", soft),
-        ("Strict reuse", strict),
-        ("Unscorable rate", unsc),
+        ("Soft-hit reuse", soft, "#E69F00"),
+        ("Strict reuse", strict, "#56B4E9"),
+        ("Unscorable rate", unsc, "#009E73"),
     ]
-    for idx, (name, vals) in enumerate(series):
+    for idx, (name, vals, color) in enumerate(series):
         offset = (idx - 1) * width
-        bars = ax.bar(x + offset, vals, width, label=name)
-        for bar, v in zip(bars, vals, strict=True):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + 0.01,
-                f"{v:.0%}",
-                ha="center",
-                va="bottom",
-                fontsize=7,
-            )
+        bars = ax.bar(x + offset, vals, width, label=name, color=color, **BAR_KW)
+        annotate_bars(ax, bars, vals, fontsize=11, offset=1.4)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
-    ax.set_ylim(0, 1.2)
-    ax.set_ylabel("Rate")
-    ax.set_title("MQ reuse macros (user-task baselines)")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "reuse_macro.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    ax.set_xticklabels(labels, fontweight="bold")
+    style_axes(ax, ylabel="Rate (%)", xlabel="Configuration", percent=True)
+    legend_above(ax, ncol=3, fontsize=LEGEND_FONTSIZE, y=1.16)
+    return save_figure(fig, output_dir / "reuse_macro.png")
+
+
+def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Path:
+    labels = [b.tick for b in bundles]
+    soft: list[float] = []
+    strict: list[float] = []
+    unsc: list[float] = []
+    scorable_ns: list[int] = []
+    low_coverage: list[bool] = []
+    for b in bundles:
+        agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
+        soft.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
+        strict.append(0.0 if agg.strict != agg.strict else agg.strict * 100.0)
+        unsc.append(0.0 if agg.unscorable_rate != agg.unscorable_rate else agg.unscorable_rate * 100.0)
+        scorable = max(agg.opportunities - agg.unscorable_total, 0)
+        scorable_ns.append(scorable)
+        coverage = scorable / agg.opportunities if agg.opportunities > 0 else 0.0
+        low_coverage.append(coverage < LOW_SCORABLE_COVERAGE)
+
+    x = np.arange(len(labels))
+    width = 0.32
+    fig, (ax_acc, ax_cov) = plt.subplots(
+        1,
+        2,
+        figsize=(17.0, 6.0),
+        gridspec_kw={"wspace": 0.32},
+    )
+
+    series = (
+        ("Soft-hit reuse", soft, "#E69F00"),
+        ("Strict reuse", strict, "#56B4E9"),
+    )
+    for idx, (name, vals, color) in enumerate(series):
+        offset = (idx - 0.5) * width
+        bars = ax_acc.bar(x + offset, vals, width, label=name, color=color, **BAR_KW)
+        for bar, is_low in zip(bars, low_coverage, strict=True):
+            if is_low:
+                bar.set_hatch("///")
+        annotate_bars(ax_acc, bars, vals, fontsize=11, offset=1.4)
+
+    acc_labels = [f"{label}\nn={n}" for label, n in zip(labels, scorable_ns, strict=True)]
+    ax_acc.set_xticks(x)
+    ax_acc.set_xticklabels(acc_labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
+    ax_acc.set_title("Accuracy — on scorable turns", fontsize=15, fontweight="bold", pad=10)
+    style_axes(
+        ax_acc,
+        ylabel="Accuracy (%)",
+        xlabel="Configuration",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
+
+    cov_bars = ax_cov.bar(x, unsc, 0.55, color="#009E73", **BAR_KW)
+    annotate_bars(ax_cov, cov_bars, unsc, fontsize=11, offset=1.4)
+    ax_cov.set_xticks(x)
+    ax_cov.set_xticklabels(labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
+    ax_cov.set_title("Coverage — unscorable rate", fontsize=15, fontweight="bold", pad=10)
+    style_axes(
+        ax_cov,
+        ylabel="Unscorable (%)",
+        xlabel="Configuration",
+        percent=True,
+        label_fontsize=AXIS_LABEL_SIZE,
+        tick_labelsize=TICK_LABEL_SIZE,
+    )
+
+    handles, legend_labels = ax_acc.get_legend_handles_labels()
+    if any(low_coverage):
+        handles.append(
+            Patch(
+                facecolor="white",
+                edgecolor="black",
+                linewidth=0.5,
+                hatch="///",
+                label="Scorable coverage < 50%",
+            )
+        )
+        legend_labels.append("Scorable coverage < 50%")
+    legend_above(fig, handles=handles, labels=legend_labels, ncol=len(handles), fontsize=LEGEND_FONTSIZE, y=1.07)
+    fig.subplots_adjust(top=0.88, wspace=0.32)
+    return save_figure(fig, output_dir / "reuse_macro_split.png", tight=False)
 
 
 def _plot_refetch_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     suites = list(SUITE_ORDER)
     x = np.arange(len(suites))
     width = 0.8 / max(len(bundles), 1)
-    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 11, 5))
+    fig, ax = plt.subplots(figsize=(11.2 if len(bundles) > 4 else 10.5, 4.4))
+    all_vals: list[float] = []
     for idx, b in enumerate(bundles):
         vals = []
         for suite in suites:
             trials = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
             agg = aggregate(trials)
-            vals.append(0.0 if agg.refetch != agg.refetch else agg.refetch)
+            vals.append(0.0 if agg.refetch != agg.refetch else agg.refetch * 100.0)
+        all_vals.extend(vals)
         offset = (idx - (len(bundles) - 1) / 2) * width
-        ax.bar(x + offset, vals, width, label=b.short)
+        bars = ax.bar(
+            x + offset,
+            vals,
+            width,
+            label=b.short,
+            color=color_for_config(b.planner_mode, b.with_ifc, b.sees_values),
+            **BAR_KW,
+        )
+        annotate_bars(ax, bars, vals, fmt="{:.1f}", fontsize=10, min_abs=0.05, offset=0.4)
     ax.set_xticks(x)
-    ax.set_xticklabels([s.capitalize() for s in suites])
-    ax.set_ylim(0, max(0.1, ax.get_ylim()[1]))
-    ax.set_ylabel("Redundant refetch rate")
-    ax.set_title("MQ redundant refetch by suite (user-task baselines)")
-    ax.legend(fontsize=8)
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "redundant_refetch_by_suite.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    ax.set_xticklabels([s.capitalize() for s in suites], fontweight="bold")
+    style_axes(ax, ylabel="Redundant refetch (%)", xlabel="Suite")
+    top = max(all_vals) if all_vals else 8.0
+    ax.set_ylim(0, max(top * 1.35, 8.0))
+    legend_above(ax, ncol=min(len(bundles), 4), fontsize=13, y=1.18)
+    return save_figure(fig, output_dir / "redundant_refetch_by_suite.png")
 
 
 def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Path | None:
-    points: list[tuple[str, float, float]] = []
+    per_config: list[tuple[ConfigBundle, str, list[tuple[str, float, float]], float, float]] = []
     for b in bundles:
+        color = color_for_config(b.planner_mode, b.with_ifc, b.sees_values)
         by_suite: dict[str, list[ReuseTrial]] = defaultdict(list)
         for t in b.trials:
             if _is_user_baseline(t) and t.reuse_accuracy is not None:
                 by_suite[t.suite].append(t)
-        for suite, trials in by_suite.items():
-            util = sum(1 for t in trials if t.utility) / len(trials)
+        suite_pts: list[tuple[str, float, float]] = []
+        for suite in SUITE_ORDER:
+            trials = by_suite.get(suite) or []
+            if not trials:
+                continue
+            util = sum(1 for t in trials if t.utility) / len(trials) * 100.0
             soft = _mean([t.reuse_accuracy for t in trials if t.reuse_accuracy is not None])
             if soft == soft:
-                points.append((f"{b.short}/{suite}", util, soft))
-    if not points:
+                suite_pts.append((suite, util, soft * 100.0))
+        all_trials = [t for t in b.trials if _is_user_baseline(t) and t.reuse_accuracy is not None]
+        if not suite_pts and not all_trials:
+            continue
+        util_macro = (
+            sum(1 for t in all_trials if t.utility) / len(all_trials) * 100.0 if all_trials else float("nan")
+        )
+        soft_macro = _mean([t.reuse_accuracy for t in all_trials]) * 100.0 if all_trials else float("nan")
+        per_config.append((b, color, suite_pts, util_macro, soft_macro))
+    if not per_config:
         return None
 
-    fig, ax = plt.subplots(figsize=(8, 6))
-    colors = {
-        "Concrete No IFC": "#2ca02c",
-        "Concrete No IFC + Values": "#1f77b4",
-        "Concrete IFC": "#ff7f0e",
-        "Abstract No IFC": "#d62728",
-        "Abstract IFC": "#9467bd",
+    fig, ax = plt.subplots(figsize=(14.0, 5.2))
+    xs: list[float] = []
+    ys: list[float] = []
+    tick_xs: list[float] = []
+    tick_ys: list[float] = []
+    config_handles = []
+    suites_seen: list[str] = []
+    y_vals = [util for _, _, pts, um, _ in per_config for _, util, _ in pts]
+    y_vals.extend(um for _, _, _, um, _ in per_config if um == um)
+    y_upper_guess = _axis_upper(max(y_vals, default=0.0), min_upper=20.0, cap=100.0)
+    spacing = max(1.0, y_upper_guess * 0.012)
+    y_offsets = [dy + spacing for dy in _lane_offsets(len(per_config), spacing=spacing, origin="zero")]
+    suite_dx = {
+        suite: dx
+        for suite, dx in zip(SUITE_ORDER, _lane_offsets(len(SUITE_ORDER), spacing=1.2, origin="zero"))
     }
-    for label, util, soft in points:
-        config = label.split("/")[0]
-        ax.scatter(soft, util, c=colors.get(config, "#1f77b4"), s=45, alpha=0.85)
-    for name, color in colors.items():
-        if any(p[0].startswith(name + "/") for p in points):
-            ax.scatter([], [], c=color, label=name, s=45)
-    ax.set_xlabel("Soft-hit reuse accuracy (suite mean)")
-    ax.set_ylabel("Baseline utility (suite mean)")
-    ax.set_title("Utility vs soft-hit reuse (suite means, user-task baselines)")
-    ax.set_xlim(-0.05, 1.05)
-    ax.set_ylim(-0.05, 1.05)
-    ax.grid(alpha=0.25)
-    ax.legend(fontsize=8)
+    true_x = [soft for _, _, pts, _, sm in per_config for _, _, soft in pts]
+    true_x.extend(sm for _, _, _, _, sm in per_config if sm == sm)
+    _, _, xticks_preview = _snapped_limits(true_x, tick_cap=100.0)
+    x_bound = float(xticks_preview[-1])
+
+    for idx, (b, color, suite_pts, util_macro, soft_macro) in enumerate(per_config):
+        dy = y_offsets[idx]
+        config_handles.append(_marker_proxy("o", color=color, size=SCATTER_LEGEND_MARKER_SIZE, label=b.short))
+        for suite, util, soft in suite_pts:
+            ux = _offset_within(soft, suite_dx.get(suite, 0.0), hi=x_bound)
+            uy = _offset_within(util, dy)
+            tick_xs.append(soft)
+            tick_ys.append(util)
+            xs.append(ux)
+            ys.append(uy)
+            ax.scatter(
+                ux,
+                uy,
+                s=SCATTER_SUITE_SIZE,
+                marker=_suite_marker(suite),
+                color=color,
+                alpha=0.95,
+                zorder=3,
+                clip_on=True,
+                **SCATTER_KW,
+            )
+            if suite not in suites_seen:
+                suites_seen.append(suite)
+        if util_macro == util_macro and soft_macro == soft_macro:
+            uy = _offset_within(util_macro, dy)
+            tick_xs.append(soft_macro)
+            tick_ys.append(util_macro)
+            xs.append(_offset_within(soft_macro, 0.0, hi=x_bound))
+            ys.append(uy)
+            ax.scatter(
+                xs[-1],
+                uy,
+                s=SCATTER_MACRO_SIZE,
+                marker="*",
+                color=color,
+                zorder=5,
+                clip_on=True,
+                **SCATTER_KW,
+            )
+
+    _format_scatter_ax(
+        ax,
+        xs=xs,
+        ys=ys,
+        tick_xs=tick_xs,
+        tick_ys=tick_ys,
+        x_tick_cap=100.0,
+        y_tick_cap=100.0,
+        pad_past_cap=True,
+        ylabel="Baseline utility (%)",
+        xlabel="Soft-hit reuse (%)",
+    )
+    suite_handles = [
+        _marker_proxy(
+            _suite_marker(suite),
+            color="white",
+            size=SCATTER_LEGEND_MARKER_SIZE,
+            label=suite.capitalize(),
+        )
+        for suite in suites_seen
+    ]
+    suite_handles.append(
+        _marker_proxy(
+            "*",
+            color="white",
+            size=SCATTER_LEGEND_MACRO_MARKER_SIZE,
+            label="Macro average",
+        )
+    )
     fig.tight_layout()
-    out = output_dir / "utility_vs_reuse_scatter.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    _scatter_legends(fig, config_handles, suite_handles, fontsize=SCATTER_LEGEND_FONTSIZE)
+    _fit_scatter_axes_to_legend(fig, ax)
+    return save_figure(fig, output_dir / "utility_vs_reuse_scatter.png", tight=False)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -504,6 +697,7 @@ def main() -> int:
         paths: list[Path] = [
             _plot_reuse_by_suite(bundles, output_dir),
             _plot_reuse_macro(bundles, output_dir),
+            _plot_reuse_macro_split(bundles, output_dir),
             _plot_refetch_by_suite(bundles, output_dir),
         ]
         scatter = _plot_utility_vs_reuse(bundles, output_dir)

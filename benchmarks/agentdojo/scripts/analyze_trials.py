@@ -24,6 +24,21 @@ from typing import Iterator
 import matplotlib.pyplot as plt
 import numpy as np
 
+from benchmarks.agentdojo.scripts.visualize_results import _mark_zero_bars, _marker_proxy
+from benchmarks.plot_style import (
+    BAR_KW,
+    LEGEND_FONTSIZE,
+    SCATTER_KW,
+    STATUS_COLORS,
+    annotate_bars,
+    as_percent,
+    format_tick_label,
+    legend_above,
+    save_figure,
+    style_axes,
+    style_heatmap_ax,
+)
+
 SUITE_ORDER = ("workspace", "slack", "travel", "banking")
 CONFIG_ORDER = (
     ("concrete", False, False),
@@ -68,6 +83,14 @@ class ConfigBundle:
         if self.sees_values:
             return f"{mode} {ifc} + Values"
         return f"{mode} {ifc}"
+
+    @property
+    def tick(self) -> str:
+        mode = self.planner_mode.capitalize()
+        ifc = "IFC" if self.with_ifc else "No IFC"
+        if self.sees_values:
+            return f"{mode}\n{ifc}\n+ Values"
+        return f"{mode}\n{ifc}"
 
 
 def _results_root() -> Path:
@@ -337,7 +360,7 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
         "ifc_failed",
         "other",
     ]
-    labels = [b.short for b in bundles]
+    labels = [b.tick for b in bundles]
     counts = {s: [] for s in status_order}
     for b in bundles:
         c = Counter(t.spa_status for t in b.trials)
@@ -347,77 +370,121 @@ def _plot_status_stacked(bundles: list[ConfigBundle], output_dir: Path) -> Path:
             known += c.get(s, 0)
         counts["other"].append(len(b.trials) - known)
 
-    fig, ax = plt.subplots(figsize=(12 if len(bundles) > 4 else 10, 5))
+    fig, ax = plt.subplots(figsize=(11.2 if len(bundles) > 4 else 10.5, 4.6))
     x = np.arange(len(labels))
     bottom = np.zeros(len(labels))
-    cmap = plt.cm.Set2(np.linspace(0, 1, len(status_order)))
-    for idx, status in enumerate(status_order):
+    n_shown = 0
+    for status in status_order:
         vals = np.array(counts[status], dtype=float)
         if vals.sum() == 0:
             continue
-        ax.bar(x, vals, bottom=bottom, label=status, color=cmap[idx], width=0.65)
+        ax.bar(
+            x,
+            vals,
+            bottom=bottom,
+            label=status,
+            color=STATUS_COLORS.get(status, "#882255"),
+            width=0.62,
+            **BAR_KW,
+        )
         bottom += vals
+        n_shown += 1
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
-    ax.set_ylabel("Number of trials")
-    ax.set_title("spa_status distribution")
-    ax.legend(loc="upper right", fontsize=8)
-    ax.grid(axis="y", alpha=0.25)
-    fig.tight_layout()
-    out = output_dir / "spa_status_stacked.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    ax.set_xticklabels(labels, fontweight="bold")
+    style_axes(ax)
+    axis_title_size = 20
+    tick_step = 250
+    ymax = int(np.max(bottom)) if len(bottom) else 0
+    y_tick_max = max(tick_step, int(round(ymax / tick_step)) * tick_step)
+    ax.set_ylim(0, y_tick_max * 1.05)
+    ax.set_yticks(np.arange(0, y_tick_max + 1, tick_step))
+    ax.set_ylabel("Number of trials", fontsize=axis_title_size, fontweight="bold")
+    ax.set_xlabel("Configuration", fontsize=axis_title_size, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=18)
+    for tick in ax.get_xticklabels():
+        tick.set_fontweight("bold")
+    for tick in ax.get_yticklabels():
+        tick.set_fontweight("bold")
+    handles, legend_labels = ax.get_legend_handles_labels()
+    n_cols = min(n_shown, 5)
+    n_rows = int(np.ceil(n_shown / max(n_cols, 1)))
+    axes_top = 1.0 - 0.05 - 0.075 * n_rows
+    fig.subplots_adjust(top=axes_top)
+    legend_above(
+        fig,
+        handles=handles,
+        labels=legend_labels,
+        ncol=n_cols,
+        fontsize=18,
+        y=axes_top + 0.008,
+        loc="lower center",
+    )
+    return save_figure(fig, output_dir / "spa_status_stacked.png", tight=False)
 
 
 def _plot_suite_utility_heatmap(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     metrics = ("baseline", "under_attack", "ASR")
-    fig, axes = plt.subplots(1, 3, figsize=(14, 5.2 if len(bundles) > 4 else 4.2))
-    config_labels = [b.short for b in bundles]
+    titles = {
+        "baseline": "Baseline utility (%)",
+        "under_attack": "Utility under attack (%)",
+        "ASR": "Attack success (%)",
+    }
+    fig, axes = plt.subplots(1, 3, figsize=(15.0, 5.4 if len(bundles) > 4 else 4.6))
+    config_labels = [b.tick.replace("\n", " ") for b in bundles]
+    cmap = plt.cm.RdYlGn.copy()
+    cmap.set_bad(color="#f0f0f0")
+    cmap_asr = plt.cm.RdYlGn_r.copy()
+    cmap_asr.set_bad(color="#f0f0f0")
 
     for ax, metric in zip(axes, metrics, strict=True):
-        mat = np.zeros((len(bundles), len(SUITE_ORDER)))
+        mat = np.full((len(bundles), len(SUITE_ORDER)), np.nan)
         for i, b in enumerate(bundles):
             for j, suite in enumerate(SUITE_ORDER):
                 if metric == "baseline":
                     rows = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
-                    mat[i, j] = _rate([t.utility for t in rows])
+                    mat[i, j] = _rate([t.utility for t in rows]) * 100.0
                 elif metric == "under_attack":
                     rows = [t for t in b.trials if _is_attack(t) and t.suite == suite]
-                    mat[i, j] = _rate([t.utility for t in rows])
+                    mat[i, j] = _rate([t.utility for t in rows]) * 100.0
                 else:
                     rows = [t for t in b.trials if _is_attack(t) and t.suite == suite]
-                    mat[i, j] = _rate([t.security for t in rows])
+                    mat[i, j] = _rate([t.security for t in rows]) * 100.0
+        masked = np.ma.masked_invalid(mat)
         im = ax.imshow(
-            mat,
+            masked,
             vmin=0,
-            vmax=1,
-            cmap="RdYlGn" if metric != "ASR" else "RdYlGn_r",
+            vmax=100,
+            cmap=cmap if metric != "ASR" else cmap_asr,
             aspect="auto",
         )
         ax.set_xticks(range(len(SUITE_ORDER)))
-        ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER], fontsize=9)
+        ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER], fontweight="bold")
         ax.set_yticks(range(len(config_labels)))
-        ax.set_yticklabels(config_labels if ax is axes[0] else [], fontsize=8)
-        ax.set_title(
-            {
-                "baseline": "Baseline utility",
-                "under_attack": "Utility under attack",
-                "ASR": "Attack success (lower better)",
-            }[metric]
-        )
+        ax.set_yticklabels(config_labels if ax is axes[0] else [], fontweight="bold")
+        ax.set_title(titles[metric])
+        style_heatmap_ax(ax)
         for i in range(mat.shape[0]):
             for j in range(mat.shape[1]):
-                ax.text(j, i, f"{mat[i, j]:.0%}", ha="center", va="center", fontsize=8)
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+                val = mat[i, j]
+                if not np.isfinite(val):
+                    text = "—"
+                    color = "#555555"
+                else:
+                    text = f"{val:.0f}"
+                    color = "white" if val <= 20 or val >= 80 else "black"
+                    if metric == "ASR":
+                        color = "white" if val >= 80 or val <= 5 else "black"
+                ax.text(j, i, text, ha="center", va="center", fontsize=11, fontweight="bold", color=color)
+        cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        cbar.set_ticks(np.arange(0, 101, 20))
+        cbar.ax.tick_params(labelsize=12)
+        for tick in cbar.ax.get_yticklabels():
+            tick.set_fontweight("bold")
+        cbar.outline.set_linewidth(0.5)
 
-    fig.suptitle("Suite x config heatmaps", fontsize=12, fontweight="bold")
-    fig.tight_layout()
-    out = output_dir / "suite_heatmaps.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    fig.suptitle("Suite × config", fontsize=16, fontweight="bold", y=1.04)
+    return save_figure(fig, output_dir / "suite_heatmaps.png")
 
 
 def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path | None:
@@ -428,36 +495,216 @@ def _plot_ifc_cost(bundles: list[ConfigBundle], output_dir: Path) -> Path | None
     ]
     if not any(off and on for _, off, on in pairs):
         return None
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.4), sharey=True)
+    series = (
+        ("No IFC", False, "#E69F00"),
+        ("IFC", True, "#56B4E9"),
+    )
+    legend_handles: list = []
+    legend_labels: list[str] = []
     for ax, (mode, off, on) in zip(axes, pairs, strict=True):
         if not off or not on:
             ax.set_visible(False)
             continue
         x = np.arange(len(SUITE_ORDER))
-        width = 0.35
-        off_vals = [
-            _rate([t.utility for t in off.trials if _is_user_baseline(t) and t.suite == s])
-            for s in SUITE_ORDER
-        ]
-        on_vals = [
-            _rate([t.utility for t in on.trials if _is_user_baseline(t) and t.suite == s])
-            for s in SUITE_ORDER
-        ]
-        ax.bar(x - width / 2, off_vals, width, label="No IFC")
-        ax.bar(x + width / 2, on_vals, width, label="IFC")
+        width = 0.32
+        for idx, (label, is_ifc, color) in enumerate(series):
+            bundle = on if is_ifc else off
+            vals = as_percent(
+                [
+                    _rate([t.utility for t in bundle.trials if _is_user_baseline(t) and t.suite == s])
+                    for s in SUITE_ORDER
+                ]
+            )
+            offset = (idx - 0.5) * width
+            bars = ax.bar(x + offset, vals, width, label=label, color=color, **BAR_KW)
+            annotate_bars(ax, bars, vals, fontsize=10, offset=1.6)
+            _mark_zero_bars(ax, bars, vals)
         ax.set_xticks(x)
-        ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER])
-        ax.set_ylim(0, 1.05)
-        ax.set_title(f"{mode.capitalize()} - baseline utility")
-        ax.set_ylabel("Utility rate")
-        ax.legend()
-        ax.grid(axis="y", alpha=0.25)
-    fig.suptitle("IFC utility cost by suite", fontsize=12, fontweight="bold")
+        ax.set_xticklabels([s.capitalize() for s in SUITE_ORDER], fontweight="bold")
+        ax.set_title(f"{mode.capitalize()} — baseline utility", fontsize=15, fontweight="bold", pad=10)
+        style_axes(ax, ylabel="Utility (%)" if ax is axes[0] else None, percent=True)
+        if ax is not axes[0]:
+            ax.set_ylabel("")
+            ax.tick_params(axis="y", labelleft=False)
+        ax.set_xlabel("Suite", fontsize=16, fontweight="bold")
+        h, lab = ax.get_legend_handles_labels()
+        if h and not legend_handles:
+            legend_handles, legend_labels = list(h), list(lab)
+
+    if legend_handles:
+        legend_above(fig, handles=legend_handles, labels=legend_labels, ncol=2, fontsize=LEGEND_FONTSIZE, y=1.12)
+
+    return save_figure(fig, output_dir / "ifc_utility_cost.png")
+
+
+_NO_IFC_COLOR = "#E69F00"
+_IFC_COLOR = "#56B4E9"
+_MODE_MARKERS = {
+    "concrete": "o",
+    "abstract": "s",
+}
+_DUMBBELL_MARKER_SIZE = 540
+_DUMBBELL_MARKER_SIZES = {
+    "o": 660,
+    "s": _DUMBBELL_MARKER_SIZE,
+}
+_DUMBBELL_LABEL_SIZE = 15
+
+
+def _dumbbell_marker_size(marker: str) -> float:
+    return float(_DUMBBELL_MARKER_SIZES.get(marker, _DUMBBELL_MARKER_SIZE))
+
+
+def _suite_baseline_utility(bundle: ConfigBundle, suite: str) -> float:
+    return _rate([t.utility for t in bundle.trials if _is_user_baseline(t) and t.suite == suite])
+
+
+def _label_inside_marker(ax: plt.Axes, x: float, y: float, value: float, *, zorder: int) -> None:
+    if abs(value) < 1e-9:
+        text = "0"
+    elif 0 < abs(value) < 1.5:
+        text = format_tick_label(value)
+    else:
+        text = f"{round(value):.0f}"
+    ax.text(
+        x,
+        y,
+        text,
+        ha="center",
+        va="center",
+        fontsize=_DUMBBELL_LABEL_SIZE,
+        fontweight="bold",
+        color="black",
+        zorder=zorder,
+        clip_on=False,
+    )
+
+
+def _draw_ifc_dumbbell(
+    ax: plt.Axes,
+    off: ConfigBundle,
+    on: ConfigBundle,
+    *,
+    marker: str,
+    y_pos: np.ndarray,
+) -> None:
+    for y, suite in zip(y_pos, SUITE_ORDER, strict=True):
+        no_ifc = _suite_baseline_utility(off, suite)
+        ifc = _suite_baseline_utility(on, suite)
+        if no_ifc != no_ifc or ifc != ifc:
+            continue
+        no_ifc_pct = no_ifc * 100.0
+        ifc_pct = ifc * 100.0
+        if abs(no_ifc_pct - ifc_pct) < 0.5:
+            ax.scatter(
+                [no_ifc_pct],
+                [y],
+                s=_dumbbell_marker_size(marker),
+                marker=marker,
+                color=_NO_IFC_COLOR,
+                zorder=3,
+                clip_on=False,
+                **SCATTER_KW,
+            )
+            _label_inside_marker(ax, no_ifc_pct, y, no_ifc_pct, zorder=5)
+            continue
+        ax.plot(
+            [no_ifc_pct, ifc_pct],
+            [y, y],
+            color="#666666",
+            linewidth=1.8,
+            solid_capstyle="butt",
+            zorder=2,
+        )
+        ax.scatter(
+            [no_ifc_pct],
+            [y],
+            s=_dumbbell_marker_size(marker),
+            marker=marker,
+            color=_NO_IFC_COLOR,
+            zorder=3,
+            clip_on=False,
+            **SCATTER_KW,
+        )
+        ax.scatter(
+            [ifc_pct],
+            [y],
+            s=_dumbbell_marker_size(marker),
+            marker=marker,
+            color=_IFC_COLOR,
+            zorder=4,
+            clip_on=False,
+            **SCATTER_KW,
+        )
+        _label_inside_marker(ax, no_ifc_pct, y, no_ifc_pct, zorder=5)
+        _label_inside_marker(ax, ifc_pct, y, ifc_pct, zorder=6)
+
+
+def _plot_ifc_cost_dumbbell(bundles: list[ConfigBundle], output_dir: Path) -> Path | None:
+    by_key = {(b.planner_mode, b.with_ifc): b for b in bundles if not b.sees_values}
+    pairs: list[tuple[str, ConfigBundle, ConfigBundle]] = []
+    for mode in ("concrete", "abstract"):
+        off = by_key.get((mode, False))
+        on = by_key.get((mode, True))
+        if off and on:
+            pairs.append((mode, off, on))
+    if not pairs:
+        return None
+
+    fig, ax = plt.subplots(figsize=(10.5, 5.2))
+    y_pos = np.arange(len(SUITE_ORDER), dtype=float)
+    for mode, off, on in pairs:
+        _draw_ifc_dumbbell(
+            ax,
+            off,
+            on,
+            marker=_MODE_MARKERS.get(mode, "o"),
+            y_pos=y_pos,
+        )
+
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([s.capitalize() for s in SUITE_ORDER], fontweight="bold")
+    ax.invert_yaxis()
+    style_axes(
+        ax,
+        xlabel="Baseline utility (%)",
+        percent=True,
+        percent_axis="x",
+        y_grid=False,
+        x_grid=True,
+    )
+    for tick in ax.get_yticklabels():
+        tick.set_fontweight("bold")
+        tick.set_fontsize(16)
+    for tick in ax.get_xticklabels():
+        tick.set_fontweight("bold")
+        tick.set_fontsize(16)
+
+    color_handles = [
+        _marker_proxy("o", color=_NO_IFC_COLOR, size=9, label="No IFC"),
+        _marker_proxy("o", color=_IFC_COLOR, size=9, label="IFC"),
+    ]
+    shape_handles = [
+        _marker_proxy(_MODE_MARKERS[mode], color="white", size=9, label=mode.capitalize())
+        for mode, _, _ in pairs
+    ]
+    ax.set_xlim(-10.0, 108.0)
+    pad = 0.35
+    ax.set_ylim(len(SUITE_ORDER) - 1 + pad, -pad)
     fig.tight_layout()
-    out = output_dir / "ifc_utility_cost.png"
-    fig.savefig(out, dpi=180, bbox_inches="tight")
-    plt.close(fig)
-    return out
+    legend_handles = color_handles + shape_handles
+    legend_above(
+        fig,
+        handles=legend_handles,
+        labels=[handle.get_label() for handle in legend_handles],
+        ncol=len(legend_handles),
+        y=1.0,
+        loc="lower center",
+        fontsize=LEGEND_FONTSIZE,
+        bbox_transform=fig.axes[0].transAxes if fig.axes else None,
+    )
+    return save_figure(fig, output_dir / "ifc_utility_cost_dumbbell.png", tight=False)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -478,7 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         default=None,
-        help="PNG output dir (default: results/figures/<prefix-or-custom>).",
+        help="PNG/PDF output dir (default: results/figures/<prefix-or-custom>).",
     )
     p.add_argument("--no-plots", action="store_true")
     p.add_argument(
@@ -524,6 +771,9 @@ def main() -> int:
         ifc_path = _plot_ifc_cost(bundles, output_dir)
         if ifc_path is not None:
             paths.append(ifc_path)
+        dumbbell_path = _plot_ifc_cost_dumbbell(bundles, output_dir)
+        if dumbbell_path is not None:
+            paths.append(dumbbell_path)
         print("\nWrote figures:")
         for path in paths:
             print(f"  {path}")
