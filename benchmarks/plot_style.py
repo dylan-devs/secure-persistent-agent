@@ -250,7 +250,7 @@ def annotate_bars(
     bars,
     values: Sequence[float],
     *,
-    fmt: str = "{:.0f}",
+    fmt: str = "{:.1f}",
     fontsize: int = 11,
     rotation: int = 0,
     min_abs: float = 0.0,

@@ -16,6 +16,9 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 
+from benchmarks.evaluation_metrics import WEIGHTING_DESCRIPTION, finite_or_nan, format_rate, weighted_metric
+from benchmarks.agentdojo.scripts.visualize_results import _mark_unavailable_bars
+
 from benchmarks.plot_style import (
     AXIS_LABEL_SIZE,
     BAR_KW,
@@ -110,25 +113,7 @@ def _row(summary: dict[str, Any], suite: str) -> dict[str, Any]:
 
 
 def _weighted(summary: dict[str, Any], metric: str) -> float:
-    rows = list(summary.get("rows") or [])
-    if not rows:
-        return float("nan")
-    # Attack-run weighted when available; else baseline_runs (baseline-only summaries).
-    if all("attack_runs" in r for r in rows) and metric != "baseline_utility":
-        weights = [int(r["attack_runs"]) for r in rows]
-    elif all("baseline_runs" in r for r in rows):
-        weights = [int(r["baseline_runs"]) for r in rows]
-    else:
-        weights = [1] * len(rows)
-    values = []
-    for r in rows:
-        if metric not in r:
-            return float("nan")
-        values.append(float(r[metric]))
-    total = sum(weights)
-    if total == 0:
-        return float("nan")
-    return sum(v * w for v, w in zip(values, weights, strict=True)) / total
+    return weighted_metric(list(summary.get("rows") or []), metric)
 
 
 def print_comparison(a: dict, b: dict, name_a: str, name_b: str) -> None:
@@ -143,7 +128,7 @@ def print_comparison(a: dict, b: dict, name_a: str, name_b: str) -> None:
             "comparing baseline_utility only."
         )
 
-    print(f"\n=== Macro averages: {name_a} -> {name_b} ===")
+    print(f"\n=== Aggregates: {name_a} -> {name_b} ({WEIGHTING_DESCRIPTION}) ===")
     for key in keys:
         print(f"\n  {_label(key)}")
         for metric in metrics:
@@ -157,8 +142,11 @@ def print_comparison(a: dict, b: dict, name_a: str, name_b: str) -> None:
     for key in keys:
         print(f"\n  {_label(key)}")
         for suite in SUITE_ORDER:
-            va = _row(a[key], suite)["baseline_utility"]
-            vb = _row(b[key], suite)["baseline_utility"]
+            va = finite_or_nan(_row(a[key], suite).get("baseline_utility"))
+            vb = finite_or_nan(_row(b[key], suite).get("baseline_utility"))
+            if not np.isfinite(va) or not np.isfinite(vb):
+                print(f"    {suite:10s}  {format_rate(va)} -> {format_rate(vb)}  (d n/a)")
+                continue
             print(f"    {suite:10s}  {va:.1%} -> {vb:.1%}  (d {vb - va:+.1%})")
 
 
@@ -186,7 +174,7 @@ def plot_delta_bars(
         deltas = []
         for k in keys:
             va, vb = _weighted(a[k], metric), _weighted(b[k], metric)
-            deltas.append((vb - va) * 100.0 if va == va and vb == vb else 0.0)
+            deltas.append((vb - va) * 100.0)
         offset = (idx - (len(metrics) - 1) / 2) * width
         bars = ax.bar(
             x + offset,
@@ -197,6 +185,7 @@ def plot_delta_bars(
             **BAR_KW,
         )
         annotate_bars(ax, bars, deltas, fmt="{:+.1f}", fontsize=11, offset=0.6, min_abs=0.05)
+        _mark_unavailable_bars(ax, bars, deltas)
 
     reference_line(ax, 0)
     ax.set_xticks(x)

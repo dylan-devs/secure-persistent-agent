@@ -14,6 +14,9 @@ import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import math
+
+from benchmarks.evaluation_metrics import WEIGHTING_DESCRIPTION, finite_or_nan, format_rate
 
 from benchmarks.agentdojo.scripts.compare_results import (
     CONFIG_ORDER,
@@ -56,7 +59,7 @@ def plot_mq_vs_sq_delta(
 
 def print_side_by_side(sq: dict, mq: dict, name_sq: str, name_mq: str) -> None:
     keys = [k for k in CONFIG_ORDER if k in sq and k in mq]
-    print(f"\n=== Side-by-side macros: {name_sq} vs {name_mq} ===")
+    print(f"\n=== Side-by-side aggregates: {name_sq} vs {name_mq} ({WEIGHTING_DESCRIPTION}) ===")
     for key in keys:
         print(f"\n  {_label(key)}")
         for metric in METRICS:
@@ -70,8 +73,11 @@ def print_side_by_side(sq: dict, mq: dict, name_sq: str, name_mq: str) -> None:
     for key in keys:
         print(f"\n  {_label(key)}")
         for suite in SUITE_ORDER:
-            va = float(_row(sq[key], suite)["baseline_utility"])
-            vb = float(_row(mq[key], suite)["baseline_utility"])
+            va = finite_or_nan(_row(sq[key], suite).get("baseline_utility"))
+            vb = finite_or_nan(_row(mq[key], suite).get("baseline_utility"))
+            if not math.isfinite(va) or not math.isfinite(vb):
+                print(f"    {suite:10s}  {name_sq}={format_rate(va)}  {name_mq}={format_rate(vb)}  (d n/a)")
+                continue
             print(f"    {suite:10s}  {name_sq}={va:.1%}  {name_mq}={vb:.1%}  (d {vb - va:+.1%})")
 
 

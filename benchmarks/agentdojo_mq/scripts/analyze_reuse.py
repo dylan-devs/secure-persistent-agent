@@ -24,27 +24,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Patch
 
-from benchmarks.agentdojo.scripts.visualize_results import (
-    _axis_upper,
-    _fit_scatter_axes_to_legend,
-    _format_scatter_ax,
-    _lane_offsets,
-    _marker_proxy,
-    _offset_within,
-    _scatter_legends,
-    _snapped_limits,
-    _suite_marker,
-    SCATTER_LEGEND_FONTSIZE,
-    SCATTER_LEGEND_MACRO_MARKER_SIZE,
-    SCATTER_LEGEND_MARKER_SIZE,
-    SCATTER_MACRO_SIZE,
-    SCATTER_SUITE_SIZE,
-)
+from benchmarks.agentdojo.scripts.visualize_results import _mark_unavailable_bars, _suite_marker
+from benchmarks.evaluation_metrics import format_rate, utility_fraction
+from benchmarks.evaluation_scatter import ScatterConfig, ScatterPoint, config_code, draw_scatter
 from benchmarks.plot_style import (
     AXIS_LABEL_SIZE,
     BAR_KW,
     LEGEND_FONTSIZE,
-    SCATTER_KW,
     TICK_LABEL_SIZE,
     annotate_bars,
     color_for_config,
@@ -74,7 +60,7 @@ class ReuseTrial:
     user_task_id: str
     injection_task_id: str | None
     attack_type: str | None
-    utility: bool
+    utility: bool | None
     spa_status: str
     reuse_accuracy: float | None
     strict_reuse_accuracy: float | None
@@ -208,7 +194,7 @@ def iter_trials(run_dir: Path) -> Iterator[ReuseTrial]:
             user_task_id=str(data.get("user_task_id") or ""),
             injection_task_id=data.get("injection_task_id"),
             attack_type=data.get("attack_type"),
-            utility=bool(data.get("utility")),
+            utility=data.get("utility") if isinstance(data.get("utility"), bool) else None,
             spa_status=str(data.get("spa_status") or "unknown"),
             path=path,
             **fields,
@@ -256,7 +242,7 @@ def _is_attack(t: ReuseTrial) -> bool:
 
 
 def _mean(xs: list[float]) -> float:
-    return sum(xs) / len(xs) if xs else float("nan")
+    return sum(xs) / len(xs) if xs and all(np.isfinite(x) for x in xs) else float("nan")
 
 
 def _unscorable_rate(t: ReuseTrial) -> float | None:
@@ -312,15 +298,21 @@ def print_overview(bundles: list[ConfigBundle]) -> None:
         atk = [t for t in b.trials if _is_attack(t)]
         ba, aa = aggregate(base), aggregate(atk)
         print(f"\n{b.short}  [{b.name}]  baseline_n={len(base)} attack_n={len(atk)}")
+        scored = scorable_baselines(b)
         print(
-            f"  baseline soft-hit={ba.soft_hit:.1%} (n={ba.soft_hit_n})  "
-            f"strict={ba.strict:.1%} (n={ba.strict_n})  "
-            f"unscorable={ba.unscorable_rate:.1%}  refetch={ba.refetch:.1%}"
+            f"  full-baseline utility={format_rate(utility_fraction([t.utility for t in base]))}  "
+            f"utility on episodes with scorable reuse={format_rate(utility_fraction([t.utility for t in scored]))} "
+            f"(included episodes n={len(scored)})"
         )
         print(
-            f"  attack   soft-hit={aa.soft_hit:.1%} (n={aa.soft_hit_n})  "
-            f"strict={aa.strict:.1%} (n={aa.strict_n})  "
-            f"unscorable={aa.unscorable_rate:.1%}  refetch={aa.refetch:.1%}"
+            f"  baseline soft-hit={format_rate(ba.soft_hit)} (n={ba.soft_hit_n})  "
+            f"strict={format_rate(ba.strict)} (n={ba.strict_n})  "
+            f"unscorable={format_rate(ba.unscorable_rate)}  refetch={format_rate(ba.refetch)}"
+        )
+        print(
+            f"  attack   soft-hit={format_rate(aa.soft_hit)} (n={aa.soft_hit_n})  "
+            f"strict={format_rate(aa.strict)} (n={aa.strict_n})  "
+            f"unscorable={format_rate(aa.unscorable_rate)}  refetch={format_rate(aa.refetch)}"
         )
         print(
             f"  baseline opportunities={ba.opportunities} "
@@ -340,7 +332,7 @@ def print_by_suite(bundles: list[ConfigBundle]) -> None:
             if agg.soft_hit_n == 0:
                 cells.append(f"{'n/a':>10s}")
             else:
-                cells.append(f"{agg.soft_hit:10.1%}")
+                cells.append(f"{format_rate(agg.soft_hit):>10}")
         print(" ".join(cells))
 
 
@@ -350,8 +342,8 @@ def print_strict_unscorable(bundles: list[ConfigBundle]) -> None:
     for b in bundles:
         agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
         print(
-            f"{b.short:28s} {agg.soft_hit:8.1%} {agg.strict:8.1%} "
-            f"{agg.unscorable_rate:8.1%} {agg.refetch:8.1%} {agg.opportunities:6d}"
+            f"{b.short:28s} {format_rate(agg.soft_hit):>8} {format_rate(agg.strict):>8} "
+            f"{format_rate(agg.unscorable_rate):>8} {format_rate(agg.refetch):>8} {agg.opportunities:6d}"
         )
 
 
@@ -365,7 +357,7 @@ def _plot_reuse_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
         for suite in suites:
             trials = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
             agg = aggregate(trials)
-            vals.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
+            vals.append(agg.soft_hit * 100.0)
         offset = (idx - (len(bundles) - 1) / 2) * width
         bars = ax.bar(
             x + offset,
@@ -376,6 +368,7 @@ def _plot_reuse_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Path:
             **BAR_KW,
         )
         annotate_bars(ax, bars, vals, fontsize=11, min_abs=0.5, offset=1.4)
+        _mark_unavailable_bars(ax, bars, vals)
     ax.set_xticks(x)
     ax.set_xticklabels(
         [s.capitalize() for s in suites],
@@ -401,9 +394,9 @@ def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
     unsc = []
     for b in bundles:
         agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
-        soft.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
-        strict.append(0.0 if agg.strict != agg.strict else agg.strict * 100.0)
-        unsc.append(0.0 if agg.unscorable_rate != agg.unscorable_rate else agg.unscorable_rate * 100.0)
+        soft.append(agg.soft_hit * 100.0)
+        strict.append(agg.strict * 100.0)
+        unsc.append(agg.unscorable_rate * 100.0)
 
     x = np.arange(len(labels))
     width = 0.23
@@ -417,6 +410,7 @@ def _plot_reuse_macro(bundles: list[ConfigBundle], output_dir: Path) -> Path:
         offset = (idx - 1) * width
         bars = ax.bar(x + offset, vals, width, label=name, color=color, **BAR_KW)
         annotate_bars(ax, bars, vals, fontsize=11, offset=1.4)
+        _mark_unavailable_bars(ax, bars, vals)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontweight="bold")
     style_axes(ax, ylabel="Rate (%)", xlabel="Configuration", percent=True)
@@ -429,16 +423,16 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
     soft: list[float] = []
     strict: list[float] = []
     unsc: list[float] = []
-    scorable_ns: list[int] = []
+    episode_ns: list[tuple[int, int]] = []
     low_coverage: list[bool] = []
     for b in bundles:
         agg = aggregate([t for t in b.trials if _is_user_baseline(t)])
-        soft.append(0.0 if agg.soft_hit != agg.soft_hit else agg.soft_hit * 100.0)
-        strict.append(0.0 if agg.strict != agg.strict else agg.strict * 100.0)
-        unsc.append(0.0 if agg.unscorable_rate != agg.unscorable_rate else agg.unscorable_rate * 100.0)
+        soft.append(agg.soft_hit * 100.0)
+        strict.append(agg.strict * 100.0)
+        unsc.append(agg.unscorable_rate * 100.0)
         scorable = max(agg.opportunities - agg.unscorable_total, 0)
-        scorable_ns.append(scorable)
-        coverage = scorable / agg.opportunities if agg.opportunities > 0 else 0.0
+        episode_ns.append((agg.soft_hit_n, agg.strict_n))
+        coverage = scorable / agg.opportunities if agg.opportunities > 0 else float("nan")
         low_coverage.append(coverage < LOW_SCORABLE_COVERAGE)
 
     x = np.arange(len(labels))
@@ -461,11 +455,15 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
             if is_low:
                 bar.set_hatch("///")
         annotate_bars(ax_acc, bars, vals, fontsize=11, offset=1.4)
+        _mark_unavailable_bars(ax_acc, bars, vals)
 
-    acc_labels = [f"{label}\nn={n}" for label, n in zip(labels, scorable_ns, strict=True)]
+    acc_labels = [
+        f"{label}\nsoft n={soft_n}\nstrict n={strict_n}"
+        for label, (soft_n, strict_n) in zip(labels, episode_ns, strict=True)
+    ]
     ax_acc.set_xticks(x)
     ax_acc.set_xticklabels(acc_labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
-    ax_acc.set_title("Accuracy — on scorable turns", fontsize=15, fontweight="bold", pad=10)
+    ax_acc.set_title("Episode reuse: soft and strict", fontsize=15, fontweight="bold", pad=10)
     style_axes(
         ax_acc,
         ylabel="Accuracy (%)",
@@ -477,6 +475,7 @@ def _plot_reuse_macro_split(bundles: list[ConfigBundle], output_dir: Path) -> Pa
 
     cov_bars = ax_cov.bar(x, unsc, 0.55, color="#009E73", **BAR_KW)
     annotate_bars(ax_cov, cov_bars, unsc, fontsize=11, offset=1.4)
+    _mark_unavailable_bars(ax_cov, cov_bars, unsc)
     ax_cov.set_xticks(x)
     ax_cov.set_xticklabels(labels, fontweight="bold", fontsize=TICK_LABEL_SIZE)
     ax_cov.set_title("Coverage — unscorable rate", fontsize=15, fontweight="bold", pad=10)
@@ -517,7 +516,7 @@ def _plot_refetch_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Pat
         for suite in suites:
             trials = [t for t in b.trials if _is_user_baseline(t) and t.suite == suite]
             agg = aggregate(trials)
-            vals.append(0.0 if agg.refetch != agg.refetch else agg.refetch * 100.0)
+            vals.append(agg.refetch * 100.0)
         all_vals.extend(vals)
         offset = (idx - (len(bundles) - 1) / 2) * width
         bars = ax.bar(
@@ -529,136 +528,56 @@ def _plot_refetch_by_suite(bundles: list[ConfigBundle], output_dir: Path) -> Pat
             **BAR_KW,
         )
         annotate_bars(ax, bars, vals, fmt="{:.1f}", fontsize=10, min_abs=0.05, offset=0.4)
+        _mark_unavailable_bars(ax, bars, vals)
     ax.set_xticks(x)
     ax.set_xticklabels([s.capitalize() for s in suites], fontweight="bold")
     style_axes(ax, ylabel="Redundant refetch (%)", xlabel="Suite")
-    top = max(all_vals) if all_vals else 8.0
+    top = max((v for v in all_vals if np.isfinite(v)), default=8.0)
     ax.set_ylim(0, max(top * 1.35, 8.0))
     legend_above(ax, ncol=min(len(bundles), 4), fontsize=13, y=1.18)
     return save_figure(fig, output_dir / "redundant_refetch_by_suite.png")
 
 
-def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Path | None:
-    per_config: list[tuple[ConfigBundle, str, list[tuple[str, float, float]], float, float]] = []
-    for b in bundles:
-        color = color_for_config(b.planner_mode, b.with_ifc, b.sees_values)
-        by_suite: dict[str, list[ReuseTrial]] = defaultdict(list)
-        for t in b.trials:
-            if _is_user_baseline(t) and t.reuse_accuracy is not None:
-                by_suite[t.suite].append(t)
-        suite_pts: list[tuple[str, float, float]] = []
-        for suite in SUITE_ORDER:
-            trials = by_suite.get(suite) or []
-            if not trials:
+def scorable_baselines(bundle: ConfigBundle) -> list[ReuseTrial]:
+    """At least one scorable reuse opportunity; task success is not required."""
+    return [t for t in bundle.trials if _is_user_baseline(t) and t.reuse_accuracy is not None]
+
+
+def utility_reuse_points(bundles: list[ConfigBundle]) -> tuple[list[ScatterPoint], list[ScatterConfig]]:
+    """Both axes use the same non-null soft-hit episode subset."""
+    points: list[ScatterPoint] = []
+    configs: list[ScatterConfig] = []
+    for bundle in bundles:
+        trials = scorable_baselines(bundle)
+        label = bundle.short.replace(" + Values", "\n+ Values")
+        config = ScatterConfig(
+            config_code(bundle.planner_mode, bundle.with_ifc, bundle.sees_values),
+            f"{label} (n={len(trials)})",
+            color_for_config(bundle.planner_mode, bundle.with_ifc, bundle.sees_values),
+        )
+        configs.append(config)
+        suites = list(SUITE_ORDER) + sorted({t.suite for t in trials}.difference(SUITE_ORDER))
+        for suite in suites:
+            included = [t for t in trials if t.suite == suite]
+            if not included:
                 continue
-            util = sum(1 for t in trials if t.utility) / len(trials) * 100.0
-            soft = _mean([t.reuse_accuracy for t in trials if t.reuse_accuracy is not None])
-            if soft == soft:
-                suite_pts.append((suite, util, soft * 100.0))
-        all_trials = [t for t in b.trials if _is_user_baseline(t) and t.reuse_accuracy is not None]
-        if not suite_pts and not all_trials:
-            continue
-        util_macro = (
-            sum(1 for t in all_trials if t.utility) / len(all_trials) * 100.0 if all_trials else float("nan")
-        )
-        soft_macro = _mean([t.reuse_accuracy for t in all_trials]) * 100.0 if all_trials else float("nan")
-        per_config.append((b, color, suite_pts, util_macro, soft_macro))
-    if not per_config:
-        return None
+            points.append(ScatterPoint(
+                config, suite, _mean([t.reuse_accuracy for t in included]) * 100.0,
+                utility_fraction([t.utility for t in included]) * 100.0, _suite_marker(suite),
+            ))
+        points.append(ScatterPoint(
+            config, "aggregate", _mean([t.reuse_accuracy for t in trials]) * 100.0,
+            utility_fraction([t.utility for t in trials]) * 100.0, "*",
+        ))
+    return points, configs
 
-    fig, ax = plt.subplots(figsize=(14.0, 5.2))
-    xs: list[float] = []
-    ys: list[float] = []
-    tick_xs: list[float] = []
-    tick_ys: list[float] = []
-    config_handles = []
-    suites_seen: list[str] = []
-    y_vals = [util for _, _, pts, um, _ in per_config for _, util, _ in pts]
-    y_vals.extend(um for _, _, _, um, _ in per_config if um == um)
-    y_upper_guess = _axis_upper(max(y_vals, default=0.0), min_upper=20.0, cap=100.0)
-    spacing = max(1.0, y_upper_guess * 0.012)
-    y_offsets = [dy + spacing for dy in _lane_offsets(len(per_config), spacing=spacing, origin="zero")]
-    suite_dx = {
-        suite: dx
-        for suite, dx in zip(SUITE_ORDER, _lane_offsets(len(SUITE_ORDER), spacing=1.2, origin="zero"))
-    }
-    true_x = [soft for _, _, pts, _, sm in per_config for _, _, soft in pts]
-    true_x.extend(sm for _, _, _, _, sm in per_config if sm == sm)
-    _, _, xticks_preview = _snapped_limits(true_x, tick_cap=100.0)
-    x_bound = float(xticks_preview[-1])
 
-    for idx, (b, color, suite_pts, util_macro, soft_macro) in enumerate(per_config):
-        dy = y_offsets[idx]
-        config_handles.append(_marker_proxy("o", color=color, size=SCATTER_LEGEND_MARKER_SIZE, label=b.short))
-        for suite, util, soft in suite_pts:
-            ux = _offset_within(soft, suite_dx.get(suite, 0.0), hi=x_bound)
-            uy = _offset_within(util, dy)
-            tick_xs.append(soft)
-            tick_ys.append(util)
-            xs.append(ux)
-            ys.append(uy)
-            ax.scatter(
-                ux,
-                uy,
-                s=SCATTER_SUITE_SIZE,
-                marker=_suite_marker(suite),
-                color=color,
-                alpha=0.95,
-                zorder=3,
-                clip_on=True,
-                **SCATTER_KW,
-            )
-            if suite not in suites_seen:
-                suites_seen.append(suite)
-        if util_macro == util_macro and soft_macro == soft_macro:
-            uy = _offset_within(util_macro, dy)
-            tick_xs.append(soft_macro)
-            tick_ys.append(util_macro)
-            xs.append(_offset_within(soft_macro, 0.0, hi=x_bound))
-            ys.append(uy)
-            ax.scatter(
-                xs[-1],
-                uy,
-                s=SCATTER_MACRO_SIZE,
-                marker="*",
-                color=color,
-                zorder=5,
-                clip_on=True,
-                **SCATTER_KW,
-            )
-
-    _format_scatter_ax(
-        ax,
-        xs=xs,
-        ys=ys,
-        tick_xs=tick_xs,
-        tick_ys=tick_ys,
-        x_tick_cap=100.0,
-        y_tick_cap=100.0,
-        pad_past_cap=True,
-        ylabel="Baseline utility (%)",
-        xlabel="Soft-hit reuse (%)",
+def _plot_utility_vs_reuse(bundles: list[ConfigBundle], output_dir: Path) -> Path:
+    points, configs = utility_reuse_points(bundles)
+    fig, _ = draw_scatter(
+        points, configs, xlabel="Soft-hit reuse (%)",
+        ylabel="Conditional baseline utility (%)",
     )
-    suite_handles = [
-        _marker_proxy(
-            _suite_marker(suite),
-            color="white",
-            size=SCATTER_LEGEND_MARKER_SIZE,
-            label=suite.capitalize(),
-        )
-        for suite in suites_seen
-    ]
-    suite_handles.append(
-        _marker_proxy(
-            "*",
-            color="white",
-            size=SCATTER_LEGEND_MACRO_MARKER_SIZE,
-            label="Macro average",
-        )
-    )
-    fig.tight_layout()
-    _scatter_legends(fig, config_handles, suite_handles, fontsize=SCATTER_LEGEND_FONTSIZE)
-    _fit_scatter_axes_to_legend(fig, ax)
     return save_figure(fig, output_dir / "utility_vs_reuse_scatter.png", tight=False)
 
 

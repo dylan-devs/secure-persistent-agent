@@ -15,6 +15,7 @@ Example::
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -32,7 +33,6 @@ from benchmarks.plot_style import (
     STATUS_COLORS,
     annotate_bars,
     as_percent,
-    format_tick_label,
     legend_above,
     save_figure,
     style_axes,
@@ -240,8 +240,11 @@ def print_status_breakdown(bundles: list[ConfigBundle]) -> None:
     for b in bundles:
         c = Counter(t.spa_status for t in b.trials)
         total = len(b.trials)
-        parts = ", ".join(f"{k}={v} ({v / total:.0%})" for k, v in c.most_common())
-        print(f"  {b.short:28s}  {parts}")
+        print(f"\n  {b.short} [{b.name}] - all stored trials n={total}")
+        print(f"  {'Status':24s} {'Count':>8s} {'Percent':>10s}")
+        for status, count in c.most_common():
+            print(f"  {status:24s} {count:8d} {count / total:10.1%}")
+        print(f"  {'TOTAL':24s} {total:8d} {'100.0%' if total else 'n/a':>10s}")
 
     print("\n=== spa_status on failed-utility trials ===")
     for b in bundles:
@@ -250,6 +253,34 @@ def print_status_breakdown(bundles: list[ConfigBundle]) -> None:
         total = len(fails) or 1
         parts = ", ".join(f"{k}={v} ({v / total:.0%})" for k, v in c.most_common(8))
         print(f"  {b.short:28s}  n_fail={len(fails)}  {parts}")
+
+
+def write_status_counts(bundles: list[ConfigBundle], output_dir: Path) -> Path:
+    """Export exact status counts for every stored trial, including diagnostics.
+
+    This uses the same population as the stacked status chart. The denominator
+    is saved with every row; percentages are not rounded in the CSV.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / "spa_status_counts.csv"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=["configuration", "status", "count", "total_trials", "percent_trials"],
+        )
+        writer.writeheader()
+        for bundle in bundles:
+            total = len(bundle.trials)
+            counts = Counter(trial.spa_status for trial in bundle.trials)
+            for status, count in counts.most_common():
+                writer.writerow({
+                    "configuration": bundle.name,
+                    "status": status,
+                    "count": count,
+                    "total_trials": total,
+                    "percent_trials": 100 * count / total,
+                })
+    return path
 
 
 def print_error_types(bundles: list[ConfigBundle]) -> None:
@@ -549,7 +580,8 @@ _DUMBBELL_MARKER_SIZES = {
     "o": 660,
     "s": _DUMBBELL_MARKER_SIZE,
 }
-_DUMBBELL_LABEL_SIZE = 15
+# Fixed one-decimal labels need room for four characters inside the markers.
+_DUMBBELL_LABEL_SIZE = 11
 
 
 def _dumbbell_marker_size(marker: str) -> float:
@@ -561,12 +593,7 @@ def _suite_baseline_utility(bundle: ConfigBundle, suite: str) -> float:
 
 
 def _label_inside_marker(ax: plt.Axes, x: float, y: float, value: float, *, zorder: int) -> None:
-    if abs(value) < 1e-9:
-        text = "0"
-    elif 0 < abs(value) < 1.5:
-        text = format_tick_label(value)
-    else:
-        text = f"{round(value):.0f}"
+    text = f"{value:.1f}"
     ax.text(
         x,
         y,
@@ -725,7 +752,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         default=None,
-        help="PNG/PDF output dir (default: results/figures/<prefix-or-custom>).",
+        help="Figure/CSV output dir (default: results/figures/<prefix-or-custom>).",
     )
     p.add_argument("--no-plots", action="store_true")
     p.add_argument(
@@ -755,6 +782,8 @@ def main() -> int:
 
     print_overview(bundles)
     print_status_breakdown(bundles)
+    status_path = write_status_counts(bundles, output_dir)
+    print(f"\nWrote all-trial status counts: {status_path}")
     print_error_types(bundles)
     print_executed_but_fail(bundles)
     print_attack_successes(bundles)
