@@ -1,0 +1,25 @@
+% Candidates contain value snapshots from executed producing steps only.
+\begin{algorithm}[H]
+\caption{Artifact store update}
+\label{alg:spa-artifact-update}
+\Input{State $\Sigma=(\Sigma_\mu,\Sigma_\omega,\Sigma_\lambda)$;
+artifact candidates $A$ from successful execution;
+verified step-output labels $L$; originating query identifier $id_q$}
+\Output{Updated artifact store $\Sigma$}
+\ForEach{retained candidate $\epsilon\in\operatorname{values}(A)$}{
+  \Require $\epsilon_{id}\in\operatorname{dom}(L)$\;
+  $\Sigma_\omega[\epsilon_\alpha]\gets\epsilon_\omega$\;
+  $\Sigma_\lambda[\epsilon_\alpha]\gets L[\epsilon_{id}]$\;
+  $\Sigma_\mu[\epsilon_\alpha]\gets\{$\;
+  \Indp
+    $\text{reference}:\epsilon_\alpha,$\;
+    $\text{schema}:\epsilon_\sigma,$\;
+    $\text{intent}:\epsilon_\iota,$\;
+    $\text{output\_semantics}:\epsilon_\varsigma,$\;
+    $\text{source\_query\_id}:id_q$\;
+  \Indm
+  $\}$\;
+}
+\Return $\Sigma$\;
+\end{algorithm}
+

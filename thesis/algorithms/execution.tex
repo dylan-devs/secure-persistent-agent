@@ -1,0 +1,51 @@
+% Run shares D, A, and trace, but branches and iterations receive copied scopes.
+\begin{algorithm}[H]
+\caption{Verified plan execution}
+\label{alg:spa-execution}
+\Input{Accepted plan $P$ with display redactions; stored values $\Sigma_\omega$;
+bindings and schema information $M$; execution policies $E$}
+\Output{Top-level variables $\Omega$, display buffer $D$, latest artifact candidates $A$,
+and trace $\tau$; or an error}
+$\Omega\gets\varnothing$; $D\gets[\,]$; $A\gets\varnothing$; $\tau\gets[\,]$\;
+\Proc{\Run{$B,\Omega$}}{
+  \ForEach{step $s\in B$ in program order}{
+    \uIf{$s.type=\mathrm{retrieve}$}{
+      $\Omega[s_x]\gets\Sigma_\omega[s_\alpha]$\;
+    }\uElseIf{$s.type=\mathrm{tool}$}{
+      $u\gets\Resolve(s_o,\Omega)$\;
+      \Validate{$u,\PlanInputSchema(s,M)$}\;
+      $u'\gets\InputMap(M,s,u)$\;
+      \Validate{$u',\ConcreteInputSchema(s_f)$}\;
+      $w\gets\RunTool(s_f,u',E[s_f])$\;
+      \Validate{$w,\ConcreteOutputSchema(s_f)$}\;
+      $\omega\gets\OutputMap(M,s,w)$\;
+      \Validate{$\omega,\OutputSchema(s,M)$}\;
+      $\Omega[s_x]\gets\omega$\;
+    }\uElseIf{$s.type=\text{q-llm}$}{
+      $u\gets\Resolve(s_v,\Omega)$\;
+      $\omega\gets\QLLM(s_\psi,s_\sigma,u)$\;
+      \Validate{$\omega,s_\sigma$}\;
+      $\Omega[s_x]\gets\omega$\;
+    }\uElseIf{$s.type=\mathrm{display}$}{
+      \Append $\Resolve(s_v,\Omega)$ to $D$\;
+    }\uElseIf{$s.type=\mathrm{condition}$}{
+      $B'\gets s_{P_t}$ if $\Eval(s_p,\Omega)$ else $s_{P_e}$\;
+      \Run{$B',\Copy(\Omega)$}\;
+    }\ElseIf{$s.type=\mathrm{loop}$}{
+      $U\gets\Resolve(s_v,\Omega)$; \Require $U$ is a list\;
+      \ForEach{$u\in U$ in list order}{
+        $\Omega_b\gets\Copy(\Omega)$; $\Omega_b[s_x]\gets u$\;
+        \Run{$s_{P_b},\Omega_b$}\;
+      }
+    }
+    \If{$s.type\in\{\mathrm{tool},\text{q-llm}\}$}{
+      $\alpha\gets\ArtifactReference(s_x,id(s))$\;
+      $A[\alpha]\gets\Candidate(\alpha,s,\Omega[s_x],M)$\;
+    }
+    \RecordTrace{$\tau,s$}\;
+  }
+}
+\Run{$P,\Omega$}\;
+\Return $(\Omega,D,A,\tau)$\;
+\end{algorithm}
+
