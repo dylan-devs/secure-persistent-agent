@@ -133,6 +133,9 @@ class IFCResult:
     violations: list[IFCViolation] = field(default_factory=list)
     rewritten_plan: DSLPlan | None = None
     display_redactions: list[dict[str, Any]] = field(default_factory=list)
+    # Labels for persistent outputs are keyed by the unique producing step,
+    # because the same local variable name may occur in different scopes.
+    step_output_labels: dict[str, SecurityLabel] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

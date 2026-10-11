@@ -176,6 +176,7 @@ class DSLRuntime:
                 labels=ifc.labels,
                 violations=[],
                 display_redactions=ifc.display_redactions,
+                step_output_labels=ifc.step_output_labels,
             ),
             outputs={
                 "display": execution.display_outputs,

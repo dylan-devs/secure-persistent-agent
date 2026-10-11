@@ -272,6 +272,16 @@ class PlanExecutor:
         trace: list[dict[str, Any]] = []
         persisted_artifacts: list[dict[str, Any]] = []
 
+        def run_scoped(step_list: list[PlanStep], bindings: dict[str, Any] | None = None) -> None:
+            nonlocal variables
+            enclosing_variables = variables
+            variables = dict(enclosing_variables)
+            variables.update(bindings or {})
+            try:
+                run(step_list)
+            finally:
+                variables = enclosing_variables
+
         def run(step_list: list[PlanStep]) -> None:
             nonlocal variables, display_outputs, trace
 
@@ -313,7 +323,7 @@ class PlanExecutor:
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "branch_size": len(branch)}
                     )
-                    run(list(branch))
+                    run_scoped(list(branch))
                     continue
 
                 if step_type == "loop":
@@ -322,8 +332,7 @@ class PlanExecutor:
                     if not isinstance(collection, list):
                         raise DSLExecutionError("loop.collection must resolve to a list")
                     for item in collection:
-                        variables[item_var] = item
-                        run(list(step_wrapper.body))
+                        run_scoped(list(step_wrapper.body), {item_var: item})
                     trace.append(
                         {"step_index": index, "step_id": step_id, "type": step_type, "iterations": len(collection)}
                     )
@@ -429,6 +438,7 @@ class PlanExecutor:
                         {
                             "output_var": output,
                             "artifact_id": artifact_id,
+                            "value": deepcopy(abstract_result),
                             "metadata": {
                                 "source": "tool_output",
                                 "step_id": step_id or "",
@@ -504,6 +514,7 @@ class PlanExecutor:
                     {
                         "output_var": output,
                         "artifact_id": artifact_id,
+                        "value": deepcopy(q_result),
                         "metadata": {
                             "source": "q-llm_output",
                             "step_id": step_id or "",

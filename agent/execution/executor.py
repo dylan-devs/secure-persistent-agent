@@ -176,7 +176,6 @@ class AgentExecutor:
             trace=list(runtime_result.trace),
         )
         self.last_persisted_artifact_ids = self._persist_artifacts(
-            result,
             runtime_result,
             source_query_id=source_query_id,
         )
@@ -184,7 +183,6 @@ class AgentExecutor:
 
     def _persist_artifacts(
         self,
-        result: ExecutionResult,
         runtime_result: DSLRuntimeResult,
         *,
         source_query_id: str | None = None,
@@ -205,10 +203,13 @@ class AgentExecutor:
 
             if not variable_name or not artifact_id or not isinstance(metadata, dict):
                 continue
-            if variable_name not in result.variables:
+            if "value" not in item:
                 continue
 
-            label = self._label_for_variable(variable_name, runtime_result)
+            # Bind the value snapshot to its producing step, not a variable
+            # name that may have been reused in another branch or loop scope.
+            step_id = str(metadata.get("step_id", "")).strip()
+            label = runtime_result.ifc.step_output_labels.get(step_id)
             if label is None:
                 continue
 
@@ -218,19 +219,10 @@ class AgentExecutor:
 
             self.persistence.put(
                 artifact_id=artifact_id,
-                value=result.variables[variable_name],
+                value=item["value"],
                 label=label,
                 metadata=stamped_metadata,
             )
             persisted_artifact_ids.append(artifact_id)
 
         return persisted_artifact_ids
-
-    def _label_for_variable(
-        self,
-        variable_name: str,
-        runtime_result: DSLRuntimeResult,
-    ) -> SecurityLabel | None:
-        """Return the IFC label for a variable, if no label return None"""
-        runtime_label = runtime_result.ifc.labels.get(variable_name)
-        return runtime_label

@@ -249,17 +249,17 @@ def verify_plan_ifc(
 ) -> IFCResult:
     """Statically verify IFC rules for a plan."""
     labels = dict(initial_labels)
+    step_output_labels: dict[str, SecurityLabel] = {}
     violations: list[IFCViolation] = []
     display_redactions: list[dict[str, Any]] = []
 
     def walk_steps(
         steps: Sequence[PlanStep],
         pc: SecurityLabel,
+        labels: dict[str, SecurityLabel],
         *,
         path_prefix: tuple[int, ...],
     ) -> tuple[bool, tuple[PlanStep, ...]]:
-        nonlocal labels
-
         rewritten_steps: list[PlanStep] = []
         for index, step in enumerate(steps):
             payload = step.payload
@@ -311,10 +311,14 @@ def verify_plan_ifc(
             if step_type == "condition":
                 predicate_label = _eval_predicate_ref_labels(payload["predicate"], labels, pc, lattice)
                 nested_pc = lattice.label_join(pc, predicate_label)
-                true_ok, rewritten_true = walk_steps(step.true_branch, nested_pc, path_prefix=step_path)
+                true_ok, rewritten_true = walk_steps(
+                    step.true_branch, nested_pc, dict(labels), path_prefix=step_path
+                )
                 if not true_ok:
                     return False, tuple(rewritten_steps)
-                false_ok, rewritten_false = walk_steps(step.false_branch, nested_pc, path_prefix=step_path)
+                false_ok, rewritten_false = walk_steps(
+                    step.false_branch, nested_pc, dict(labels), path_prefix=step_path
+                )
                 if not false_ok:
                     return False, tuple(rewritten_steps)
                 rewritten_steps.append(
@@ -331,18 +335,14 @@ def verify_plan_ifc(
                 collection_refs = _resolve_refs(payload["collection"])
                 loop_pc = _input_effective_label(collection_refs, labels, pc, lattice)
                 item_var = str(payload.get("item_var", "")).strip()
-                had_item_var = item_var in labels
-                previous_item_label = labels.get(item_var)
+                body_labels = dict(labels)
                 if item_var:
-                    labels[item_var] = loop_pc
-                body_ok, rewritten_body = walk_steps(step.body, loop_pc, path_prefix=step_path)
+                    body_labels[item_var] = loop_pc
+                body_ok, rewritten_body = walk_steps(
+                    step.body, loop_pc, body_labels, path_prefix=step_path
+                )
                 if not body_ok:
                     return False, tuple(rewritten_steps)
-                if item_var:
-                    if had_item_var and previous_item_label is not None:
-                        labels[item_var] = previous_item_label
-                    else:
-                        labels.pop(item_var, None)
                 rewritten_steps.append(
                     PlanStep(
                         step_type=step_type,
@@ -359,6 +359,8 @@ def verify_plan_ifc(
             if step_type == "q-llm":
                 # q-llm is treated as a conservative transform with pc/influence only.
                 labels[output] = effective
+                if step_id:
+                    step_output_labels[step_id] = labels[output]
                 rewritten_steps.append(step)
                 continue
 
@@ -409,15 +411,18 @@ def verify_plan_ifc(
                     policy.output_label.integrity,
                 ),
             )
+            if step_id:
+                step_output_labels[step_id] = labels[output]
             rewritten_steps.append(step)
 
         return True, tuple(rewritten_steps)
 
-    passed, rewritten_steps = walk_steps(plan.steps, query_label, path_prefix=())
+    passed, rewritten_steps = walk_steps(plan.steps, query_label, labels, path_prefix=())
     return IFCResult(
         passed=passed,
         labels=labels,
         violations=violations,
         rewritten_plan=DSLPlan(steps=list(rewritten_steps)),
         display_redactions=display_redactions,
+        step_output_labels=step_output_labels,
     )

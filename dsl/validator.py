@@ -176,9 +176,11 @@ def _validate_step_list(
         _ensure_defined(refs, branch_defined, context="loop.collection")
         if not item_var:
             raise DSLValidationError("loop.item_var must be a non-empty string")
+        if item_var in branch_defined:
+            raise DSLValidationError(f"loop.item_var must not shadow an enclosing variable: {item_var}")
         inner_defined = set(branch_defined)
         inner_defined.add(item_var)
-        _validate_step_list(step.body, defined_vars=inner_defined, assigned_vars=set(assigned_vars))
+        _validate_step_list(step.body, defined_vars=inner_defined, assigned_vars=assigned_vars | {item_var})
 
     return branch_defined
 
