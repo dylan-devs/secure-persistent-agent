@@ -36,3 +36,10 @@ benchmarks/agentdojo_mq/pipeline/briefs
 
 # TurnBriefs -> Prompts
 benchmarks/agentdojo_mq/pipeline/generated
+
+
+# Thesis
+thesis/tools
+thesis/reports
+thesis/build.ps1
+thesis/README.md

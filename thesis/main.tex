@@ -1,0 +1,46 @@
+% !TeX program = lualatex
+\DocumentMetadata{lang=en-US,pdfversion=2.0,pdfstandard=ua-2,tagging=on}
+\documentclass[12pt,letterpaper,oneside]{report}
+\input{config/usf_formatting}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+\defbibheading{bibliography}[References]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}}
+\AtBeginBibliography{\singlespacing\raggedright\interlinepenalty=10000}
+\setlength{\bibitemsep}{\baselineskip}
+\title{SPA: Securing Persistent LLM Agents Across Queries with Plan-First Information-Flow Control}
+\author{Dylan Girrens}
+\hypersetup{pdftitle={SPA: Securing Persistent LLM Agents Across Queries with Plan-First Information-Flow Control},pdfauthor={Dylan Girrens},bookmarksdepth=3,hidelinks}
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\input{frontmatter/titlepage}
+\pagestyle{empty}
+\input{frontmatter/acknowledgments}
+\clearpage
+\pagestyle{plain}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+{\singlespacing\tableofcontents}
+\clearpage
+{\singlespacing\listoftables\addcontentsline{toc}{chapter}{List of Tables}}
+\clearpage
+{\singlespacing\listoffigures\addcontentsline{toc}{chapter}{List of Figures}}
+\clearpage
+\doublespacing
+\input{frontmatter/abstract}
+\clearpage
+\pagenumbering{arabic}
+\include{chapters/introduction}
+\include{chapters/background}
+\include{chapters/threat_model_and_problem_formulation}
+\include{chapters/system_design}
+\include{chapters/domain_specific_planning_language}
+\include{chapters/information_flow_model}
+\include{chapters/evaluation_methodology}
+\include{chapters/limitations_and_future_work}
+\include{chapters/conclusion}
+\printbibliography
+\appendix
+\include{appendices/supporting_evaluation_figures}
+\end{document}

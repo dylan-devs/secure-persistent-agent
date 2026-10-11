@@ -1,0 +1,89 @@
+% USF requirements and interpretations are recorded in reports/university_formatting.md.
+\usepackage[letterpaper,margin=1in,footskip=0.4in]{geometry}
+% Reserve a small guard for font bounding boxes at the lower text boundary.
+\setlength{\textheight}{\dimexpr\textheight-3pt\relax}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}[Ligatures=TeXOff]
+\setsansfont{Times New Roman}
+\setmonofont{Times New Roman}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmathfont{Cambria Math}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{array,booktabs,multirow}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\usepackage{xurl}
+\setlength{\parindent}{0.5in}
+\setlength{\parskip}{0pt}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\widowpenalty=10000
+\clubpenalty=10000
+\makeatletter
+\hypersetup{linktoc=page}
+% Keep page links inside the native tagged contents entries.
+\AddToHookWithArguments{contentsline/page/before}[usf/page-link]{%
+ \ifnum\Hy@linktoc>\@ne
+  \ifx\@contentsline@destination\@empty\else
+   \tagmcend
+   \hyper@linkstart{link}{#4}%
+  \fi
+ \fi}
+\AddToHookWithArguments{contentsline/page/after}[usf/page-link]{%
+ \ifnum\Hy@linktoc>\@ne
+  \ifx\@contentsline@destination\@empty\else
+   \hyper@linkend
+  \fi
+ \fi}
+\DeclareHookRule{contentsline/page/before}{usf/page-link}{after}{tagpdf}
+\DeclareHookRule{contentsline/page/after}{usf/page-link}{after}{tagpdf}
+% Use the accessible heading templates provided by the current LaTeX kernel.
+\EditInstance{heading}{chapter}{before-vspace=0pt,after-penalty-vspace=0pt,
+ after-vspace=24pt,heading-decls=\normalfont\normalsize\bfseries\centering\parindent0pt,
+ title-decls=\normalsize,number-decls=\normalsize,prefix-decls=\normalsize,
+ number-format=\thechapter:,headformat-instance=std,contents-extra={}}
+\EditInstance{headformat}{std}{number-title-sep=\WordSpaceAmount{1}}
+\EditInstance{heading}{section}{before-vspace=24pt,after-vspace=12pt,
+ heading-decls=\normalfont\normalsize\bfseries}
+\EditInstance{heading}{subsection}{before-vspace=18pt,after-vspace=12pt,
+ heading-decls=\normalfont\normalsize\bfseries\itshape}
+\newcommand\usftocprefix{Chapter}
+\renewcommand\l@chapter[2]{%
+ \addpenalty{-\@highpenalty}\vskip\baselineskip
+ \begingroup\def\numberline##1{\usftocprefix\space ##1:\space}%
+ \@dottedtocline{0}{0pt}{0pt}{#1}{#2}\endgroup}
+\renewcommand\l@section{\@dottedtocline{1}{0.5in}{2.5em}}
+\renewcommand\l@subsection{\@dottedtocline{2}{1in}{3.2em}}
+\renewcommand\l@figure[2]{\vskip\baselineskip\begingroup
+ \def\numberline##1{Figure ##1.\space}%
+ \@dottedtocline{1}{0pt}{0pt}{#1}{#2}\endgroup}
+\renewcommand\l@table[2]{\vskip\baselineskip\begingroup
+ \def\numberline##1{Table ##1.\space}%
+ \@dottedtocline{1}{0pt}{0pt}{#1}{#2}\endgroup}
+\renewcommand\@tocrmarg{0.5in}
+\renewcommand\@pnumwidth{0.45in}
+\renewcommand\contentsname{Table of Contents}
+\renewcommand\listfigurename{List of Figures}
+\renewcommand\listtablename{List of Tables}
+% Keep the kernel's accessibility sockets while setting consistent caption layout.
+\AddToHook{begindocument/end}{%
+ \long\def\@makecaption#1#2{%
+  \vskip\abovecaptionskip
+  \begingroup\singlespacing\normalfont\normalsize\raggedright
+  \UseTaggingSocket{caption/begin}{\@current@float@struct}%
+  \UseTaggingSocket{caption/label/begin}#1.\space
+  \UseTaggingSocket{caption/label/end}%
+  \UseTaggingSocket{para/begin}#2\par
+  \UseTaggingSocket{caption/end}\endgroup
+  \vskip\belowcaptionskip}}
+\@removefromreset{figure}{chapter}
+\@removefromreset{table}{chapter}
+\renewcommand\thefigure{\arabic{figure}}
+\renewcommand\thetable{\arabic{table}}
+\makeatother
+\AddToHook{cmd/appendix/after}{\setcounter{figure}{0}\renewcommand\thefigure{\thechapter.\arabic{figure}}\addtocontents{toc}{\protect\renewcommand\protect\usftocprefix{Appendix}}}
+\doublespacing

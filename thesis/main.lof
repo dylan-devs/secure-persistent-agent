@@ -1,0 +1,13 @@
+\contentsline {figure}{\numberline {1}{\ignorespaces Persistent-state contamination.}}{2}{figure.struct.525}%
+\contentsline {figure}{\numberline {2}{\ignorespaces Agent architecture.}}{28}{figure.struct.1096}%
+\contentsline {figure}{\numberline {3}{\ignorespaces IFC enforcement across queries.}}{34}{figure.struct.1184}%
+\contentsline {figure}{\numberline {4}{\ignorespaces Policy-based dispatch denial.}}{46}{figure.struct.1381}%
+\contentsline {figure}{\numberline {5}{\ignorespaces AgentDojo terminal pipeline statuses across all 1,081 stored trials per configuration, including 35 attacker-goal diagnostics.}}{64}{figure.struct.1877}%
+\contentsline {figure}{\numberline {6}{\ignorespaces Conditional baseline utility versus soft-hit reuse in AgentDojo-MQ.}}{67}{figure.struct.2032}%
+\contentsline {figure}{\numberline {A.1}{\ignorespaces AgentDojo baseline utility, utility under attack, and ASR by suite.}}{92}{figure.struct.2893}%
+\contentsline {figure}{\numberline {A.2}{\ignorespaces AgentDojo-MQ outcomes by suite, including Concrete No IFC + Values.}}{92}{figure.struct.2900}%
+\contentsline {figure}{\numberline {A.3}{\ignorespaces AgentDojo utility under attack versus ASR.}}{93}{figure.struct.2907}%
+\contentsline {figure}{\numberline {A.4}{\ignorespaces AgentDojo-MQ utility under attack versus attack success rate (ASR).}}{94}{figure.struct.2914}%
+\contentsline {figure}{\numberline {A.5}{\ignorespaces AgentDojo baseline utility with and without IFC by suite and planner representation.}}{95}{figure.struct.2921}%
+\contentsline {figure}{\numberline {A.6}{\ignorespaces MQ soft-hit reuse by suite on baseline episodes with scorable reuse.}}{95}{figure.struct.2928}%
+\contentsline {figure}{\numberline {A.7}{\ignorespaces MQ minus AgentDojo outcomes for matched configurations.}}{96}{figure.struct.2935}%

@@ -1,0 +1,98 @@
+\contentsline {chapter}{List of Tables}{iv}{chapter*.3}%
+\contentsline {chapter}{List of Figures}{v}{chapter*.4}%
+\contentsline {chapter}{Abstract}{vi}{chapter*.5}%
+\contentsline {chapter}{\numberline {1}Introduction}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Motivation and Research Problem}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Research Objective and Scope}{4}{section.1.2}%
+\contentsline {section}{\numberline {1.3}SPA Approach}{4}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Contributions and Principal Findings}{6}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Thesis Organization}{8}{section.1.5}%
+\contentsline {chapter}{\numberline {2}Background}{9}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Prompt Injection Attack and Defense}{9}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Prompt Injection in Agentic AI}{9}{subsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.1.2}Direct Prompt Injection}{9}{subsection.2.1.2}%
+\contentsline {subsection}{\numberline {2.1.3}Indirect Prompt Injection}{10}{subsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.1.4}Tool and Retrieval Mediated Injection}{11}{subsection.2.1.4}%
+\contentsline {subsection}{\numberline {2.1.5}Memory Poisoning and Persistent Prompt Injection}{11}{subsection.2.1.5}%
+\contentsline {subsection}{\numberline {2.1.6}Muli Agent Prompt Injection}{12}{subsection.2.1.6}%
+\contentsline {subsection}{\numberline {2.1.7}Prompt Injection Defenses}{13}{subsection.2.1.7}%
+\contentsline {subsection}{\numberline {2.1.8}Limitations of Existing Defenses}{14}{subsection.2.1.8}%
+\contentsline {section}{\numberline {2.2}Jailbreaking Attack and Defense}{15}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Jailbreaking versus Prompt Injection}{15}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Manual Jailbreaking}{16}{subsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.2.3}Automated Jailbreaking}{16}{subsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.2.4}Obfuscation and Encoding Attacks}{17}{subsection.2.2.4}%
+\contentsline {subsection}{\numberline {2.2.5}Multi-Turn and Contextual Jailbreaking}{17}{subsection.2.2.5}%
+\contentsline {subsection}{\numberline {2.2.6}Agentic Jailbreaking}{18}{subsection.2.2.6}%
+\contentsline {subsection}{\numberline {2.2.7}Jailbreak Defenses}{18}{subsection.2.2.7}%
+\contentsline {section}{\numberline {2.3}Backdoor Attack and Defense}{19}{section.2.3}%
+\contentsline {subsection}{\numberline {2.3.1}Backdoors in Foundation Models}{19}{subsection.2.3.1}%
+\contentsline {subsection}{\numberline {2.3.2}Training Data Poisoning}{19}{subsection.2.3.2}%
+\contentsline {subsection}{\numberline {2.3.3}In-Context Backdoors}{20}{subsection.2.3.3}%
+\contentsline {subsection}{\numberline {2.3.4}Agentic Backdoors}{20}{subsection.2.3.4}%
+\contentsline {subsection}{\numberline {2.3.5}Memory and Retrieval Backdoors}{21}{subsection.2.3.5}%
+\contentsline {subsection}{\numberline {2.3.6}Tool, Adapter, and Supply-Chain Backdoors}{21}{subsection.2.3.6}%
+\contentsline {subsection}{\numberline {2.3.7}Backdoor Detection and Mitigation}{22}{subsection.2.3.7}%
+\contentsline {chapter}{\numberline {3}Threat Model and Problem Formulation}{23}{chapter.3}%
+\contentsline {section}{\numberline {3.1}System Setting and Trust Boundaries}{23}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Adversary Capabilities and Attack Paths}{24}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Trust Assumptions and Scope}{24}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Security Goals}{25}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Problem Formulation}{26}{section.3.5}%
+\contentsline {chapter}{\numberline {4}System Design}{27}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Overall System Architecture}{27}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Design Rationale and Trust Boundaries}{29}{section.4.2}%
+\contentsline {section}{\numberline {4.3}End-to-End Query Processing Pipeline}{30}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Concrete and Abstract Planning}{32}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Isolated Execution}{32}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Persistent State and Cross-Query Reuse}{33}{section.4.6}%
+\contentsline {section}{\numberline {4.7}Illustrative Example}{35}{section.4.7}%
+\contentsline {chapter}{\numberline {5}Domain Specific Planning Language}{36}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Language Design Goals and Choices}{36}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Core Syntax and Expressions}{37}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Data Flow Steps}{38}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Control Flow Steps}{39}{section.5.4}%
+\contentsline {section}{\numberline {5.5}DSL Grammar}{39}{section.5.5}%
+\contentsline {section}{\numberline {5.6}Scope and Well-Formedness}{40}{section.5.6}%
+\contentsline {section}{\numberline {5.7}Plan Execution}{41}{section.5.7}%
+\contentsline {section}{\numberline {5.8}DSL Limitations}{42}{section.5.8}%
+\contentsline {section}{\numberline {5.9}Worked Example}{43}{section.5.9}%
+\contentsline {chapter}{\numberline {6}Information Flow Model}{47}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Information Flow Control Background}{47}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Security Lattices}{48}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Product Labels}{49}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Destination Policies}{50}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Initial Labels and the Label Environment}{52}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Label Propagation and Effective Input Labels}{52}{section.6.6}%
+\contentsline {section}{\numberline {6.7}Rules for Value Producing Steps}{53}{section.6.7}%
+\contentsline {section}{\numberline {6.8}Rules for Control Flow Steps}{54}{section.6.8}%
+\contentsline {section}{\numberline {6.9}Display Step Redaction}{55}{section.6.9}%
+\contentsline {section}{\numberline {6.10}Cross Query Label Preservation}{56}{section.6.10}%
+\contentsline {section}{\numberline {6.11}Deployment Considerations and Configuration}{56}{section.6.11}%
+\contentsline {section}{\numberline {6.12}Verification Guarantees and Limitations}{57}{section.6.12}%
+\contentsline {chapter}{\numberline {7}Evaluation Methodology}{59}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Evaluation Design}{59}{section.7.1}%
+\contentsline {subsection}{\numberline {7.1.1}Questions and Benchmark Choice}{59}{subsection.7.1.1}%
+\contentsline {subsection}{\numberline {7.1.2}Multi Query Episodes}{60}{subsection.7.1.2}%
+\contentsline {subsection}{\numberline {7.1.3}Configurations and Experimental Conditions}{61}{subsection.7.1.3}%
+\contentsline {subsection}{\numberline {7.1.4}Metrics and Aggregation}{62}{subsection.7.1.4}%
+\contentsline {section}{\numberline {7.2}Integrated Results}{62}{section.7.2}%
+\contentsline {subsection}{\numberline {7.2.1}Security and Utility}{62}{subsection.7.2.1}%
+\contentsline {subsection}{\numberline {7.2.2}IFC and Planner Representation}{64}{subsection.7.2.2}%
+\contentsline {subsection}{\numberline {7.2.3}Artifact Availability and Retrieval}{65}{subsection.7.2.3}%
+\contentsline {subsection}{\numberline {7.2.4}Exposing Stored Values to the Planner}{66}{subsection.7.2.4}%
+\contentsline {section}{\numberline {7.3}Failure Analysis}{68}{section.7.3}%
+\contentsline {subsection}{\numberline {7.3.1}Authorized Dependencies Rejected by IFC}{68}{subsection.7.3.1}%
+\contentsline {subsection}{\numberline {7.3.2}Harmful Actions Within Fixed Plans}{69}{subsection.7.3.2}%
+\contentsline {subsection}{\numberline {7.3.3}Earlier Effects and Course Outcome Checks}{69}{subsection.7.3.3}%
+\contentsline {section}{\numberline {7.4}Limitations}{70}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Principal Findings}{72}{section.7.5}%
+\contentsline {chapter}{\numberline {8}Limitations and Future Work}{73}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Enforcement Precision and Authorized Trust}{73}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Planning and Trusted Execution}{74}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Scope of Persistent State}{75}{section.8.3}%
+\contentsline {section}{\numberline {8.4}Evaluation Coverage and Interpretation}{75}{section.8.4}%
+\contentsline {chapter}{\numberline {9}Conclusion}{77}{chapter.9}%
+\contentsline {chapter}{References}{79}{chapter*.6}%
+\contentsline {chapter}{\numberline {A}Supporting Evaluation Figures}{92}{chapter.A}%
+\renewcommand \usftocprefix {Appendix}
