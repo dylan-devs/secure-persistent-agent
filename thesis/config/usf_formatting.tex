@@ -24,7 +24,13 @@
 \widowpenalty=10000
 \clubpenalty=10000
 \makeatletter
-\hypersetup{linktoc=page}
+\hypersetup{linktoc=page,bookmarksnumbered=true}
+% Restore automatic bookmarks for the native tagged contents entries.
+\AddToHookWithArguments{cmd/addcontentsline/before}[usf/bookmarks]{%
+ \ifHy@bookmarks
+  \@ifundefined{toclevel@#2}{}{%
+   \Hy@writebookmark{}{#3}{\@currentHref}{\csname toclevel@#2\endcsname}{#1}}%
+ \fi}
 % Keep page links inside the native tagged contents entries.
 \AddToHookWithArguments{contentsline/page/before}[usf/page-link]{%
  \ifnum\Hy@linktoc>\@ne

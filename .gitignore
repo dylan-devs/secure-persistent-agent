@@ -43,3 +43,4 @@ thesis/tools
 thesis/reports
 thesis/build.ps1
 thesis/README.md
+thesis/vscode-build/aux

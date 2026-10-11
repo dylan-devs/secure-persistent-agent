@@ -1,0 +1,10 @@
+{
+  "latex-workshop.latex.autoBuild.run": "never",
+  "latex-workshop.latex.outDir": "%DIR%/vscode-build",
+  "latex-workshop.latex.auxDir": "%DIR%/vscode-build/aux",
+  "latex-workshop.latex.clean.method": "glob",
+  "latex-workshop.latex.clean.subfolder.enabled": false,
+  "latex-workshop.latex.clean.fileTypes": [
+    "aux/**/*"
+  ]
+}
