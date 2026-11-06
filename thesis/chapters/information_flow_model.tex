@@ -164,7 +164,7 @@ The saved label preserves restrictions from the earlier query, while \(pc\) adds
 
 Each concrete tool \(f\) has an input constraint \(\lambda_{\mathrm{in}}(f)\) and an output baseline \(\lambda_{\mathrm{out}}(f)\). 
 
-\paragraph{Input Constraint} The input constraint governs invocation. The verifier computes \(\lambda_s\) from the complete argument object and \(pc\), then requires
+\subsubsection{Input Constraint} The input constraint governs information flows into tools. The verifier computes \(\lambda_s\) from the complete argument object and \(pc\), then requires
 \[
 \operatorname{Allow}
 \bigl(
@@ -174,7 +174,7 @@ Each concrete tool \(f\) has an input constraint \(\lambda_{\mathrm{in}}(f)\) an
 \]
 SPA uses one constraint for the combined arguments and control context, rather than a separate policy for each argument. In abstract mode, the selected concrete implementation supplies the policy. A violation in any written tool step rejects the entire plan before execution.
 
-\paragraph{Output Baseline} The output baseline accounts for information the tool introduces independently of its arguments. A webpage reader can introduce untrusted content, while a private-record lookup can introduce confidential information even when its search term is public. For an accepted call binding its result to \(x\),
+\subsubsection{Output Baseline} The output baseline accounts for information introduced by a tool beyond what is inherited from its arguments. A webpage reader can introduce untrusted content, while a private-record lookup can introduce confidential information even when its search term is public. For an accepted call binding its result to \(x\),
 \[
 \Gamma(x)
 \gets

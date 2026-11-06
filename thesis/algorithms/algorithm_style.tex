@@ -22,34 +22,44 @@
 \newcounter{algorithm}
 \renewcommand{\thealgorithm}{\arabic{algorithm}}
 
-\newcommand{\SPAAlgorithmCaption}[1]{%
-  \par\refstepcounter{algorithm}%
-  \addcontentsline{loa}{algorithm}{%
-    \protect\numberline{\thealgorithm}#1}%
-  \noindent\textbf{Algorithm \thealgorithm: #1}\par
+\makeatletter
+\newcommand{\fps@algorithm}{tbp}
+\newcommand{\ftype@algorithm}{4}
+\newcommand{\ext@algorithm}{loa}
+\newcommand{\fnum@algorithm}{Algorithm \thealgorithm}
+\tagpdfsetup{float/new=algorithm}
+
+% Native captions retain counter, hyperlink, list-entry, and accessibility hooks.
+\newcommand{\SPAAlgorithmCaption}[2]{%
+  \begingroup
+  \normalfont\normalsize\raggedright
+  \UseTaggingSocket{caption/begin}{\@current@float@struct}%
+  \UseTaggingSocket{caption/label/begin}%
+  \textbf{#1:}%
+  \UseTaggingSocket{caption/label/end}%
+  \space\UseTaggingSocket{para/begin}\textbf{#2}\par
+  \UseTaggingSocket{caption/end}%
+  \endgroup
   \smallskip
   \hrule height 0.4pt\relax
   \smallskip
 }
 
-% Non-floating algorithm environment.
-% Keeps the algorithm together on one page.
-% Accepts [H] for compatibility.
-% Suppresses paragraph indentation before the full-width minipage.
-% Adds horizontal rules above the caption and below the algorithm.
-\newenvironment{algorithm}[1][]{%
-  \par\medskip
-  \noindent
-  \begin{minipage}{\linewidth}%
+% Keep pseudocode together, but let subsequent prose fill the preceding page.
+% Use a distinct float type so algorithm order and numbering remain independent
+% of figures/tables. The chapter-ending clearpage flushes pending algorithms.
+\newenvironment{algorithm}[1][tbp]{%
+  \@float{algorithm}[#1]%
+  \singlespacing
+  \let\@makecaption\SPAAlgorithmCaption
   \hrule height 0.4pt\relax
   \smallskip
-  \let\caption\SPAAlgorithmCaption
 }{%
   \par\smallskip
   \hrule height 0.4pt\relax
-  \end{minipage}%
-  \par\medskip
+  \end@float
 }
+\makeatother
 
 % Optional List of Algorithms
 \makeatletter

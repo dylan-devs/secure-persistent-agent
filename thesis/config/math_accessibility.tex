@@ -1,0 +1,40 @@
+% Readable alternatives for math, without changing visible expressions.
+% Keep MathML and TeX associated files; Alt also supports checkers that require
+% text directly on every Formula structure (including the ProQuest check).
+\tagpdfsetup{math/alt/use=true}
+
+\ExplSyntaxOn
+\prop_new:N \g_spa_math_alt_prop
+\tl_new:N \l_spa_math_source_key_tl
+\NewDocumentCommand \SPAMathAlt { m m }
+  {
+    \prop_gput:Nen \g_spa_math_alt_prop { \tl_to_str:n {#1} } {#2}
+  }
+
+% The LaTeX tagging math/content socket is the extension point for alternative
+% representations. Retain its standard source template for MathML matching.
+% These content variables are supplied by latex-lab (LaTeX 2026-06-01).
+\NewTaggingSocketPlug {math/content} {spa-readable}
+  {
+    \tl_set:Ne \l__math_content_AF_source_tl
+      { \l__math_texsource_template_tl }
+    \tl_set:Ne \l_spa_math_source_key_tl
+      { \tl_to_str:V \l__math_content_AF_source_tl }
+    \prop_get:NVNTF \g_spa_math_alt_prop \l_spa_math_source_key_tl
+      \l__math_content_alt_tl
+      { }
+      {
+        % Preserve the standard fallback for future expressions, and make a
+        % missing description visible in the build log rather than omitting Alt.
+        \tl_set:Ne \l__math_content_alt_tl
+          { \l__math_content_template_tl }
+        \PackageWarning{spa-math-accessibility}
+          {Missing~readable~description:~\l_spa_math_source_key_tl}
+      }
+    \tl_clear:N \l__math_content_actual_tl
+    \tl_clear:N \l__math_content_AF_mathml_tl
+  }
+\AssignTaggingSocketPlug {math/content} {spa-readable}
+\ExplSyntaxOff
+
+\input{config/math_descriptions}

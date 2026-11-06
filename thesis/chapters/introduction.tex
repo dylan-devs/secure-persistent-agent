@@ -36,11 +36,11 @@ Three challenges make this problem difficult. First, a planner needs enough info
 
 This thesis investigates how a persistent plan-first LLM agent can reuse information from earlier queries while keeping untrusted content outside the planner and preserving information-flow restrictions. In a plan-first architecture, the agent generates a complete plan before execution begins. The central objective is to isolate planning and to enforce information-flow policies on the values that a plan consumes. Persistence extends these requirements across queries because a retained result can influence a later planning decision or executed action. The work therefore aims to maintain three security properties across queries:
 
-\begin{description}
-    \item[Planning integrity:] Protecting the generated plan from untrusted influence.
-    \item[Execution integrity:] Preventing protected actions from depending on insufficiently trusted arguments or control conditions.
-    \item[Confidentiality:] Preventing unauthorized disclosure of the information used within a plan.
-\end{description}
+\begin{enumerate}
+    \item \textbf{Planning integrity:} Protecting the generated plan from untrusted influence.
+    \item \textbf{Execution integrity:} Preventing protected actions from depending on insufficiently trusted arguments or control conditions.
+    \item \textbf{Confidentiality:} Preventing unauthorized disclosure of the information used within a plan.
+\end{enumerate}
 
 The threat model treats the user's query as the authorized task and assumes trusted deployment configuration. The adversary may control external content, tool outputs, or compromised tools' metadata and implementation. The study focuses on the security of agent planning and the induced information flows, including consumption of retained state. Direct prompt injection, model-level jailbreaking, privileged modification of persistent memory, training-time backdoors, other supply-chain compromises, and side-channel attacks are outside the threat model.
 

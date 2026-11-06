@@ -1,0 +1,261 @@
+% Hidden, human-readable descriptions of the unchanged mathematical expressions.
+% Keys are the complete captured TeX expression, including its delimiters.
+% Repeated expressions share a description. New expressions warn at compile time.
+
+\SPAMathAlt{${q}_{1},\ldots ,{q}_{n}$}{Sequence of user queries, q subscript 1 through q subscript n.}
+\SPAMathAlt{${q}_{i}$}{User query q subscript i.}
+\SPAMathAlt{${q}_{j}$}{User query q subscript j.}
+\SPAMathAlt{$j>i$}{j is greater than i.}
+\SPAMathAlt{$\alpha $}{Artifact reference alpha.}
+\SPAMathAlt{$\Sigma =(\Sigma _\mu ,\Sigma _\omega ,\Sigma _\lambda )$}{Persistent state Sigma consists of metadata view Sigma subscript mu, payload view Sigma subscript omega, and label view Sigma subscript lambda.}
+\SPAMathAlt{$\Sigma _\mu $}{Metadata view Sigma subscript mu.}
+\SPAMathAlt{$\Sigma _\omega $}{Payload view Sigma subscript omega.}
+\SPAMathAlt{$\Sigma _\lambda $}{Label view Sigma subscript lambda.}
+\SPAMathAlt{$\Sigma _\lambda [\alpha ]$}{Saved security label for artifact alpha in Sigma subscript lambda.}
+\SPAMathAlt{$\Sigma _\omega [\alpha ]$}{Saved payload for artifact alpha in Sigma subscript omega.}
+\SPAMathAlt{$q$}{User query q.}
+\SPAMathAlt{$\Sigma $}{Persistent state Sigma.}
+\SPAMathAlt{$Q$}{Query history Q.}
+\SPAMathAlt{$\operatorname {FreshQueryID}$}{FreshQueryID function.}
+\SPAMathAlt{$id_q$}{Originating query identifier, id subscript q.}
+\SPAMathAlt{$\operatorname {UpdateQueryHistory}$}{UpdateQueryHistory function.}
+\SPAMathAlt{$T$}{Tool catalog T.}
+\SPAMathAlt{$M$}{Tool bindings and schema information M.}
+\SPAMathAlt{$\Pi $}{Information-flow policies Pi.}
+\SPAMathAlt{$E$}{Execution policies E.}
+\SPAMathAlt{$\operatorname {BindTools}$}{BindTools function.}
+\SPAMathAlt{$P$}{Plan P.}
+\SPAMathAlt{$L$}{Verified step-output label map L.}
+\SPAMathAlt{$D$}{Display buffer D.}
+\SPAMathAlt{$A$}{Retained artifact candidate map A.}
+\SPAMathAlt{$\operatorname {FormatResponse}$}{FormatResponse function.}
+\SPAMathAlt{$cfg$}{Agent configuration cfg.}
+\SPAMathAlt{$\lambda _q$}{Query security label lambda subscript q.}
+\SPAMathAlt{$r$}{Response r.}
+\SPAMathAlt{$id_q \gets \FreshQueryID (Q)$}{Assign id subscript q the result of FreshQueryID applied to query history Q.}
+\SPAMathAlt{$A \gets \varnothing $}{Initialize candidate map A to the empty set.}
+\SPAMathAlt{$cfg.mode=\mathrm {abstract}$}{Configuration mode equals abstract.}
+\SPAMathAlt{$T \gets \Synthesize (q)$}{Assign tool catalog T the result of SynthesizeTools applied to query q.}
+\SPAMathAlt{$T \gets cfg.tools$}{Assign tool catalog T the tools from configuration cfg.}
+\SPAMathAlt{$P \gets \Plan (q,T,\Sigma _\mu ,Q)$}{Assign plan P the result of PlannerLLM applied to q, T, metadata view Sigma subscript mu, and query history Q.}
+\SPAMathAlt{$P \gets \ParsePlan (P)$}{Replace P with ParsePlan applied to P.}
+\SPAMathAlt{$M \gets \MapTools (P,T,cfg.tools)$}{Assign M the result of MapTools applied to P, T, and the configured tools.}
+\SPAMathAlt{$M \gets \mathrm {identity}$}{Assign M the identity mapping.}
+\SPAMathAlt{$P \gets \VerifyDSL (P)$}{Replace P with VerifyDSL applied to P.}
+\SPAMathAlt{$P \gets \BindTools (P,M)$}{Replace P with BindTools applied to P and M.}
+\SPAMathAlt{$(P,L) \gets \VerifyIFC (P,\Sigma _\lambda ,\lambda _q,\Pi )$}{Assign P and L the result of VerifyPlanIFC applied to P, Sigma subscript lambda, lambda subscript q, and Pi.}
+\SPAMathAlt{$(D,A) \gets \Execute (P,\Sigma _\omega ,M,E)$}{Assign D and A the result of ExecutePlan applied to P, Sigma subscript omega, M, and E.}
+\SPAMathAlt{$\Sigma \gets \UpdateArtifactStore (\Sigma ,A,L,id_q)$}{Replace Sigma with UpdateArtifactStore applied to Sigma, A, L, and id subscript q.}
+\SPAMathAlt{$r \gets \FormatResponse (D)$}{Assign response r the result of FormatResponse applied to D.}
+\SPAMathAlt{$e$}{Error e.}
+\SPAMathAlt{$r \gets \Failure (e)$}{Assign response r the failure result for error e.}
+\SPAMathAlt{$Q \gets \UpdateQueryHistory (id_q,q,A,Q)$}{Replace query history Q with UpdateQueryHistory applied to id subscript q, q, A, and Q.}
+\SPAMathAlt{$(r,\Sigma ,Q)$}{Tuple containing response r, persistent state Sigma, and query history Q.}
+\SPAMathAlt{$\epsilon $}{Retained artifact candidate epsilon.}
+\SPAMathAlt{$\epsilon _\alpha $}{Candidate epsilon's artifact-reference field, epsilon subscript alpha.}
+\SPAMathAlt{$\epsilon _{id}$}{Candidate epsilon's producing-step identifier, epsilon subscript id.}
+\SPAMathAlt{$\epsilon _\omega $}{Candidate epsilon's captured payload, epsilon subscript omega.}
+\SPAMathAlt{$\epsilon _\sigma $}{Candidate epsilon's output schema, epsilon subscript sigma.}
+\SPAMathAlt{$\epsilon _\iota $}{Candidate epsilon's intent, epsilon subscript iota.}
+\SPAMathAlt{$\epsilon _\varsigma $}{Candidate epsilon's expected output semantics, epsilon subscript varsigma.}
+\SPAMathAlt{$L[\epsilon _{id}]$}{Verified label in L for the producing-step identifier of candidate epsilon.}
+\SPAMathAlt{$\epsilon \in \operatorname {values}(A)$}{Candidate epsilon belongs to the values of candidate map A.}
+\SPAMathAlt{$\epsilon _{id}\in \operatorname {dom}(L)$}{Candidate epsilon's producing-step identifier belongs to the domain of label map L.}
+\SPAMathAlt{$\alpha \gets \epsilon _\alpha $}{Assign alpha the artifact-reference field of candidate epsilon.}
+\SPAMathAlt{$\Sigma _\omega [\alpha ]\gets \epsilon _\omega $}{Assign Sigma subscript omega at alpha the captured payload of candidate epsilon.}
+\SPAMathAlt{$\Sigma _\lambda [\alpha ]\gets L[\epsilon _{id}]$}{Assign Sigma subscript lambda at alpha the verified label in L for candidate epsilon's producing step.}
+\SPAMathAlt{$\Sigma _\mu [\alpha ]\gets \{$}{Begin assigning a metadata object to Sigma subscript mu at alpha.}
+\SPAMathAlt{$\text {reference}:\alpha ,$}{Metadata reference field: alpha.}
+\SPAMathAlt{$\text {schema}:\epsilon _\sigma ,$}{Metadata schema field: candidate epsilon's output schema.}
+\SPAMathAlt{$\text {intent}:\epsilon _\iota ,$}{Metadata intent field: candidate epsilon's intent.}
+\SPAMathAlt{$\text {output\_semantics}:\epsilon _\varsigma ,$}{Metadata output-semantics field: candidate epsilon's expected output semantics.}
+\SPAMathAlt{$\text {source\_query\_id}:id_q$}{Metadata source-query-id field: id subscript q.}
+\SPAMathAlt{$\}$}{End of the metadata object.}
+\SPAMathAlt{\begin {equation*}\mathcal {S} = \{\text {retrieve}, \text {tool}, \text {q-llm}, \text {display}, \text {condition}, \text {loop}\}.\end {equation*}}{The set of step types, script S, consists of retrieve, tool, q-llm, display, condition, and loop.}
+\SPAMathAlt{$P = [s_1, \ldots , s_n]$}{Plan P is the ordered list of steps s subscript 1 through s subscript n.}
+\SPAMathAlt{$\mathcal {S}$}{Set of step types, script S.}
+\SPAMathAlt{$Var$}{Set of variable names, Var.}
+\SPAMathAlt{$Ref$}{Set of artifact references, Ref.}
+\SPAMathAlt{$Lit$}{Set of literal values, Lit.}
+\SPAMathAlt{$Key$}{Set of object keys, Key.}
+\SPAMathAlt{$v$}{Value expression v.}
+\SPAMathAlt{$x\in Var$}{Variable x belongs to Var.}
+\SPAMathAlt{$x[\pi ]$}{Projection of variable x along path pi.}
+\SPAMathAlt{$\ell \in Lit$}{Literal ell belongs to Lit.}
+\SPAMathAlt{$\alpha \in Ref$}{Artifact reference alpha belongs to Ref.}
+\SPAMathAlt{\begin {equation*}\mathcal {O} = \{\text {eq}, \text {neq}, \text {lt}, \text {lte}, \text {gt}, \text {gte}, \text {in}, \text {exists}\}.\end {equation*}}{The predicate-operator set, script O, contains eq for equal to, neq for not equal to, lt for less than, lte for less than or equal to, gt for greater than, gte for greater than or equal to, in for membership, and exists for checking whether a resolved value is non-null.}
+\SPAMathAlt{$(\text {retrieve}, \alpha , x)$}{Retrieve step tuple: retrieve, artifact reference alpha, and output variable x.}
+\SPAMathAlt{$x$}{Variable x.}
+\SPAMathAlt{$(\text {tool}, f, o, x, \iota , \varsigma )$}{Tool step tuple: tool, tool name f, argument object o, output variable x, intent iota, and output semantics varsigma.}
+\SPAMathAlt{$f$}{Tool f.}
+\SPAMathAlt{$o$}{Argument object o.}
+\SPAMathAlt{$\iota $}{Intent annotation iota.}
+\SPAMathAlt{$\varsigma $}{Output-semantics annotation varsigma.}
+\SPAMathAlt{$(\text {q-llm}, [v_1, \ldots , v_n], \psi , \sigma , x, \iota , \varsigma )$}{Quarantined-LLM step tuple: q-llm, input values v subscript 1 through v subscript n, prompt psi, schema sigma, output variable x, intent iota, and output semantics varsigma.}
+\SPAMathAlt{$v_i$}{Value expression v subscript i.}
+\SPAMathAlt{$\psi $}{Prompt psi.}
+\SPAMathAlt{$\sigma $}{Output schema sigma.}
+\SPAMathAlt{$(\text {display}, [v_1, \ldots , v_n])$}{Display step tuple: display and a list of values v subscript 1 through v subscript n.}
+\SPAMathAlt{$(\text {condition}, p, P_t, P_e)$}{Condition step tuple: condition, predicate p, then-plan P subscript t, and else-plan P subscript e.}
+\SPAMathAlt{$p$}{Predicate p.}
+\SPAMathAlt{$P_t$}{Then-branch plan P subscript t.}
+\SPAMathAlt{$P_e$}{Else-branch plan P subscript e.}
+\SPAMathAlt{$(\text {loop}, v, x, P_b)$}{Loop step tuple: loop, collection expression v, iteration variable x, and body plan P subscript b.}
+\SPAMathAlt{$P_b$}{Loop-body plan P subscript b.}
+\SPAMathAlt{${P}_{t}$}{Then-branch plan P subscript t.}
+\SPAMathAlt{$,\ {P}_{e}$}{Else-branch plan P subscript e.}
+\SPAMathAlt{${P}_{b}$}{Loop-body plan P subscript b.}
+\SPAMathAlt{$\pi $}{Path pi.}
+\SPAMathAlt{$\mathcal {O}$}{Predicate-operator set, script O.}
+\SPAMathAlt{\begin {equation*}\begin {aligned} P &\mathrel {::=} [s_1,\ldots ,s_n] \\ s &\mathrel {::=} (\mathrm {retrieve},\alpha ,x) \\ &\quad \mid (\mathrm {tool},f,o,x,\iota ,\varsigma ) \\ &\quad \mid (\text {q-llm},[v_1,\ldots ,v_k],\psi ,\sigma ,x,\iota ,\varsigma ) \\ &\quad \mid (\mathrm {display},[v_1,\ldots ,v_k]) \\ &\quad \mid (\mathrm {condition},p,P_t,P_e) \\ &\quad \mid (\mathrm {loop},v,x,P_b) \\ v &\mathrel {::=} x\mid x[\pi ]\mid \ell \mid [v_1,\ldots ,v_k]\mid o \\ o &\mathrel {::=} \{k_1:v_1,\ldots ,k_m:v_m\} \\ \pi &\mathrel {::=} [a_1,\ldots ,a_j], \quad j\geq 1, \quad a_i\in Key\cup \mathbb {Z} \\ p &\mathrel {::=} (op,v_l,v_r)\mid (\mathrm {exists},v), \quad op\in \mathcal {O}\setminus \{\mathrm {exists}\} \\ x &\in Var,\quad \alpha \in Ref,\quad \ell \in Lit,\quad k_i\in Key \end {aligned}\end {equation*}}{DSL grammar. P is a list of steps s one through s n. A step is retrieve with alpha and x; tool with f, o, x, iota, and varsigma; q-llm with an input list, psi, sigma, x, iota, and varsigma; display with a value list; condition with p, P t, and P e; or loop with v, x, and P b. A value is x, a projection x at pi, a literal ell, a list of values, or an object o. An object maps keys k one through k m to values v one through v m. A path pi is a nonempty list a one through a j, where each element is a key or an integer. A predicate is a binary operator with left and right values, or exists with one value; binary operators belong to script O excluding exists. Variables x belong to Var, references alpha to Ref, literals ell to Lit, and object keys k i to Key.}
+\SPAMathAlt{$\Omega $}{Scoped variable environment Omega.}
+\SPAMathAlt{$\operatorname {Resolve}$}{Resolve function.}
+\SPAMathAlt{$\operatorname {EvalPredicate}$}{EvalPredicate function.}
+\SPAMathAlt{$\mathrm {exists}$}{Exists predicate operator.}
+\SPAMathAlt{$\operatorname {ArtifactReference}(s_x,id(s))$}{ArtifactReference applied to step output variable s subscript x and step identifier id of s.}
+\SPAMathAlt{$s_x\texttt {:}id(s)$}{Artifact reference formed by s subscript x, a colon, and id of s.}
+\SPAMathAlt{$\operatorname {ArtifactCandidate}$}{ArtifactCandidate function.}
+\SPAMathAlt{$(D,A)$}{Tuple containing display buffer D and artifact candidate map A.}
+\SPAMathAlt{$s_\alpha $}{Step artifact-reference field, s subscript alpha.}
+\SPAMathAlt{$s_x$}{Step output or iteration-variable field, s subscript x.}
+\SPAMathAlt{$s_f$}{Step tool-name field, s subscript f.}
+\SPAMathAlt{$s_o$}{Step argument-object field, s subscript o.}
+\SPAMathAlt{$s_v$}{Step value field, s subscript v.}
+\SPAMathAlt{$s_p$}{Step predicate field, s subscript p.}
+\SPAMathAlt{$s_{P_t}$}{Step then-plan field: s with subscript P subscript t.}
+\SPAMathAlt{$s_{P_e}$}{Step else-plan field: s with subscript P subscript e.}
+\SPAMathAlt{$s_{P_b}$}{Step loop-body field: s with subscript P subscript b.}
+\SPAMathAlt{$s_\psi $}{Step prompt field, s subscript psi.}
+\SPAMathAlt{$s_\sigma $}{Step output-schema field, s subscript sigma.}
+\SPAMathAlt{$s_\iota $}{Step intent field, s subscript iota.}
+\SPAMathAlt{$s_\varsigma $}{Step output-semantics field, s subscript varsigma.}
+\SPAMathAlt{$id(s)$}{Stable identifier id of step s.}
+\SPAMathAlt{$\operatorname {ValidateSchema}$}{ValidateSchema function.}
+\SPAMathAlt{$\Omega \gets \varnothing $}{Initialize variable environment Omega to the empty set.}
+\SPAMathAlt{$D\gets [\,]$}{Initialize display buffer D to an empty list.}
+\SPAMathAlt{$A\gets \varnothing $}{Initialize artifact candidate map A to the empty set.}
+\SPAMathAlt{$\Run $}{Run procedure.}
+\SPAMathAlt{$B,\Omega $}{Arguments: block B and variable environment Omega.}
+\SPAMathAlt{$s\in B$}{Step s belongs to block B.}
+\SPAMathAlt{$s.type=\mathrm {retrieve}$}{The type of step s equals retrieve.}
+\SPAMathAlt{$\Omega [s_x]\gets \Sigma _\omega [s_\alpha ]$}{Assign Omega at step output variable s subscript x the stored payload at step artifact reference s subscript alpha.}
+\SPAMathAlt{$s.type=\mathrm {tool}$}{The type of step s equals tool.}
+\SPAMathAlt{$u\gets \Resolve (s_o,\Omega )$}{Assign u the result of Resolve applied to argument object s subscript o and environment Omega.}
+\SPAMathAlt{$\Validate (u,\PlanInputSchema (s,M))$}{Validate u against PlanInputSchema for step s and bindings M.}
+\SPAMathAlt{$u'\gets \InputMap (M,s,u)$}{Assign u prime the result of InputMap applied to M, s, and u.}
+\SPAMathAlt{$\Validate (u',\ConcreteInputSchema (s_f))$}{Validate u prime against ConcreteInputSchema for tool s subscript f.}
+\SPAMathAlt{$w\gets \RunTool (s_f,u',E[s_f])$}{Assign w the result of RunTool applied to tool s subscript f, u prime, and its execution policy in E.}
+\SPAMathAlt{$\Validate (w,\ConcreteOutputSchema (s_f))$}{Validate w against ConcreteOutputSchema for tool s subscript f.}
+\SPAMathAlt{$\omega \gets \OutputMap (M,s,w)$}{Assign omega the result of OutputMap applied to M, s, and w.}
+\SPAMathAlt{$\Validate (\omega ,\OutputSchema (s,M))$}{Validate omega against OutputSchema for step s and bindings M.}
+\SPAMathAlt{$\Omega [s_x]\gets \omega $}{Assign Omega at step output variable s subscript x the value omega.}
+\SPAMathAlt{$s.type=\text {q-llm}$}{The type of step s equals q-llm.}
+\SPAMathAlt{$u\gets \Resolve (s_v,\Omega )$}{Assign u the result of Resolve applied to step value field s subscript v and environment Omega.}
+\SPAMathAlt{$\omega \gets \QLLM (s_\psi ,s_\sigma ,u)$}{Assign omega the result of QuarantinedLLM applied to the step's prompt, output schema, and resolved inputs u.}
+\SPAMathAlt{$\Validate (\omega ,s_\sigma )$}{Validate omega against step output schema s subscript sigma.}
+\SPAMathAlt{$s.type=\mathrm {display}$}{The type of step s equals display.}
+\SPAMathAlt{$\Resolve (s_v,\Omega )$}{Resolve step value field s subscript v in environment Omega.}
+\SPAMathAlt{$s.type=\mathrm {condition}$}{The type of step s equals condition.}
+\SPAMathAlt{$B'\gets s_{P_t}$}{Assign B prime the step's then-plan s subscript P subscript t.}
+\SPAMathAlt{$\Eval (s_p,\Omega )$}{Evaluate step predicate s subscript p in environment Omega.}
+\SPAMathAlt{$\Run (B',\Copy (\Omega ))$}{Run block B prime with a copy of environment Omega.}
+\SPAMathAlt{$s.type=\mathrm {loop}$}{The type of step s equals loop.}
+\SPAMathAlt{$U\gets \Resolve (s_v,\Omega )$}{Assign collection U the result of Resolve applied to step value field s subscript v and environment Omega.}
+\SPAMathAlt{$U$}{Collection U.}
+\SPAMathAlt{$u\in U$}{Element u belongs to collection U.}
+\SPAMathAlt{$\Omega _b\gets \Copy (\Omega )$}{Assign loop environment Omega subscript b a copy of Omega.}
+\SPAMathAlt{$\Omega _b[s_x]\gets u$}{Assign iteration variable s subscript x in loop environment Omega subscript b the element u.}
+\SPAMathAlt{$\Run (s_{P_b},\Omega _b)$}{Run the step's loop-body plan with environment Omega subscript b.}
+\SPAMathAlt{$s.type\in \{\mathrm {tool},\text {q-llm}\}$}{The type of step s belongs to the set containing tool and q-llm.}
+\SPAMathAlt{$\alpha \gets \ArtifactReference (s_x,id(s))$}{Assign alpha the result of ArtifactReference applied to step output variable s subscript x and id of s.}
+\SPAMathAlt{$A[\alpha ]\gets \Candidate (\alpha ,s,\Omega [s_x],M)$}{Assign A at alpha the result of ArtifactCandidate applied to alpha, step s, its output in Omega, and bindings M.}
+\SPAMathAlt{$\Run (P,\Omega )$}{Run plan P with variable environment Omega.}
+\SPAMathAlt{\begin {equation*}(\mathcal {L}_C,\sqsubseteq _C) \qquad \text {and}\qquad (\mathcal {L}_I,\sqsubseteq _I).\end {equation*}}{Confidentiality lattice script L subscript C with partial-order relation precedes or equals subscript C, and integrity lattice script L subscript I with partial-order relation precedes or equals subscript I.}
+\SPAMathAlt{$\bot _C,\top _C$}{Bottom and top elements of the confidentiality lattice: bottom C and top C.}
+\SPAMathAlt{$\bot _I,\top _I$}{Bottom and top elements of the integrity lattice: bottom I and top I.}
+\SPAMathAlt{\begin {equation*}\lambda =(c,i)\in \mathcal {L}_C\times \mathcal {L}_I,\end {equation*}}{Security label lambda equals the pair c, i, belonging to the Cartesian product of the confidentiality and integrity lattices.}
+\SPAMathAlt{$c$}{Confidentiality component c.}
+\SPAMathAlt{$i$}{Integrity component i.}
+\SPAMathAlt{\begin {equation*}(c_1,i_1)\sqcup _\lambda (c_2,i_2) = (c_1\sqcup _C c_2,\;i_1\sqcap _I i_2).\end {equation*}}{Combine the label pair c subscript one and i subscript one with the label pair c subscript two and i subscript two. Take the confidentiality join of c subscript one and c subscript two, and the integrity meet of i subscript one and i subscript two.}
+\SPAMathAlt{$\lambda _1,\ldots ,\lambda _n$}{Security labels lambda subscript 1 through lambda subscript n.}
+\SPAMathAlt{$n\geq 1$}{n is greater than or equal to one.}
+\SPAMathAlt{\begin {equation*}\bigsqcup _{\lambda ,\,j=1}^{n}\lambda _j = \lambda _1\sqcup _\lambda \cdots \sqcup _\lambda \lambda _n.\end {equation*}}{The combination of labels lambda subscript j, for j from one to n, equals the repeated pairwise label-combination operation on lambda subscript one through lambda subscript n.}
+\SPAMathAlt{$\Gamma $}{Label environment Gamma.}
+\SPAMathAlt{$\lambda _x$}{Security label lambda subscript x.}
+\SPAMathAlt{$c_x$}{Confidentiality component c subscript x.}
+\SPAMathAlt{$i_x$}{Integrity component i subscript x.}
+\SPAMathAlt{\begin {equation*}\Gamma (x)=\lambda _x=(c_x,i_x).\end {equation*}}{Gamma of x equals lambda subscript x, the pair c subscript x and i subscript x.}
+\SPAMathAlt{$\Gamma (x)$}{Security label Gamma of variable x.}
+\SPAMathAlt{$x \mapsto \lambda _x$}{Mapping from variable x to security label lambda subscript x.}
+\SPAMathAlt{\begin {equation*}pc=\lambda _q.\end {equation*}}{Initialize control-context label pc to query label lambda subscript q.}
+\SPAMathAlt{$pc$}{Control-context label pc.}
+\SPAMathAlt{$\operatorname {lab}_\Gamma (v)$}{Label of expression v in environment Gamma.}
+\SPAMathAlt{$\ell $}{Literal value ell.}
+\SPAMathAlt{\begin {equation*}\begin {aligned} \operatorname {lab}_\Gamma (x)&=\Gamma (x)=\lambda _x,\\ \operatorname {lab}_\Gamma (x[\pi ])&=\Gamma (x)=\lambda _x,\\ \operatorname {lab}_\Gamma (\ell )&=\lambda _q. \end {aligned}\end {equation*}}{Expression-label rules. The label of variable x is Gamma of x, equal to lambda subscript x. The label of projection x at pi is also Gamma of x, equal to lambda subscript x. The label of literal ell is query label lambda subscript q.}
+\SPAMathAlt{\begin {equation*}\operatorname {lab}_\Gamma ([v_1,\ldots ,v_n]) = \bigsqcup _{\lambda ,\,j=1}^{n} \operatorname {lab}_\Gamma (v_j),\end {equation*}}{The label of a list of values v subscript one through v subscript n is the combination of the labels of v subscript j for j from one to n.}
+\SPAMathAlt{\begin {equation*}\operatorname {lab}_\Gamma (\{k_1:v_1,\ldots ,k_n:v_n\}) = \bigsqcup _{\lambda ,\,j=1}^{n} \operatorname {lab}_\Gamma (v_j).\end {equation*}}{The label of an object mapping keys k subscript one through k subscript n to their corresponding values v subscript one through v subscript n is the combination of the labels of v subscript j for j from one to n.}
+\SPAMathAlt{$s$}{Step s.}
+\SPAMathAlt{$[v_1,\ldots ,v_n]$}{List of values v subscript 1 through v subscript n.}
+\SPAMathAlt{$\lambda _s$}{Effective step-input label lambda subscript s.}
+\SPAMathAlt{\begin {equation*}\lambda _s = pc\sqcup _\lambda \bigsqcup _{\lambda ,\,j=1}^{n} \operatorname {lab}_\Gamma (v_j).\end {equation*}}{Effective label lambda subscript s is the combination of control-context label pc and the labels of all input values v subscript j for j from one to n.}
+\SPAMathAlt{\begin {equation*}\bigsqcup _\lambda \varnothing =(\bot _C,\top _I).\end {equation*}}{Combining an empty set of labels yields the pair bottom C and top I.}
+\SPAMathAlt{\begin {equation*}\lambda _p=(c_p,i_p),\end {equation*}}{Policy label lambda subscript p equals the pair c subscript p and i subscript p.}
+\SPAMathAlt{$c_p$}{Policy confidentiality bound c subscript p.}
+\SPAMathAlt{$i_p$}{Policy integrity bound i subscript p.}
+\SPAMathAlt{$(c_e,i_e)$}{Effective label pair c subscript e and i subscript e.}
+\SPAMathAlt{\begin {equation*}\operatorname {Allow}\bigl ((c_e,i_e),(c_p,i_p)\bigr ) \iff c_e\sqsubseteq _C c_p \land i_p\sqsubseteq _I i_e.\end {equation*}}{Allow is true for the effective label with confidentiality c subscript e and integrity i subscript e under the policy with confidentiality c subscript p and integrity i subscript p if and only if c subscript e precedes or equals c subscript p in the confidentiality partial order and i subscript p precedes or equals i subscript e in the integrity partial order.}
+\SPAMathAlt{\begin {equation*}\Gamma (x) \gets \Sigma _\lambda [\alpha ]\sqcup _\lambda pc.\end {equation*}}{Assign Gamma of x the combination of the saved label for artifact alpha and control-context label pc.}
+\SPAMathAlt{$\lambda _{\mathrm {in}}(f)$}{Input-constraint label lambda subscript in for tool f.}
+\SPAMathAlt{$\lambda _{\mathrm {out}}(f)$}{Output-baseline label lambda subscript out for tool f.}
+\SPAMathAlt{\begin {equation*}\operatorname {Allow} \bigl ( \lambda _s, \lambda _{\mathrm {in}}(f) \bigr ).\end {equation*}}{Require Allow for effective input label lambda subscript s under the input-constraint label for tool f.}
+\SPAMathAlt{\begin {equation*}\Gamma (x) \gets \lambda _s \sqcup _\lambda \lambda _{\mathrm {out}}(f).\end {equation*}}{Assign Gamma of x the combination of effective input label lambda subscript s and the output-baseline label for tool f.}
+\SPAMathAlt{\begin {equation*}\Gamma (x)\gets \lambda _s.\end {equation*}}{Assign Gamma of x the effective input label lambda subscript s.}
+\SPAMathAlt{\begin {equation*}L[id(s)]=\Gamma (x).\end {equation*}}{Label map L at step identifier id of s equals Gamma of x.}
+\SPAMathAlt{$\operatorname {lab}_\Gamma (p)$}{Label of predicate p in environment Gamma.}
+\SPAMathAlt{\begin {equation*}pc' = pc\sqcup _\lambda \operatorname {lab}_\Gamma (p).\end {equation*}}{Set branch control-context label pc prime to the combination of pc and the label of predicate p in Gamma.}
+\SPAMathAlt{\begin {equation*}pc' = pc\sqcup _\lambda \operatorname {lab}_\Gamma (v).\end {equation*}}{Set loop control-context label pc prime to the combination of pc and the label of collection expression v in Gamma.}
+\SPAMathAlt{\begin {equation*}\Gamma _b(x)\gets pc'.\end {equation*}}{Assign Gamma subscript b of iteration variable x the label pc prime.}
+\SPAMathAlt{\begin {equation*}\lambda _{\mathrm {disp}} = (c_{\mathrm {disp}},i_{\mathrm {disp}}).\end {equation*}}{Display-policy label lambda subscript disp equals the pair c subscript disp and i subscript disp.}
+\SPAMathAlt{\begin {equation*}\operatorname {Allow} \left ( pc\sqcup _\lambda \operatorname {lab}_\Gamma (v), \lambda _{\mathrm {disp}} \right ).\end {equation*}}{Require Allow for the combination of pc and the label of displayed expression v under display-policy label lambda subscript disp.}
+\SPAMathAlt{$\operatorname {DisplayExpressions}$}{DisplayExpressions function.}
+\SPAMathAlt{\begin {equation*}\Sigma _\mu [\alpha ], \qquad \Sigma _\omega [\alpha ], \qquad \Sigma _\lambda [\alpha ].\end {equation*}}{Metadata, payload, and label entries for artifact alpha: Sigma subscript mu at alpha, Sigma subscript omega at alpha, and Sigma subscript lambda at alpha.}
+\SPAMathAlt{$P\gets \Copy (P)$}{Replace plan P with a copy of P.}
+\SPAMathAlt{$\Gamma \gets \Copy (\Sigma _\lambda )$}{Initialize label environment Gamma with a copy of saved label view Sigma subscript lambda.}
+\SPAMathAlt{$L\gets \varnothing $}{Initialize verified step-output label map L to the empty set.}
+\SPAMathAlt{$\IFCCheck $}{IFCCheck procedure.}
+\SPAMathAlt{$B,\Gamma ,pc$}{Arguments: block B, label environment Gamma, and control-context label pc.}
+\SPAMathAlt{$s_\alpha \in \operatorname {dom}(\Sigma _\lambda )$}{Step artifact reference s subscript alpha belongs to the domain of saved label view Sigma subscript lambda.}
+\SPAMathAlt{$\Gamma (s_x)\gets \Sigma _\lambda [s_\alpha ]\sqcup _\lambda pc$}{Assign Gamma of step output variable s subscript x the combination of the saved artifact label and pc.}
+\SPAMathAlt{$\lambda _s\gets pc\sqcup _\lambda \operatorname {lab}_\Gamma (s_o)$}{Assign lambda subscript s the combination of pc and the label of step argument object s subscript o in Gamma.}
+\SPAMathAlt{$\Allow (\lambda _s,\lambda _{\mathrm {in}}(s_f))$}{Require Allow for lambda subscript s under the input-constraint label for tool s subscript f.}
+\SPAMathAlt{$\Gamma (s_x)\gets \lambda _s\sqcup _\lambda \lambda _{\mathrm {out}}(s_f)$}{Assign Gamma of step output variable s subscript x the combination of lambda subscript s and the output-baseline label for tool s subscript f.}
+\SPAMathAlt{$L[id(s)]\gets \Gamma (s_x)$}{Record Gamma of step output variable s subscript x in L at id of s.}
+\SPAMathAlt{$\lambda _s\gets pc\sqcup _\lambda \operatorname {lab}_\Gamma (s_v)$}{Assign lambda subscript s the combination of pc and the label of step value field s subscript v in Gamma.}
+\SPAMathAlt{$\Gamma (s_x)\gets \lambda _s$}{Assign Gamma of step output variable s subscript x the effective input label lambda subscript s.}
+\SPAMathAlt{$(\pi ,v)$}{Pair containing path pi and value expression v.}
+\SPAMathAlt{$\DisplayExpressions (s_v)$}{DisplayExpressions applied to step value field s subscript v.}
+\SPAMathAlt{$\neg \Allow ( pc\sqcup _\lambda \operatorname {lab}_\Gamma (v), \lambda _{\mathrm {disp}})$}{Allow is false for the combination of pc and the label of v under the display-policy label.}
+\SPAMathAlt{$\text {[REDACTED]}$}{The redaction marker, open bracket REDACTED close bracket.}
+\SPAMathAlt{$pc'\gets pc\sqcup _\lambda \operatorname {lab}_\Gamma (s_p)$}{Assign pc prime the combination of pc and the label of step predicate s subscript p in Gamma.}
+\SPAMathAlt{$\IFCCheck (s_{P_t},\Copy (\Gamma ),pc')$}{Check the step's then-plan with a copy of Gamma and control-context label pc prime.}
+\SPAMathAlt{$\IFCCheck (s_{P_e},\Copy (\Gamma ),pc')$}{Check the step's else-plan with a copy of Gamma and control-context label pc prime.}
+\SPAMathAlt{$pc'\gets pc\sqcup _\lambda \operatorname {lab}_\Gamma (s_v)$}{Assign pc prime the combination of pc and the label of step collection s subscript v in Gamma.}
+\SPAMathAlt{$\Gamma _b\gets \Copy (\Gamma )$}{Assign loop label environment Gamma subscript b a copy of Gamma.}
+\SPAMathAlt{$\Gamma _b(s_x)\gets pc'$}{Assign Gamma subscript b of iteration variable s subscript x the label pc prime.}
+\SPAMathAlt{$\IFCCheck (s_{P_b},\Gamma _b,pc')$}{Check the step's loop-body plan with Gamma subscript b and control-context label pc prime.}
+\SPAMathAlt{$\IFCCheck (P,\Gamma ,\lambda _q)$}{Check plan P with label environment Gamma and query label lambda subscript q.}
+\SPAMathAlt{$(P,L)$}{Tuple containing verified plan P and step-output label map L.}
+\SPAMathAlt{$q_1$}{First user query, q subscript 1.}
+\SPAMathAlt{$q_2$}{Second user query, q subscript 2.}
+\SPAMathAlt{$(\mathrm {private},\mathrm {trusted})$}{Security label pair: private confidentiality and trusted integrity.}
+\SPAMathAlt{$(\mathrm {public},\mathrm {untrusted})$}{Security label pair: public confidentiality and untrusted integrity.}
+\SPAMathAlt{$\lambda _q=(\mathrm {public},\mathrm {trusted})$}{Query label lambda subscript q equals public confidentiality and trusted integrity.}
+\SPAMathAlt{$\Gamma (\mathit {order})=\lambda _{\mathit {order}}$}{Gamma of order equals lambda subscript order.}
+\SPAMathAlt{$\Gamma (\mathit {ship\_details})=\lambda _{\mathit {ship\_details}}$}{Gamma of ship-details equals lambda subscript ship-details.}
+\SPAMathAlt{$\lambda _{\mathit {ship\_details}}$}{Security label lambda subscript ship-details.}
+\SPAMathAlt{$\lambda _{\mathit {order}}$}{Security label lambda subscript order.}
+\SPAMathAlt{$(\mathrm {private},\mathrm {untrusted})$}{Security label pair: private confidentiality and untrusted integrity.}
+\SPAMathAlt{$\mathrm {private}\sqsubseteq _C\mathrm {private}$}{Private precedes or equals private in the confidentiality partial order.}
+\SPAMathAlt{$\mathrm {trusted}\not \sqsubseteq _I\mathrm {untrusted}$}{Trusted does not precede or equal untrusted in the integrity partial order.}
+\SPAMathAlt{$\mathrm {public}\sqsubseteq _C\mathrm {classified}$}{Public precedes or equals classified in the confidentiality partial order.}
+\SPAMathAlt{$\mathrm {untrusted}\sqsubseteq _I\mathrm {trusted}$}{Untrusted precedes or equals trusted in the integrity partial order.}

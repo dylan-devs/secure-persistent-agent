@@ -18,7 +18,7 @@
 \setlength{\parindent}{0.5in}
 \setlength{\parskip}{0pt}
 \setcounter{tocdepth}{2}
-\setcounter{secnumdepth}{2}
+\setcounter{secnumdepth}{3}
 
 \raggedbottom
 \setlength{\emergencystretch}{3em}
@@ -61,6 +61,13 @@
   heading-decls=\normalfont\normalsize\bfseries\itshape
 }
 
+% Level four must differ from both bold sections and bold-italic subsections.
+\EditInstance{heading}{subsubsection}{%
+  before-vspace=18pt,
+  after-vspace=12pt,
+  heading-decls=\normalfont\normalsize\itshape
+}
+
 % Table of Contents formatting.
 \newcommand\usftocprefix{Chapter}
 
@@ -73,12 +80,27 @@
   \endgroup
 }
 
-\renewcommand\l@section{%
-  \@dottedtocline{1}{0.5in}{2.5em}%
+% Natural-width numbers followed by one word space. Keep the native number
+% tagging hooks and align continuation lines with the entry's indentation.
+\newcommand\usftocnumberline[1]{%
+  \UseHookWithArguments{contentsline/number/before}{1}{#1}%
+  #1%
+  \UseHookWithArguments{contentsline/number/after}{1}{#1}%
+  \space
 }
 
-\renewcommand\l@subsection{%
-  \@dottedtocline{2}{1in}{3.2em}%
+\renewcommand\l@section[2]{%
+  \begingroup
+    \let\numberline\usftocnumberline
+    \@dottedtocline{1}{0.5in}{0pt}{#1}{#2}%
+  \endgroup
+}
+
+\renewcommand\l@subsection[2]{%
+  \begingroup
+    \let\numberline\usftocnumberline
+    \@dottedtocline{2}{1in}{0pt}{#1}{#2}%
+  \endgroup
 }
 
 % List of Figures:
