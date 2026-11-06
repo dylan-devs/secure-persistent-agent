@@ -207,7 +207,7 @@ class AnthropicLLM:
 
 @dataclass
 class OpenAIStructuredLLM:
-    """Structured-output LLM adapter for q-llm steps using OpenAI chat completions."""
+    """Structured-output LLM adapter for q-llm steps using OpenAI Responses."""
 
     name: str
     temperature: float | None = None
