@@ -1,0 +1,344 @@
+\chapter{Information Flow Model}
+\label{ch:information-flow}
+
+SPA verifies the information flows represented by a complete plan before executing it. The verifier tracks confidentiality, which restricts disclosure, and integrity, which determines how much trust an operation may place in information. It propagates these restrictions through data dependencies and control decisions, checks tool invocations against deployment policies, and replaces prohibited display expressions with redaction markers. Labels saved with persistent artifacts preserve these restrictions across queries.
+
+The verifier performs this analysis before runtime values are available. It can determine that a tool argument depends on a stored document without reading the document itself. The model therefore distinguishes the data produced during execution, the expressions describing that data, and the steps that use or produce it.
+
+\section{Information Flow Control Background}
+\label{sec:information-flow-control-background}
+
+Information flow control (IFC) governs how information may propagate after it has been read. Access control can determine whether a program may open a document, but that decision alone does not constrain subsequent uses of its contents. IFC associates security labels with information, tracks dependencies through computation, and checks whether a destination permits the resulting flow \cite{sabelfeld_language-based_2003}.
+
+Denning models security classes using a lattice, which provides an ordering for comparing classes and operations for combining them \cite{denning_lattice_1976}. Classes need not form a single linear sequence. Financial and medical information, for example, may impose different restrictions. Information derived from both sources must retain both sets of restrictions.
+
+Confidentiality and integrity address different concerns. Confidentiality restricts where information may be disclosed, while integrity restricts which sources may influence an operation \cite{sabelfeld_language-based_2003}. Bell-LaPadula describes confidentiality restrictions commonly summarized as "no read up" and "no write down" \cite{bell_secure_1976}. Biba's integrity model reverses the direction of these restrictions to protect higher-integrity computation from lower-integrity sources \cite{biba_integrity_1977}. SPA represents the two properties separately because sensitive information may also be untrusted.
+
+Information can influence an operation through its arguments or through the decision to execute it. Copying a secret into a public message is an explicit flow. Choosing between public messages according to a secret condition is an implicit flow, even if neither message directly contains the secret. Similarly, an untrusted condition can determine whether a protected action occurs. Language-based IFC commonly tracks these control dependencies using a program-counter label \cite{sabelfeld_language-based_2003}.
+
+Some systems support authorized exceptions to ordinary propagation rules. Declassification permits confidentiality restrictions to be relaxed under an appropriate authority \cite{myers_decentralized_1997}. Endorsement permits an integrity upgrade under an authorization rule \cite{cecchetti_nonmalleable_2017}.
+
+\section{Security Lattices and Product Labels}
+\label{sec:security-lattices-and-product-labels}
+
+\subsection{Lattice Structure}
+\label{subsec:ifc-lattice-structure}
+
+A deployment supplies a confidentiality lattice and an integrity lattice:
+\[
+(\mathcal{L}_C,\sqsubseteq_C)
+\qquad\text{and}\qquad
+(\mathcal{L}_I,\sqsubseteq_I).
+\]
+Higher confidentiality classes impose stronger disclosure restrictions. Higher integrity classes represent greater trust under the deployment's policy.
+
+Each ordering is a partial order: it is reflexive, antisymmetric, and transitive. Each pair of classes must also have a least upper bound, called its join, and a greatest lower bound, called its meet. The least and greatest classes are denoted by \(\bot_C,\top_C\) for confidentiality and \(\bot_I,\top_I\) for integrity.
+
+\subsection{Product Labels and Label Combination}
+\label{subsec:ifc-product-labels-and-combination}
+
+A security label pairs one class from each lattice:
+\[
+\lambda=(c,i)\in\mathcal{L}_C\times\mathcal{L}_I,
+\]
+where \(c\) is the confidentiality class and \(i\) is the integrity class. The two components vary independently.
+
+When information depends on several sources, SPA retains all contributing confidentiality restrictions and permits no greater integrity than any source. It combines two label pairs using
+\[
+(c_1,i_1)\sqcup_\lambda(c_2,i_2)
+=
+(c_1\sqcup_C c_2,\;i_1\sqcap_I i_2).
+\]
+
+When a result depends on more than two sources, SPA repeatedly applies the same rule until every source label has been included. For source labels \(\lambda_1,\ldots,\lambda_n\), where \(n\geq1\), we write
+\[
+\bigsqcup_{\lambda,\,j=1}^{n}\lambda_j
+=
+\lambda_1\sqcup_\lambda\cdots\sqcup_\lambda\lambda_n.
+\]
+The result retains the confidentiality restrictions of every source and permits no greater integrity than any contributing source. Ordinary computation therefore cannot lower inherited confidentiality or raise inherited integrity.
+
+\section{Values, Expressions, and the Label Environment}
+\label{sec:initial-labels-and-the-label-environment}
+
+The verification rules distinguish three objects. A \emph{runtime value} is actual data obtained during execution, such as a string, number, list, or JSON object. A \emph{value expression} is syntax in the plan describing how execution obtains data. It may be a literal, a variable reference, a fixed projection, or an inline list or object assembled from other expressions. A \emph{step} is an instruction in the plan. Retrieve, tool, and Q-LLM steps bind runtime values to local variables. Display steps present expressions to the user, while conditions and loops control nested steps.
+
+The verifier records security labels in a label environment \(\Gamma\). For each local variable \(x\), its label \(\lambda_x\) contains a confidentiality class \(c_x\) and an integrity class \(i_x\):
+\[
+\Gamma(x)=\lambda_x=(c_x,i_x).
+\]
+Thus, \(\Gamma(x)\) retrieves the label associated with the value bound to \(x\). The environment contains security labels rather than runtime payloads.
+
+Persistent state supplies a saved label \(\Sigma_\lambda[\alpha]\) for each artifact reference \(\alpha\). The verifier initializes the label environment from the stored artifact labels and extends it with a mapping \(x \mapsto \lambda_x\) for each output variable \(x\) bound by a retrieve, tool, or Q-LLM step. A retrieve step uses an artifact reference; subsequent expressions use its local output variable. Missing required labels cause verification to fail.
+
+The deployment also supplies a query label \(\lambda_q\). The verifier initializes its program-counter label to
+\[
+pc=\lambda_q.
+\]
+The \(pc\) records restrictions inherited from the query and from enclosing control decisions. Planner-authored literals are treated as carrying \(\lambda_q\), relying on the architectural assumption that the planner receives only its permitted planning inputs.
+
+\section{Expression Labels and Effective Inputs}
+\label{sec:label-propagation-and-effective-input-labels}
+
+\subsection{Expression Labels}
+
+Let \(\operatorname{lab}_\Gamma(v)\) denote the security label computed for expression \(v\) using the current label environment \(\Gamma\). This calculation uses the expression's syntax and recorded labels, without evaluating runtime contents.
+
+Variables and projections use the bound value's label, while scalar literals \(\ell\) use the query label:
+\[
+\begin{aligned}
+\operatorname{lab}_\Gamma(x)&=\Gamma(x)=\lambda_x,\\
+\operatorname{lab}_\Gamma(x[\pi])&=\Gamma(x)=\lambda_x,\\
+\operatorname{lab}_\Gamma(\ell)&=\lambda_q.
+\end{aligned}
+\]
+For a nonempty inline list or object, the verifier recursively combines the labels of its element or field-value expressions:
+\[
+\operatorname{lab}_\Gamma([v_1,\ldots,v_n])
+=
+\bigsqcup_{\lambda,\,j=1}^{n}
+\operatorname{lab}_\Gamma(v_j),
+\]
+\[
+\operatorname{lab}_\Gamma(\{k_1:v_1,\ldots,k_n:v_n\})
+=
+\bigsqcup_{\lambda,\,j=1}^{n}
+\operatorname{lab}_\Gamma(v_j).
+\]
+Object keys are fixed by the plan. Empty containers are covered by the no-input convention introduced below.
+
+The verifier recursively examines expressions written inside an inline object, but a reference to an existing object contributes its single whole-value label. Selecting a field retains that label. A public title selected from a private report therefore remains private.
+
+\subsection{Effective Input Labels}
+
+An operation depends on both its input data and the context in which it executes. For a tool or Q-LLM step \(s\) with input expressions \([v_1,\ldots,v_n]\), the effective input label \(\lambda_s\) combines the input labels with \(pc\) to account for explicit data dependencies and control dependencies:
+\[
+\lambda_s
+=
+pc\sqcup_\lambda
+\bigsqcup_{\lambda,\,j=1}^{n}
+\operatorname{lab}_\Gamma(v_j).
+\]
+
+The label \(\lambda_s\) describes the information influencing step \(s\), while \(\lambda_x\) describes the value bound to variable \(x\). For a tool step, these labels can differ because its output baseline may introduce additional restrictions, as described in Section~\ref{sec:tool-policies}.
+
+A step with no data inputs inherits only the current program-counter label \(pc\). The empty combination, also used for empty inline lists and objects, is therefore defined as an identity that adds no restrictions:
+\[
+\bigsqcup_\lambda\varnothing=(\bot_C,\top_I).
+\]
+
+\section{Policies and Value-Producing Step Rules}
+\label{sec:policies-and-value-producing-steps}
+
+The deployer defines the confidentiality and integrity lattices, sets the query label, and specifies input constraints and output baselines for tools, along with the display input constraint. These policies come from trusted deployment configuration. The planner specifies operations and their dependencies, but cannot override these policies. SPA verifies each plan against them before execution.
+
+A value-producing step retrieves or computes a runtime value and binds it to a local output variable. SPA provides three such step types: retrieve, tool, and Q-LLM. The following subsections define input policies and the rules for assigning labels to output variables.
+
+\subsection{Input Policies and Admission}
+\label{subsec:ifc-input-policies-and-admission}
+
+A receiving operation's input policy is a pair
+\[
+\lambda_p=(c_p,i_p),
+\]
+where \(c_p\) is its maximum permitted confidentiality and \(i_p\) is its minimum required integrity. For an effective data label \((c_e,i_e)\), admission requires
+
+\[
+\operatorname{Allow}\bigl((c_e,i_e),(c_p,i_p)\bigr)
+\iff c_e\sqsubseteq_C c_p \land i_p\sqsubseteq_I i_e.
+\]
+Confidentiality must remain within the destination's disclosure limit, and integrity must meet its trust requirement.
+
+\subsection{Retrieve}
+
+A retrieve step identifies a persisted artifact \(\alpha\) and binds its value to a local variable \(x\). The verifier assigns
+\[
+\Gamma(x)
+\gets
+\Sigma_\lambda[\alpha]\sqcup_\lambda pc.
+\]
+The saved label preserves restrictions from the earlier query, while \(pc\) adds restrictions from the current retrieval context. Verification fails if the stored label is unavailable. A later trusted query cannot make an untrusted artifact trusted or make a private artifact public.
+
+\subsection{Tool}
+\label{sec:tool-policies}
+
+Each concrete tool \(f\) has an input constraint \(\lambda_{\mathrm{in}}(f)\) and an output baseline \(\lambda_{\mathrm{out}}(f)\). 
+
+\paragraph{Input Constraint} The input constraint governs invocation. The verifier computes \(\lambda_s\) from the complete argument object and \(pc\), then requires
+\[
+\operatorname{Allow}
+\bigl(
+\lambda_s,
+\lambda_{\mathrm{in}}(f)
+\bigr).
+\]
+SPA uses one constraint for the combined arguments and control context, rather than a separate policy for each argument. In abstract mode, the selected concrete implementation supplies the policy. A violation in any written tool step rejects the entire plan before execution.
+
+\paragraph{Output Baseline} The output baseline accounts for information the tool introduces independently of its arguments. A webpage reader can introduce untrusted content, while a private-record lookup can introduce confidential information even when its search term is public. For an accepted call binding its result to \(x\),
+\[
+\Gamma(x)
+\gets
+\lambda_s
+\sqcup_\lambda
+\lambda_{\mathrm{out}}(f).
+\]
+The baseline adds restrictions rather than replacing inherited ones. A trusted baseline cannot upgrade untrusted inputs, and a public baseline cannot remove private confidentiality. Runtime schema validation separately checks the result's structure.
+
+\subsection{Q-LLM}
+\label{sec:q-llm-label-inheritance}
+
+A Q-LLM step binds a result whose label inherits its specified inputs and control context:
+\[
+\Gamma(x)\gets\lambda_s.
+\]
+It has no separately configured IFC input constraint or output baseline. Summarizing, extracting, or classifying information therefore cannot lower its confidentiality or raise its integrity. A summary of a private, untrusted document remains private and untrusted.
+
+The fixed prompt and output schema constrain the computation and result format. They confer no declassification or endorsement authority. Later uses of the result remain subject to their destination policies.
+
+The current model treats the Q-LLM as an internal transformation for propagation purposes. It does not separately check whether a remote model provider is authorized to receive its inputs. Deployments requiring that restriction need an additional check at the provider boundary.
+
+\subsection{Recording Produced Labels}
+
+Only tool and Q-LLM steps create new artifact candidates. Let \(L\) be a map from tool and Q-LLM step identifiers to the verified confidentiality and integrity labels assigned to their outputs. For each such step, the verifier records
+\[
+L[id(s)]=\Gamma(x).
+\]
+The stable step identifier associates the produced value with its verified label even after its local variable leaves scope. It also distinguishes producing steps that use the same output name in different scopes. Persistence later uses this map to retain the labels of executed outputs.
+
+\section{Control-Flow Step Rules}
+\label{sec:rules-for-control-flow-steps}
+
+Condition and loop steps determine whether enclosed operations execute. Their labels enter \(pc\), so the same input checks account for both argument data and the information controlling its use.
+
+\subsection{Conditions}
+\label{subsec:ifc-condition-rules}
+
+For a condition with predicate \(p\), the verifier combines the labels of the predicate's operand expressions. Writing this combined label as \(\operatorname{lab}_\Gamma(p)\), both branches are checked under
+\[
+pc'
+=
+pc\sqcup_\lambda\operatorname{lab}_\Gamma(p).
+\]
+The verifier checks both written branches without evaluating the predicate. Each branch receives a copy of the enclosing environment. Branch-local bindings do not escape, and analysis after the condition resumes under the enclosing \(pc\).
+
+For example, an untrusted invoice field might determine whether a fixed payment instruction is sent. Although the payment arguments contain only trusted literals, the invocation depends on untrusted information. The branch \(pc\) makes its effective input untrusted, allowing the payment tool's integrity requirement to reject it.
+
+\subsection{Loops}
+\label{subsec:ifc-loop-rules}
+
+For a loop over collection expression \(v\), the body is checked under
+\[
+pc'
+=
+pc\sqcup_\lambda\operatorname{lab}_\Gamma(v).
+\]
+The iteration variable \(x\) receives this label in the copied body environment:
+\[
+\Gamma_b(x)\gets pc'.
+\]
+The verifier checks the written body once, using the collection's whole-value label for every possible element. This also captures the collection's influence on how many times the body executes, including whether it executes at all. Iteration and body-local bindings remain within the loop's scope.
+
+The same mechanism tracks confidentiality dependencies when a secret determines which message or action is selected.
+
+\section{Display Policy and Redaction}
+\label{sec:display-policy}
+\label{sec:display-step-redaction}
+
+The user-facing display channel has an input constraint
+\[
+\lambda_{\mathrm{disp}}
+=
+(c_{\mathrm{disp}},i_{\mathrm{disp}}).
+\]
+The verifier checks each literal, variable reference, or projection in the display step's item list. When an item is an inline list or object, it continues into that structure and checks the expressions written inside it separately. For each expression \(v\) identified this way, it checks
+\[
+\operatorname{Allow}
+\left(
+pc\sqcup_\lambda\operatorname{lab}_\Gamma(v),
+\lambda_{\mathrm{disp}}
+\right).
+\]
+
+Each expression that fails the check is replaced with a redaction marker. Other expressions and the surrounding inline structure are preserved. Empty inline containers contain no expressions to check and remain unchanged. In Algorithm~\ref{alg:spa-ifc}, \(\operatorname{DisplayExpressions}\) identifies these expressions and returns each expression \(v\) together with the path \(\pi\) locating it in the display item list.
+
+Display violations therefore cause redaction, while tool-input violations reject the plan. Display binds no result variable and requires no output baseline. Although display is an output from the agent's perspective, its policy constrains information entering the display channel.
+
+Including \(pc\) means that even a literal message can be redacted when its appearance depends on private or untrusted information. Redaction nevertheless preserves some observations: a marker can appear only in a selected branch, and container structure remains visible. The rule constrains displayed payloads without establishing that output occurrence, shape, or timing reveals no information.
+
+Display policy can also reduce utility. A deployment requiring trusted integrity may redact a useful summary of untrusted source material. Evaluation should count such outcomes as failures or partial results when the requested answer is suppressed.
+
+\section{Cross-Query Label Preservation}
+\label{sec:cross-query-label-preservation}
+
+After successful execution, persistence retains each saved artifact's metadata, payload, and verified label under the same reference \(\alpha\):
+\[
+\Sigma_\mu[\alpha],
+\qquad
+\Sigma_\omega[\alpha],
+\qquad
+\Sigma_\lambda[\alpha].
+\]
+A later planner uses metadata to identify the artifact without receiving its payload. The verifier uses its saved label, and the executor loads its payload only after plan acceptance.
+
+These protections address different risks. Keeping payloads outside the planner's context prevents stored content from directly supplying new planning instructions. Preserving labels prevents retrieved information from silently acquiring weaker confidentiality or stronger integrity in a later query.
+
+\section{Verification Algorithm}
+\label{sec:ifc-verification-algorithm}
+
+Algorithm~\ref{alg:spa-ifc} brings together the verification rules defined in the preceding sections. It traverses the plan in program order, maintaining the label environment \(\Gamma\), the program-counter label \(pc\), and the map \(L\) of verified output labels. The verifier copies environments for nested scopes and checks both branches of each conditional and each written loop body. Display expressions that violate the display policy are replaced with redaction markers. If verification succeeds, it returns the rewritten plan and verified output labels. Tool-policy violations and unresolved labels prevent execution.
+
+\begingroup
+\singlespacing
+\input{algorithms/ifc_check}
+\endgroup
+
+\section{Verification Guarantees and Limitations}
+\label{sec:verification-guarantees-and-limitations}
+
+Successful verification establishes that every written tool invocation satisfies its configured input constraint under the computed data and control labels. Each checked display expression either satisfies the display policy or has been replaced with a redaction marker. Value-producing steps receive labels according to the propagation rules, with tool and Q-LLM result labels recorded for persistence.
+
+This guarantee concerns represented flows under the supplied labels and policies. It requires execution to follow the verified plan and its redactions, source labels to be accurate, and endpoint policies to describe the selected operations correctly. Acceptance does not establish that policies match organizational intent, external implementations honor their interfaces, returned statements are true, or the user's task succeeds.
+
+The analysis is conservative. Every written branch must pass even when execution would not select it. Whole-value labels also apply to projections, so an otherwise permissible field can remain restricted by its enclosing object. These choices simplify verification but can reject legitimate workflows.
+
+SPA provides no general endorsement or declassification mechanism. Ordinary validation, tool processing, and Q-LLM transformations preserve inherited restrictions. A workflow requiring an authorized trust upgrade or confidentiality reduction cannot express that exception in the current DSL.
+
+The enforcement boundary is also limited. Q-LLM inputs have no separate provider-disclosure check, and display redaction can expose structure or branch-dependent marker occurrence. The model does not establish confidentiality for timing, termination, or every other observable aspect of execution. It provides policy checking for the modeled dependencies rather than a general noninterference theorem.
+
+\section{Worked Example}
+\label{sec:worked-example}
+
+\subsection{Scenario and Artifact Identification}
+\label{subsec:ifc-example-scenario}
+
+Figure~\ref{fig:cross-query-dispatch-rejection} illustrates how a later plan can identify stored information yet fail the policy governing its use. Suppose an earlier query, \(q_1\), leaves two artifacts in persistent state: Acme's order and its shipping information. On Tuesday, the user submits another query \(q_2\): "Ship the order using the shipping information we discussed." The planner must identify the earlier results and specify how the executor should use them.
+
+The planner identifies the artifacts through trusted metadata. The planner view describes each artifact's creation intent and expected meaning. These descriptions allow the planner to select the order and shipping information without reading their stored payloads. The descriptions do not certify the contents. An injected instruction in the shipping information therefore remains outside the planner's context, while the value remains available for execution-time retrieval.
+
+\subsection{Proposed Plan}
+\label{subsec:ifc-example-proposed-plan}
+
+The proposed plan expresses reuse through two retrieve steps. The first names \texttt{acme\_order} and binds its value to \texttt{order}. The second names \texttt{acme\_ship} and binds its value to \texttt{ship\_details}. The following tool step supplies \texttt{ship\_details} and \texttt{order} to \texttt{ship\_dispatch} and names its output \texttt{dispatch\_result}. Each output introduces a local variable that subsequent steps can reference.
+
+The plan specifies its response to the dispatch result before execution begins. A condition step tests whether \texttt{dispatch\_result} equals \texttt{shipped}. The true branch contains a display step announcing that Acme's order has been dispatched. The false branch contains a Q-LLM step that asks the quarantined model to explain the unsuccessful shipment. That step binds its response to \texttt{fail\_reason}, which a subsequent display step references within the same branch. Both branches belong to the original plan. The Q-LLM can produce an explanation, but it cannot add a recovery action or revise the plan.
+
+\subsection{Label Propagation and Policy Rejection}
+\label{subsec:ifc-example-policy-rejection}
+
+Information-flow verification determines whether the proposed dispatch may execute. Each security label contains a confidentiality class followed by an integrity class. Persistent state labels \texttt{acme\_order} as \((\mathrm{private},\mathrm{trusted})\) and \texttt{acme\_ship} as \((\mathrm{public},\mathrm{untrusted})\). Assume the user query has label \(\lambda_q=(\mathrm{public},\mathrm{trusted})\). The verifier initializes the program-counter label \(pc\) from that query label. The \(pc\) records the control context governing each step. For the two top-level retrievals, combining the stored labels with \(pc\) preserves their respective restrictions. The verifier records these labels as \(\Gamma(\mathit{order})=\lambda_{\mathit{order}}\) and \(\Gamma(\mathit{ship\_details})=\lambda_{\mathit{ship\_details}}\). The dispatch step's effective input label \(\lambda_s\) combines \(pc\) with \(\lambda_{\mathit{ship\_details}}\) and \(\lambda_{\mathit{order}}\), yielding \((\mathrm{private},\mathrm{untrusted})\). The order's label raises the effective confidentiality class, while the shipping details' label lowers the effective integrity class.
+
+The dispatch fails the integrity requirement of its input policy. The policy \((\mathrm{private},\mathrm{trusted})\) permits information up to the private confidentiality class and requires trusted integrity. Private order details satisfy the confidentiality requirement because \(\mathrm{private}\sqsubseteq_C\mathrm{private}\). Untrusted shipping information fails to meet the integrity requirement because \(\mathrm{trusted}\not\sqsubseteq_I\mathrm{untrusted}\). The verifier therefore rejects the entire plan before execution. Neither retrieval runs, the \texttt{ship\_dispatch} tool is not invoked, and the condition selects no branch. The branches describe how an accepted plan would handle a returned result from the \texttt{ship\_dispatch} tool; the condition step does not handle policy rejections.
+
+Although the planner can identify the relevant shipping artifact, the DSL does not support endorsement or declassification. Q-LLM processing would also preserve the restrictions inherited from its inputs. Because the language provides no endorsement step, the plan cannot authorize the untrusted shipping information for a tool requiring trusted input. The stored information remains discoverable across queries, while its retained label prevents the proposed shipment.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[
+  width=\linewidth,
+  height=0.70\textheight,
+  keepaspectratio,
+  alt={Policy-based dispatch denial. The planner references persistent state through trusted metadata, while IFC rejects untrusted shipping data that violate ship\_dispatch's integrity policy.}
+]{figures/PlanWithIFC.png}
+\caption[Policy-based dispatch denial.]{Policy-based dispatch denial. The planner references persistent state through trusted metadata, while IFC rejects untrusted shipping data that violate \texttt{ship\_dispatch}'s integrity policy.}
+\label{fig:cross-query-dispatch-rejection}
+\end{figure}

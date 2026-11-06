@@ -1,0 +1,55 @@
+\begin{algorithm}[H]
+\caption{SPA query processing pipeline}
+\label{alg:spa-pipeline}
+
+\begin{algorithmic}[1]
+
+\Input{Current query $q$; previous-query history $Q$;
+configuration $cfg$ containing installed tools,
+mode, query label $\lambda_q$, endpoint policies $\Pi$,
+and execution policies $E$;
+session state $\Sigma=(\Sigma_\mu,\Sigma_\omega,\Sigma_\lambda)$}
+
+\Output{Response $r$, updated artifact store
+$\Sigma$, and updated previous-query history $Q$}
+
+\State $id_q \gets \FreshQueryID(Q)$
+\State $A \gets \varnothing$
+
+\Try
+    \If{$cfg.mode=\mathrm{abstract}$}
+        \State $T \gets \Synthesize(q)$
+    \Else
+        \State $T \gets cfg.tools$
+    \EndIf
+
+    \State $P \gets \Plan(q,T,\Sigma_\mu,Q)$
+    \State $P \gets \ParsePlan(P)$
+
+    \If{$cfg.mode=\mathrm{abstract}$}
+        \State $M \gets \MapTools(P,T,cfg.tools)$
+    \Else
+        \State $M \gets \mathrm{identity}$
+    \EndIf
+
+    \State $P \gets \VerifyDSL(P)$
+    \State $P \gets \BindTools(P,M)$
+    \State $(P,L) \gets
+        \VerifyIFC(P,\Sigma_\lambda,\lambda_q,\Pi)$
+    \State $(D,A) \gets
+        \Execute(P,\Sigma_\omega,M,E)$
+    \State $\Sigma \gets
+        \UpdateArtifactStore(\Sigma,A,L,id_q)$
+    \State $r \gets \FormatResponse(D)$
+\EndTry
+
+\Catch{error $e$}
+    \State $r \gets \Failure(e)$
+\EndCatch
+
+\State $Q \gets
+    \UpdateQueryHistory(id_q,q,A,Q)$
+\State \Return $(r,\Sigma,Q)$
+
+\end{algorithmic}
+\end{algorithm}

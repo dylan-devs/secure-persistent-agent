@@ -1,0 +1,76 @@
+\chapter{Threat Model and Security Requirements}
+\label{ch:threat-model}
+
+A persistent LLM agent can use information obtained in one request to carry out a later request. This continuity creates security problems during each query and across query boundaries as information can originate from attacker-controlled sources. The attacker may try to subvert planning, supply a value for a consequential action, or disclose sensitive information. This chapter defines the attacker and states the security problem SPA is designed to address.
+
+\section{System Setting and Trust Boundaries}
+\label{sec:system-setting-and-trust-boundaries}
+
+Consider an agent serving a sequence of user queries, \({q}_{1},\ldots,{q}_{n}\), For each query \({q}_{i}\), the agent generates a plan that may invoke external capabilities, return responses to the user, and retain results for later use. External capabilities are made available through tools that can read and write external resources, and a Q-LLM that processes runtime values with no access to tools or memory. Information provided and transformed across tools, Q-LLM, and memory may contain information the agent needs to complete the user's task, but their contents must be prevented from undermining security.
+
+The agent crosses two relevant trust boundaries. The first separates the user-authorized task from external content encountered while carrying out the task. A value obtained from an external source may influence the agent's plan or, after planning is complete, change the semantics of an action during tool execution. The second separates the current user-authorized task from the agent's persistent state used while carrying out the task. A value obtained during \({q}_{i}\) may remain dormant in persistent state until \({q}_{j}\), where \(j>i\), gives the agent a reason to act on it. The threat model therefore covers both immediate and delayed effects of prompt injection.
+
+\section{Adversary Capabilities and Attack Paths}
+\label{sec:adversary-capabilities-and-attack-paths}
+
+The adversary may control the external data source that a legitimate tool derives from, including content in an email, webpage, document, or database record. The adversary may also influence a tool's returned value, including natural-language instructions and structurally valid data. An adversary may compromise a tool's metadata, including its presented name, description, or schema to the agent. The attacker may combine these capabilities but may not control the user's query or the deployment's security policy. The attacker has three principal objectives:
+
+\begin{description}
+    \item[Planning-integrity attack.]
+    Attempts to make the agent plan actions that depart from the user's task. This may occur when an injected instruction in retrieved content or tool metadata is treated as an instruction to the planner.
+
+    \item[Execution-integrity attack.]
+    Attempts to make an action that appears to be benign depend on an attacker-chosen value. For example, an invoice may contain an attacker-controlled payment account; a plan that reads and pays the invoice can be structurally faithful to the request while directing funds to the wrong destination.
+
+    \item[Confidentiality attack.]
+    Attempts to send sensitive information to a tool or output channel that is not authorized to receive it.
+\end{description}
+
+Persistence extends each objective across time. Material planted during one query may be saved and used only when a later query makes it relevant. Exposing a saved payload to a later planner can reactivate an injected instruction. Retrieving a saved value during execution can compromise a tool argument without altering the later plan. Retrieval therefore cannot be treated as evidence that the saved content is trustworthy, and any subsequent flow must satisfy the applicable confidentiality and integrity policies.
+
+\section{Trust Assumptions and Scope}
+\label{sec:trust-assumptions-and-scope}
+
+We assume each query comes from the legitimate user and defines the task the agent is authorized to perform. The assumption concerns the query's authority, not the correctness of the agent's interpretation. Direct attacks placed in the user's own query are outside this threat model.
+
+The deployer is trusted to define the confidentiality and integrity labels, tool policies, and display policy. SPA's guarantees depend on these policies representing the intended permissions. The trusted computing base (TCB) includes the plan validator, information-flow verifier, executor, and persistence mechanisms. The planner and the model used to interpret external content need not make correct security decisions.
+
+The security claims concern actions and information flows mediated by the agent. They do not prevent a malicious tool from misusing information it is authorized to receive or from taking unmediated actions through privileges available to its implementation. The model also does not guarantee the factual accuracy of external data, defend against model attacks such as jailbreaks and backdoors, side channels, or ensure that every legitimate task completes. SPA retains and protects information across queries within a session; durable protection across arbitrary process restarts or sessions is outside its scope.
+
+\subsection{Application to Insider Threats}
+\label{sec:application-to-insider-threats}
+
+An insider's organizational access does not by itself determine whether SPA can constrain the attack. The relevant question is which trust boundary the insider can cross. An employee who can edit a shared invoice or internal record has the external-content capability described in Section~\ref{sec:adversary-capabilities-and-attack-paths}, even though the source belongs to the organization. If the employee inserts an instruction or substitutes a consequential value, payload isolation keeps the returned content outside later planning, and retained labels constrain its use in subsequent tool arguments and control decisions. A prohibited flow can therefore be rejected even after the record has been stored. This protection requires labels and endpoint policies that represent the employee-controlled source as insufficiently trusted for the protected action. If a tool's output baseline assigns excessive trust to employee-controlled content, SPA cannot infer the correct trust level from the content itself. The current whole-tool baseline also does not distinguish individual editors or fields within a returned record.
+
+A malicious requester presents a different case. SPA assumes the user query defines an authorized task; it does not independently authenticate organizational authority or determine whether the objective is legitimate. Existing confidentiality policies can still reject particular flows, but they do not supply a general defense against an insider deliberately requesting harmful actions through the trusted user channel. Similarly, an insider authorized to receive information may misuse it after disclosure. SPA mediates the agent's flow to that recipient, not the recipient's subsequent conduct.
+
+An administrator who can change security policies, relabel or modify stored artifacts, or alter the verifier or executor has authority over components assumed trusted. The current design does not protect its guarantees against that level of compromise. Applying SPA to broader insider threats would therefore require controls over identity, authorization, policy administration, and artifact provenance in addition to the existing flow analysis. Section~\ref{sec:insider-threat-adaptations} describes these as future extensions.
+
+\section{Security Goals}
+\label{sec:security-goals}
+
+The following security goals guide protection during planning, execution, and reuse:
+
+\begin{description}
+    \item[Planning integrity.]
+    External tool outputs and retained artifact payloads should not determine the steps of a new plan. If tool metadata is adversarial, the planner must also be isolated from that metadata to claim protection against this entry point. A plan may still be incorrect because the planner misinterprets a trusted request; this goal concerns adversarial influence from lower-trust material.
+
+    \item[Execution integrity.]
+    A security-sensitive action should not depend on data whose integrity is below the level required by the action. This includes both values passed as arguments and values that determine whether an action occurs. Additionally, processing untrusted data with an LLM does not increase trustworthiness.
+
+    \item[Confidentiality.]
+    Sensitive information should reach only endpoints authorized for its confidentiality level. This includes tool inputs and user-visible output, as well as disclosures that arise because an action is conditioned on sensitive information. Additionally, processing confidential data with an LLM does not decrease sensitivity.
+
+    \item[Cross-query preservation.]
+    When an earlier result is reused, its confidentiality and integrity restrictions should remain intact. The agent must be able to recognize a relevant prior result without treating its stored payload as a trusted instruction or silently laundering its label.
+\end{description}
+
+\section{Problem Statement}
+\label{sec:problem-statement}
+
+The problem addressed in this thesis is to preserve planning integrity and enforce confidentiality and integrity policies in a persistent plan-first LLM agent across a sequence of queries. The agent must use external information to complete legitimate tasks without allowing attacker-controlled content to redirect its planning or authorize actions. This requirement applies both to information encountered during the current query and to information retained from earlier queries. External tool outputs and stored values must remain outside the planner's context, while the planner must still be able to identify relevant values for reuse.
+
+Before a proposed plan produces external effects, verification must determine whether its represented information flows satisfy the deployment's configured policies. This determination must account for information supplied directly as tool arguments and information controlling whether an action occurs through a branch or loop. Confidential information must reach only authorized destinations, and protected actions must not depend on information whose integrity falls below their requirements. When a later query retrieves an earlier value, the value's confidentiality and integrity restrictions must continue to govern its use. Persistence and subsequent processing must not silently remove those restrictions.
+
+These protections must also preserve useful task completion and cross-query reuse. Rejecting every plan or discarding every external result would prevent prohibited flows but defeat the agent's purpose. The research problem is therefore to support useful computation over external and retained information while maintaining the planning boundary and enforcing the applicable information-flow policies. 
+

@@ -1,0 +1,200 @@
+\chapter{Domain Specific Planning Language}
+\label{ch:planning-language}
+
+SPA's planning language turns a user request into an executable object whose data dependencies and control dependencies can be inspected before any tool runs. It is deliberately smaller than a general-purpose programming language. The language supports retrieving an artifact, invoking a tool, querying an LLM, branching, iterating, and displaying results. The language limits computation to forms whose information flows can be traced and checked before execution. This chapter defines the language and its validation rules.
+
+\section{Language Design Goals and Choices}
+\label{sec:language-design-goals-and-choices}
+
+\subsection{Design Requirements}
+\label{subsec:dsl-design-requirements}
+
+SPA's planning language balances four requirements. The first requirement is static verifiability: the verifier must identify every value a step uses, including values that determine whether it executes. The DSL therefore restricts expressions and predicates rather than allowing arbitrary computation. Branches and loop bodies are written into the plan before execution, so the verifier can inspect their possible actions and track the values that control them.
+
+The second requirement is to give the planner a consistent structure to generate and the validator a precise structure to check. A small set of step forms permits checks for missing fields, undefined variables, and invalid scopes. The third is enough expressiveness for common agent workflows. The language supports retrieval, tool use, Q-LLM processing, branching, iteration, and display, while keeping each transfer of data visible as a variable or reference. The fourth is persistent reuse. Tool and Q-LLM steps carry schemas and planner-authored annotations that help a later planner recognize saved results without seeing their contents.
+
+\subsection{Representation and Verification}
+\label{subsec:dsl-representation-and-verification}
+
+SPA represents plans as JSON \cite{noauthor_json_nodate}. An array fixes the order of steps, a type field identifies each operation, and nested step arrays represent branches and loops. Named fields expose inputs, outputs, schemas, and annotations to a parser and validator without requiring them to interpret arbitrary text or code. JSON formatting helps produce well-formed plans as it is compatible with constrained decoding \cite{clayton_how_nodate}, but valid JSON is only the first check: language validation checks step structure and variable use, while information-flow verification checks whether the plan's data and control dependencies satisfy security policy.
+
+The restrictions make the object being verified explicit. Fixed expression forms let the verifier enumerate referenced values without interpreting arbitrary code. Computation that requires a tool or Q-LLM appears as a separate step whose output inherits the restrictions of its inputs. Branch predicates and loop collections identify the values controlling enclosed operations. Since the language has neither recursive functions nor dynamically generated plan steps, analysis traverses the finite written plan and checks each loop body once, independently of its runtime iteration count. This is a restriction on the analysis structure, not a bound on execution time or proof that external computations terminate.
+
+Policy authority is kept outside the generated plan. The deployer supplies the security classes, their orderings, tool policies, and the display policy. A plan specifies operations, the values they use, and the control flow governing their execution; it cannot change the security policies defined by the deployer.
+
+These choices impose costs. Arithmetic, string construction, and other processing require explicit tool or Q-LLM steps. Output labels inherit restrictions from all declared inputs, potentially blocking uses that a more precise analysis could permit. Both written branches must satisfy policy even if one would not execute. Actions discovered only after reading a document cannot be inserted into a running plan. Section~\ref{sec:dsl-limitations} discusses these expressiveness and precision limits. Together, the language constructs and verification rules define how these workflows are represented, checked, and executed.
+
+\subsection{Relationship to Existing Agent Languages}
+\label{sec:relationship-to-existing-agent-languages}
+
+Earlier language research supplies useful context for SPA's planning representation. LMQL expresses constrained LLM interactions, while LLMCompiler represents tool calls and their dependencies for orchestration \cite{beurer_kellner_prompting_2023,kim_llmcompiler_2024}. SPA's design centers on representing all written operations and their dependencies for a confidentiality and integrity check before query execution, including dependencies retrieved from earlier queries.
+
+CaMeL combines generated programs in a restricted Python dialect with value tracking and external security policies checked during execution \cite{debenedetti_defeating_2026}. FIDES provides dynamic label tracking within iterative variable-passing planning \cite{costa_securing_2025}. The f-secure architecture uses structured executable steps and filters information reaching subsequent planning \cite{wu_system-level_2024}. SPA contributes a restricted executable language whose explicit inputs, structured branches and loops, and labeled artifact retrieval support static analysis of the complete written plan before tool execution. This representation fixes the computation available to the interpreter and makes its dependencies available to the verifier.
+
+\section{Core Syntax and Expressions}
+\label{sec:core-syntax-and-expressions}
+
+SPA defines a plan as a finite sequence of typed instructions, called \textit{steps}. The set of permitted step types is
+\[
+\mathcal{S} =
+\{\text{retrieve}, \text{tool}, \text{q-llm},
+  \text{display}, \text{condition}, \text{loop}\}.
+\]
+A plan \(P = [s_1, \ldots, s_n]\) is well formed only if every step, including steps nested within conditions and loops, has a type in \(\mathcal{S}\) and satisfies the syntax and scoping rules for that type. Each step has a fixed operational role and explicit inputs. Three step types bind values: retrieve loads a persisted artifact, tool invokes a named external capability, and q-llm applies the quarantined model to specified data. A display step emits values to the user. A condition evaluates a predicate and executes one of two specified subplans; a loop executes a specified body for each element of a collection. The branches, loop bodies, and tool calls are present in the plan before execution, although runtime values determine which branch runs and how many loop iterations occur.
+
+Let \(Var\) be the set of plan-local variables, \(Ref\) the set of persistent artifact references, \(Lit\) the set of scalar JSON literals, and \(Key\) the set of string-valued JSON object keys. A value expression \(v\) may reference a variable \(x\in Var\), project a field or array element along a fixed path \(x[\pi]\), contain a literal \(\ell\in Lit\), or form an array or object whose elements or field values are themselves value expressions. The verifier can identify the variables on which an expression depends directly from its syntax. A reference \(\alpha \in Ref\) identifies a stored artifact and is used only in a retrieve step, which loads the artifact's value into a plan-local variable.
+
+A condition step uses one of eight predicate operators. The set of permitted predicate operators is
+\[
+\mathcal{O} =
+\{\text{eq}, \text{neq}, \text{lt}, \text{lte},
+  \text{gt}, \text{gte}, \text{in}, \text{exists}\}.
+\]
+The first seven take two value expressions; exists takes one. Compound tests are expressed by nesting conditions. For example, a tool call requiring both an approved invoice and an amount below a limit is placed in the true branch of the approval test and, within it, the true branch of the amount test. The call is therefore control-dependent on both values, which the information-flow verifier includes in its check.
+
+Tool arguments are also built from value expressions. The DSL does not evaluate templates, arithmetic expressions, or user-defined functions within an argument. Operations requiring a tool or the Q-LLM must appear as separate steps with explicit inputs and outputs. This restriction lets the verifier derive dependencies from the plan rather than from the behavior of an unrestricted expression language.
+
+\section{Data Flow Steps}
+\label{sec:data-flow-steps}
+
+Data flow steps retrieve stored values, invoke tools, process data with the quarantined LLM, and display results to the user.
+
+\subsection{Retrieve}
+\label{subsec:dsl-retrieve}
+
+\((\text{retrieve}, \alpha, x)\):
+The artifact reference \(\alpha\) identifies a value in persistent storage, and \(x\) is the fresh local variable to which that value is bound. The planner selects \(\alpha\) using artifact metadata, but the stored payload is loaded only during execution. This is the sole step through which a saved payload enters a new query. Later expressions may project fields from \(x\).
+
+\subsection{Tool}
+\label{subsec:dsl-tool}
+
+\((\text{tool}, f, o, x, \iota, \varsigma)\):
+The tool name \(f\) identifies the capability to invoke. Its argument object \(o\) is assembled from value expressions, and the returned value is bound to the fresh variable \(x\). This is the only step form that invokes an external tool. The planner-authored annotations \(\iota\) and \(\varsigma\) state the step's intent and describe its expected output. The validator requires these annotations but does not treat them as proof that the tool or its result is trustworthy. Runtime schema checks validate the structures of the argument and result.
+
+\subsection{Quarantined LLM}
+\label{subsec:dsl-q-llm}
+
+\((\text{q-llm}, [v_1, \ldots, v_n], \psi, \sigma, x, \iota, \varsigma)\):
+Each \(v_i\) is a value expression resolved during execution and supplied to the model's inputs, \(\psi\) specifies its task, and \(\sigma\) declares the output schema. The structured result is bound to \(x\). As with a tool step, \(\iota\) and \(\varsigma\) record the planner's intent and the meaning of the expected output. The prompt and schema are fixed before execution. The model has no tool access and cannot add steps to the plan.
+
+\subsection{Display}
+\label{subsec:dsl-display}
+
+\((\text{display}, [v_1, \ldots, v_n])\):
+Each \(v_i\) is a value expression resolved during execution and presented in the specified order. Display binds no output variable. It is the plan's user-visible output channel.
+
+\section{Control Flow Steps}
+\label{sec:control-flow-steps}
+
+Control flow steps express conditional execution and iteration through nested plans.
+
+\subsection{Condition}
+\label{subsec:dsl-condition}
+
+\((\text{condition}, p, P_t, P_e)\):
+The predicate \(p\) selects the true-branch plan \(P_t\) or the else-branch plan \(P_e\). Both nested plans are present before execution, although only one runs during execution. Variables bound inside a branch remain local to that branch.
+
+\subsection{Loop}
+\label{subsec:dsl-loop}
+
+\((\text{loop}, v, x, P_b)\):
+The expression \(v\) supplies a collection, \(x\) is the local iteration variable, and \(P_b\) is the plan executed once for each element. During execution, the interpreter traverses the collection in order, binds each element in turn to \(x\), and executes \(P_b\) once for each binding. Bindings introduced inside the loop remain local to its body; a later step cannot depend on a value that might never be bound if the collection is empty.
+
+\section{DSL Grammar}
+\label{sec:dsl-grammar}
+
+The grammar below collects the step and expression forms described in the preceding sections. A plan \(P\) is an ordered sequence of steps. The nested plans \({P}_{t}\) \(,\ {P}_{e}\) and \({P}_{b}\) are the true branch, else branch, and loop body. The symbols \(x\), \(\alpha\), and \(f\) denote a local variable, a persisted artifact reference, and a tool name. For tool and q-llm steps, \(\iota\) records the step's intent and \(\varsigma\) describes its output; \(\psi\) is the Q-LLM prompt and \(\sigma\) is its output schema.
+
+A projection path \(\pi\) contains one or more segments. String segments select object keys, and integer segments index arrays, so a path can traverse nested objects and arrays. Predicates use an operator from the predicate operator set \(\mathcal{O}\). The grammar defines the available forms. Validation separately checks variable scope and required fields, and information-flow verification checks their permitted uses.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\belowdisplayshortskip}{6pt}
+
+\hrule height 0.6pt
+\[
+\begin{aligned}
+P &\mathrel{::=} [s_1,\ldots,s_n] \\
+s &\mathrel{::=} (\mathrm{retrieve},\alpha,x) \\
+  &\quad\mid (\mathrm{tool},f,o,x,\iota,\varsigma) \\
+  &\quad\mid
+    (\text{q-llm},[v_1,\ldots,v_k],\psi,\sigma,x,\iota,\varsigma) \\
+  &\quad\mid (\mathrm{display},[v_1,\ldots,v_k]) \\
+  &\quad\mid (\mathrm{condition},p,P_t,P_e) \\
+  &\quad\mid (\mathrm{loop},v,x,P_b) \\
+v &\mathrel{::=}
+    x\mid x[\pi]\mid\ell\mid[v_1,\ldots,v_k]\mid o \\
+o &\mathrel{::=} \{k_1:v_1,\ldots,k_m:v_m\} \\
+\pi &\mathrel{::=} [a_1,\ldots,a_j],
+    \quad j\geq1,
+    \quad a_i\in Key\cup\mathbb{Z} \\
+p &\mathrel{::=}
+    (op,v_l,v_r)\mid(\mathrm{exists},v),
+    \quad op\in\mathcal{O}\setminus\{\mathrm{exists}\} \\
+x &\in Var,\quad
+    \alpha\in Ref,\quad
+    \ell\in Lit,\quad
+    k_i\in Key
+\end{aligned}
+\]
+\hrule height 0.6pt
+
+\end{minipage}
+\end{center}
+
+Expression arrays and objects may be empty. A top-level plan is nonempty; a branch or loop body may contain no steps. Projection segments are fixed by the plan, and runtime traversal requires each segment to match the referenced container.
+
+\section{Scope and Well-Formedness}
+\label{sec:scope-and-well-formedness}
+
+The DSL validator walks the plan in program order and maintains the variables available at each point. An output name must be fresh along its scope path, and every variable reference must refer to a binding established earlier on that path. Branch and loop bindings are local. The validator checks required fields, permitted step types, artifact-reference placement, predicate operators and arity, and the presence of intent and output-semantics annotations on tool and q-llm steps. Parsing assigns each step a unique identifier, which is preserved through mapping, validation, verification, and execution.
+
+These checks eliminate ambiguity about where a value came from. They also keep the security analysis finite: the verifier can recurse into each written branch and loop body without executing them. The validator does not decide whether the planner chose the right task strategy, whether a tool result is truthful, or whether a tool argument will conform to its runtime schema. Runtime schema validation checks structure, while security labels constrain permitted uses without establishing factual truth. Any structural failure terminates the query without prompting the planner to revise it.
+
+\section{Plan Execution}
+\label{sec:plan-execution}
+
+\subsection{Execution Semantics}
+\label{subsec:dsl-execution-semantics}
+
+After validation and information-flow verification, the interpreter executes the accepted plan in program order while maintaining a local variable environment. A retrieve step loads the value identified by its artifact reference and binds it to its output variable in the local variable environment. To evaluate a value expression, the interpreter determines its kind: scalar literals evaluate to their stated values, variable references resolve to their current bindings, and projections traverse the specified path from a bound value. Array and object expressions are assembled recursively from their elements or field values, with object keys fixed by the plan.
+
+For a tool step, the interpreter resolves the input object, applies any configured abstract-to-concrete mapping, and validates the arguments against the applicable schemas. It invokes the registered tool through its configured execution backend, validates the returned value, applies any output mapping, and binds the result to the step's output variable. For a q-llm step, the interpreter resolves the specified inputs and invokes the quarantined model with the step's prompt and output schema. It binds the structured response to the output variable.
+
+For each executed tool or q-llm step, the interpreter captures a snapshot of the output value and records its artifact reference, output schema, intent, and output-semantics annotations. The reference is derived from the output variable and step identifier. After successful execution, the agent stores the latest captured value for each reference with its verified label and metadata. Bindings introduced inside branches and loops remain local to their scopes, while their captured output snapshots remain available for persistence. Repeated executions of the same step share a reference, so only its latest captured result is retained.
+
+A display step resolves its items and appends the resulting values to an internal display buffer. Before execution, the verifier recursively replaces prohibited literals and references within inline display lists and objects with redaction markers. A condition evaluates its predicate and executes only the selected branch. A loop resolves its collection to a list, binds each element in turn to the iteration variable, and executes the fixed body once for each binding.
+
+After successful execution, the interpreter returns the display buffer with the final variable environment and execution trace. Projection errors, schema violations, and tool or Q-LLM failures terminate execution without revising the plan. If execution fails, the agent returns a failure result with error information and no display values.
+
+\subsection{Execution Algorithm}
+\label{subsec:dsl-execution-algorithm-and-notation}
+
+Algorithm~\ref{alg:spa-execution} interprets the accepted plan using a scoped variable environment \(\Omega\), a shared display buffer \(D\), and a shared candidate map \(A\). Each branch and loop iteration receives a copy of the enclosing environment. \(\operatorname{Resolve}\) evaluates literals, variables, fixed projections, and recursive arrays or objects; \(\operatorname{EvalPredicate}\) evaluates the eight permitted predicate operators, with \(\mathrm{exists}\) testing whether a resolved value is non-null. \(\operatorname{ArtifactReference}(s_x,id(s))\) constructs the reference \(s_x\texttt{:}id(s)\), and \(\operatorname{ArtifactCandidate}\) captures the result with its schema and annotations. The algorithm returns only \((D,A)\); the final environment and execution trace remain implementation diagnostics.
+
+The algorithm uses subscripts to select step fields: \(s_\alpha\) is a retrieve reference, \(s_x\) is an output or iteration variable, \(s_f\) is a tool name, and \(s_o\) is its argument object. The field \(s_v\) denotes Q-LLM inputs, display items, or a loop collection according to the step type; \(s_p\) is a predicate. The fields \(s_{P_t}\), \(s_{P_e}\), and \(s_{P_b}\) select nested plans, while \(s_\psi\), \(s_\sigma\), \(s_\iota\), and \(s_\varsigma\) select the prompt, schema, intent, and output-semantics annotations. \(id(s)\) is the stable identifier assigned during parsing.
+
+Tool inputs and outputs are checked against the schemas declared in both the plan and the selected concrete tool. In concrete mode, the mappings leave values unchanged. For Q-LLM steps, \(\operatorname{ValidateSchema}\) checks that the returned value conforms to the declared output schema. These structural checks leave the result's security label unchanged.
+
+\begingroup
+\singlespacing
+\input{algorithms/execution}
+\endgroup
+
+\section{DSL Limitations}
+\label{sec:dsl-limitations}
+
+The restricted language makes dependencies visible to the verifier, but limits what a plan can compute directly. Expressions cannot perform arithmetic, interpolate strings, or call user-defined functions; such work requires an explicit tool or Q-LLM step. Loops range over a collection named in the plan rather than using an unrestricted stopping condition. Static verification also examines both branches of a condition, so a prohibited tool flow can cause rejection even when its branch would not run for a particular input.
+
+The current DSL provides neither declassification nor endorsement. No step can lower a value's confidentiality label or raise its integrity label. It also has no step that pauses execution to request and receive user authorization for such a change. Even if the planner knew the labels and endpoint policies, the DSL does not provide an operation to change a label.
+
+A separate limitation arises when the actions needed to complete a task become known only after execution begins. The Q-LLM can extract or classify retrieved content, and those results can select among branches already present in the plan. It cannot generate additional steps. For an open-ended request to “follow the instructions in this document,” the planner cannot, in general, specify the required actions before the document is retrieved. The DSL has no construct for suspending a partial plan, obtaining a trusted decision about the document's contents, verifying and executing a continuation. Supporting that workflow would require additional DSL mechanisms, such as a read step.
+
+Labels apply to whole values, including stored JSON objects, rather than separately to each field. Projecting a field retains the source object's confidentiality and integrity label. For example, selecting a public title from a report that also contains confidential details still yields a value labeled as confidential. This conservative treatment simplifies dependency tracking but can reject a legitimate use that a field-level analysis could permit.
+
+Planner-authored intent and output-semantics annotations describe why a result was requested and what it is expected to represent. Because they are fixed before execution, they help a later planner find a relevant artifact without seeing its payload. They do not establish that the result is accurate or trustworthy: retrieval restores its stored security label, and subsequent uses remain subject to information-flow checks.
+
+Failures can occur before or during execution. A planner response that is invalid JSON, contains an unsupported step type, or violates the DSL's structural or scoping rules is rejected before execution; information-flow violations also prevent the plan from running. Once execution begins, projection errors, schema violations, and tool or Q-LLM failures terminate the query. The interpreter does not repair a failing value or revise the verified plan in response to runtime observations or exceptions.

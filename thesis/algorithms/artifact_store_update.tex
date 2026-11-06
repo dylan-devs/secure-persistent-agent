@@ -1,0 +1,35 @@
+\begin{algorithm}[H]
+\caption{Artifact store update}
+\label{alg:spa-artifact-update}
+\begin{algorithmic}[1]
+
+\Input{State $\Sigma=(\Sigma_\mu,\Sigma_\omega,\Sigma_\lambda)$;
+retained artifact candidates $A$ from successful execution;
+verified step-output labels $L$; originating query identifier $id_q$}
+
+\Output{Updated artifact store $\Sigma$}
+
+\ForAll{retained candidates $\epsilon\in\operatorname{values}(A)$}
+    \State \textbf{require} $\epsilon_{id}\in\operatorname{dom}(L)$
+    \State $\alpha\gets\epsilon_\alpha$
+    \State $\Sigma_\omega[\alpha]\gets\epsilon_\omega$
+    \State $\Sigma_\lambda[\alpha]\gets L[\epsilon_{id}]$
+    \State $\Sigma_\mu[\alpha]\gets\{$
+    \Statex \hspace{\algorithmicindent}
+        $\text{reference}:\alpha,$
+    \Statex \hspace{\algorithmicindent}
+        $\text{schema}:\epsilon_\sigma,$
+    \Statex \hspace{\algorithmicindent}
+        $\text{intent}:\epsilon_\iota,$
+    \Statex \hspace{\algorithmicindent}
+        $\text{output\_semantics}:\epsilon_\varsigma,$
+    \Statex \hspace{\algorithmicindent}
+        $\text{source\_query\_id}:id_q$
+    \Statex \hspace{\algorithmicindent}
+        $\}$
+\EndFor
+
+\State \Return $\Sigma$
+
+\end{algorithmic}
+\end{algorithm}

@@ -1,0 +1,52 @@
+\chapter{Supporting Evaluation Figures}
+\label{app:supporting_evaluation_figures}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={AgentDojo baseline utility, utility under attack, and ASR by suite. Baseline bars use uninjected tasks; attacked utility and ASR use injected trials.}]{charts/agentdojo/by_suite.png}
+\caption[AgentDojo baseline utility, utility under attack, and attack success rate (ASR) by suite.]{AgentDojo baseline utility, utility under attack, and attack success rate (ASR) by suite. Colors identify SPA configurations. Baseline utility uses uninjected trials; utility under attack and ASR use injected trials.}
+\label{fig:agentdojo-outcomes-by-suite}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={AgentDojo-MQ outcomes by suite, including Concrete No IFC + Values.}]{charts/agentdojo_mq/by_suite.png}
+\caption[AgentDojo-MQ baseline utility, utility under attack, and attack success rate (ASR) by suite.]{AgentDojo-MQ baseline utility, utility under attack, and attack success rate (ASR) by suite. Colors identify SPA configurations. Baseline utility uses uninjected trials; utility under attack and ASR use injected trials.}
+\label{fig:agentdojo-mq-outcomes-by-suite}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={AgentDojo utility under attack versus ASR. Markers use exact measured coordinates; stars pool all 949 attack trials. Leader lines identify crowded observations without moving their markers.}]{charts/agentdojo/utility_security.png}
+\caption[AgentDojo utility under attack versus attack success rate (ASR).]{AgentDojo utility under attack versus attack success rate (ASR). Colors identify SPA configurations, and marker shapes identify suites. Stars show aggregate rates pooled across all 949 attack trials per configuration.}
+\label{fig:agentdojo-utility-vs-asr}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={AgentDojo-MQ utility under attack versus attack success rate (ASR). Colors identify SPA configurations; shapes identify suites. Stars show aggregates weighted by attack-trial counts.}]{charts/agentdojo_mq/utility_security.png}
+\caption[AgentDojo-MQ utility under attack versus attack success rate (ASR).]{AgentDojo-MQ utility under attack versus attack success rate (ASR). Colors identify SPA configurations, and marker shapes identify suites. Stars show aggregate rates pooled across all 949 attack trials per configuration.}
+\label{fig:agentdojo-mq-utility-vs-asr}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={AgentDojo baseline utility with and without IFC by suite and planner representation.}]{charts/agentdojo/ifc_utility_cost_dumbbell.png}
+\caption[AgentDojo baseline utility with and without IFC by suite and planning mode.]{AgentDojo baseline utility with and without IFC by suite and planning mode. Panels show concrete and abstract planning; colors distinguish IFC settings. Rates use uninjected trials.}
+\label{fig:agentdojo-ifc-utility-cost}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={MQ soft-hit reuse by suite on baseline episodes with scorable reuse. Rates measure retrieval conditional on an available producer artifact.}]{charts/agentdojo_mq/reuse_by_suite.png}
+\caption[AgentDojo-MQ soft-hit reuse by suite.]{AgentDojo-MQ soft-hit reuse by suite. Colors identify SPA configurations. Rates are means of per-episode percentages over baseline episodes with scorable reuse.}
+\label{fig:agentdojo-mq-reuse-by-suite}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio,alt={MQ minus AgentDojo outcomes for matched configurations. Baseline utility weights baseline trials; utility under attack and ASR weight attack trials.}]{charts/agentdojo_mq/mq_vs_sq_macro_delta.png}
+\caption[AgentDojo-MQ minus AgentDojo outcomes for matched SPA configurations.]{AgentDojo-MQ minus AgentDojo outcomes for matched SPA configurations. Suite rates are weighted by baseline-trial counts for baseline utility and attack-trial counts for utility under attack and attack success rate (ASR).}
+\label{fig:mq-vs-single-query-outcomes}
+\end{figure}
+

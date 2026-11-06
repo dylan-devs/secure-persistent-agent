@@ -1,0 +1,155 @@
+% Shared algorithm formatting and commands.
+% Uses algpseudocode / algorithmicx.
+% Requires amsmath, unicode-math, and setspace.
+
+\usepackage{algpseudocode}
+
+% Fix unnumbered lines with the newer PDF-tagging list code.
+\renewcommand{\Statex}{\item[{}]}
+
+% Compact pseudocode formatting.
+% In a 12-point document, \small produces 11-point text.
+% Changes are local to algorithmic; captions and prose are unaffected.
+\AddToHook{env/algorithmic/begin}{%
+  \setstretch{1}%
+  \small
+}
+
+% --------------------------------------------------
+% Algorithm numbering and captions
+% --------------------------------------------------
+
+\newcounter{algorithm}
+\renewcommand{\thealgorithm}{\arabic{algorithm}}
+
+\newcommand{\SPAAlgorithmCaption}[1]{%
+  \par\refstepcounter{algorithm}%
+  \addcontentsline{loa}{algorithm}{%
+    \protect\numberline{\thealgorithm}#1}%
+  \noindent\textbf{Algorithm \thealgorithm: #1}\par
+  \smallskip
+  \hrule height 0.4pt\relax
+  \smallskip
+}
+
+% Non-floating algorithm environment.
+% Keeps the algorithm together on one page.
+% Accepts [H] for compatibility.
+% Suppresses paragraph indentation before the full-width minipage.
+% Adds horizontal rules above the caption and below the algorithm.
+\newenvironment{algorithm}[1][]{%
+  \par\medskip
+  \noindent
+  \begin{minipage}{\linewidth}%
+  \hrule height 0.4pt\relax
+  \smallskip
+  \let\caption\SPAAlgorithmCaption
+}{%
+  \par\smallskip
+  \hrule height 0.4pt\relax
+  \end{minipage}%
+  \par\medskip
+}
+
+% Optional List of Algorithms
+\makeatletter
+\newcommand{\listofalgorithms}{%
+  \chapter*{List of Algorithms}%
+  \addcontentsline{toc}{chapter}{List of Algorithms}%
+  \@starttoc{loa}%
+}
+\makeatother
+
+% --------------------------------------------------
+% Pseudocode presentation
+% --------------------------------------------------
+
+% - Single-spaced pseudocode in \small font
+% - Standard line numbers
+% - Standard indentation
+% - Visible end if, end for, etc.
+% - Horizontal rules above and below the caption,
+%   and below the algorithm
+% - No vertical lines
+
+% --------------------------------------------------
+% Input / Output declarations
+% --------------------------------------------------
+
+% Unnumbered declarations with automatic text wrapping.
+% \Statex prevents numbering and counter advancement.
+% \parbox constrains text to the available width.
+
+\algnewcommand{\Input}[1]{%
+  \Statex
+  \parbox[t]{\linewidth}{%
+    \textbf{Input:} #1%
+  }%
+}
+
+\algnewcommand{\Output}[1]{%
+  \Statex
+  \parbox[t]{\linewidth}{%
+    \textbf{Output:} #1%
+  }%
+}
+
+% --------------------------------------------------
+% Custom procedure block
+% --------------------------------------------------
+
+\algblockdefx{Proc}{EndProc}[2]{%
+  \textbf{procedure} #1(#2)}{%
+  \textbf{end procedure}}
+
+% --------------------------------------------------
+% Custom exception handling
+% --------------------------------------------------
+
+\algblockdefx{Try}{EndTry}{%
+  \textbf{try}}{%
+  \textbf{end try}}
+
+\algblockdefx{Catch}{EndCatch}[1]{%
+  \textbf{catch} #1}{%
+  \textbf{end catch}}
+
+% --------------------------------------------------
+% Custom function names
+% Intended for use in math mode.
+% --------------------------------------------------
+
+\newcommand{\Copy}{\operatorname{Copy}}
+\newcommand{\Plan}{\operatorname{PlannerLLM}}
+\newcommand{\Synthesize}{\operatorname{SynthesizeTools}}
+\newcommand{\VerifyDSL}{\operatorname{VerifyDSL}}
+\newcommand{\ParsePlan}{\operatorname{ParsePlan}}
+\newcommand{\MapTools}{\operatorname{MapTools}}
+\newcommand{\BindTools}{\operatorname{BindTools}}
+\newcommand{\VerifyIFC}{\operatorname{VerifyPlanIFC}}
+\newcommand{\IFCCheck}{\operatorname{IFCCheck}}
+\newcommand{\Execute}{\operatorname{ExecutePlan}}
+\newcommand{\Run}{\operatorname{Run}}
+\newcommand{\UpdateArtifactStore}{\operatorname{UpdateArtifactStore}}
+\newcommand{\UpdateQueryHistory}{\operatorname{UpdateQueryHistory}}
+\newcommand{\Resolve}{\operatorname{Resolve}}
+\newcommand{\Eval}{\operatorname{EvalPredicate}}
+\newcommand{\Allow}{\operatorname{Allow}}
+\newcommand{\Validate}{\operatorname{ValidateSchema}}
+\newcommand{\PlanInputSchema}{\operatorname{PlanInputSchema}}
+\newcommand{\InputMap}{\operatorname{InputMap}}
+\newcommand{\ConcreteInputSchema}{\operatorname{ConcreteInputSchema}}
+\newcommand{\ConcreteOutputSchema}{\operatorname{ConcreteOutputSchema}}
+\newcommand{\OutputMap}{\operatorname{OutputMap}}
+\newcommand{\OutputSchema}{\operatorname{OutputSchema}}
+\newcommand{\RunTool}{\operatorname{RunTool}}
+\newcommand{\QLLM}{\operatorname{QuarantinedLLM}}
+\newcommand{\Candidate}{\operatorname{ArtifactCandidate}}
+\newcommand{\FreshQueryID}{\operatorname{FreshQueryID}}
+\newcommand{\QueryRecord}{\operatorname{QueryRecord}}
+\newcommand{\FormatResponse}{\operatorname{FormatResponse}}
+\newcommand{\Failure}{\operatorname{Failure}}
+\newcommand{\References}{\operatorname{References}}
+\newcommand{\ArtifactReference}{\operatorname{ArtifactReference}}
+\newcommand{\DisplayLeaves}{\operatorname{DisplayLeaves}}
+\newcommand{\DisplayExpressions}{\operatorname{DisplayExpressions}}

@@ -1,0 +1,74 @@
+\begin{algorithm}[H]
+\caption{Verified plan execution}
+\label{alg:spa-execution}
+\begin{algorithmic}[1]
+
+\Input{Accepted plan $P$ with display redactions;
+stored values $\Sigma_\omega$;
+bindings and schema information $M$;
+execution policies $E$}
+
+\Output{Display buffer $D$ and latest artifact
+candidates $A$; or an error}
+
+\State $\Omega\gets\varnothing$;
+       $D\gets[\,]$;
+       $A\gets\varnothing$
+
+\Proc{$\Run$}{$B,\Omega$}
+    \ForAll{steps $s\in B$ in program order}
+
+        \If{$s.type=\mathrm{retrieve}$}
+            \State $\Omega[s_x]\gets\Sigma_\omega[s_\alpha]$
+
+        \ElsIf{$s.type=\mathrm{tool}$}
+            \State $u\gets\Resolve(s_o,\Omega)$
+            \State $\Validate(u,\PlanInputSchema(s,M))$
+            \State $u'\gets\InputMap(M,s,u)$
+            \State $\Validate(u',\ConcreteInputSchema(s_f))$
+            \State $w\gets\RunTool(s_f,u',E[s_f])$
+            \State $\Validate(w,\ConcreteOutputSchema(s_f))$
+            \State $\omega\gets\OutputMap(M,s,w)$
+            \State $\Validate(\omega,\OutputSchema(s,M))$
+            \State $\Omega[s_x]\gets\omega$
+
+        \ElsIf{$s.type=\text{q-llm}$}
+            \State $u\gets\Resolve(s_v,\Omega)$
+            \State $\omega\gets\QLLM(s_\psi,s_\sigma,u)$
+            \State $\Validate(\omega,s_\sigma)$
+            \State $\Omega[s_x]\gets\omega$
+
+        \ElsIf{$s.type=\mathrm{display}$}
+            \State \textbf{append} $\Resolve(s_v,\Omega)$ to $D$
+
+        \ElsIf{$s.type=\mathrm{condition}$}
+            \State $B'\gets s_{P_t}$
+                   if $\Eval(s_p,\Omega)$
+                   else $s_{P_e}$
+            \State $\Run(B',\Copy(\Omega))$
+
+        \ElsIf{$s.type=\mathrm{loop}$}
+            \State $U\gets\Resolve(s_v,\Omega)$
+            \State \textbf{require} $U$ is a list
+
+            \ForAll{$u\in U$ in list order}
+                \State $\Omega_b\gets\Copy(\Omega)$;
+                       $\Omega_b[s_x]\gets u$
+                \State $\Run(s_{P_b},\Omega_b)$
+            \EndFor
+        \EndIf
+
+        \If{$s.type\in\{\mathrm{tool},\text{q-llm}\}$}
+            \State $\alpha\gets\ArtifactReference(s_x,id(s))$
+            \State $A[\alpha]\gets
+                   \Candidate(\alpha,s,\Omega[s_x],M)$
+        \EndIf
+
+    \EndFor
+\EndProc
+
+\State $\Run(P,\Omega)$
+\State \Return $(D,A)$
+
+\end{algorithmic}
+\end{algorithm}
